@@ -3,6 +3,7 @@ package dev.cwd.accountpal.transactions
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import java.sql.Types
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -33,8 +34,19 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 		)
 	}
 
-	fun findAll(): List<Transaction> {
-		return jdbcClient.sql("$selectTransactions $newestFirst").query(transactionRow).list()
+	fun findAll(startDate: LocalDate?, endDate: LocalDate?): List<Transaction> {
+		return jdbcClient.sql(
+			"""
+				$selectTransactions
+				AND (:startDate IS NULL OR entries.transaction_date >= :startDate)
+				AND (:endDate IS NULL OR entries.transaction_date <= :endDate)
+				$newestFirst
+			""".trimIndent()
+		)
+			.param("startDate", startDate, Types.DATE)
+			.param("endDate", endDate, Types.DATE)
+			.query(transactionRow)
+			.list()
 	}
 
 	fun findForAccount(accountId: UUID): List<Transaction> {

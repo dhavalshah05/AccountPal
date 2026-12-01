@@ -14,7 +14,9 @@ class TransactionService(
 	private val accountService: AccountService,
 	private val transactionRepository: TransactionRepository,
 ) {
-	fun listTransactions(): List<Transaction> = transactionRepository.findAll()
+	fun listTransactions(startDate: LocalDate? = null, endDate: LocalDate? = null): List<Transaction> {
+		return transactionRepository.findAll(startDate, endDate)
+	}
 
 	fun findTransaction(id: UUID): Transaction? = transactionRepository.findById(id)
 

@@ -3,6 +3,7 @@ package dev.cwd.accountpal.transactions.ui
 import com.vaadin.flow.component.button.Button
 import com.vaadin.flow.component.button.ButtonVariant
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog
+import com.vaadin.flow.component.datepicker.DatePicker
 import com.vaadin.flow.component.grid.ColumnTextAlign
 import com.vaadin.flow.component.grid.Grid
 import com.vaadin.flow.component.html.Div
@@ -21,8 +22,12 @@ import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.layout.ui.AccountPalLayout
 import dev.cwd.accountpal.transactions.Transaction
 import dev.cwd.accountpal.transactions.TransactionService
+import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.util.Locale
 import java.util.UUID
+
+private const val END_DATE_TOO_EARLY = "End date must be on or after start date."
 
 @Route(value = "transactions", layout = AccountPalLayout::class)
 @PageTitle("Transactions | AccountPal")
@@ -35,23 +40,93 @@ class TransactionsView(
 		addClassName("transaction-count")
 		element.setAttribute("aria-live", "polite")
 	}
+	private val startDate = createDatePicker("Start date")
+	private val endDate = createDatePicker("End date").apply {
+		i18n = i18n.setMinErrorMessage(END_DATE_TOO_EARLY)
+	}
+	private val rangeError = Paragraph().apply {
+		addClassName("form-error")
+		element.setAttribute("role", "alert")
+		isVisible = false
+	}
+	private var appliedStartDate: LocalDate? = null
+	private var appliedEndDate: LocalDate? = null
 	private val grid = createGrid()
 
 	init {
+		startDate.addValueChangeListener { endDate.min = it.value }
 		add(createContent())
 		refreshTransactions()
 	}
 
 	private fun createContent(): Main {
-		val title = Div(H1("Transactions"), transactionCount)
 		val addTransaction = Button("Add transaction", VaadinIcon.PLUS.create()).apply {
 			addThemeVariants(ButtonVariant.PRIMARY)
 			addClassName("primary-action")
 			addClickListener { openTransactionDialog() }
 		}
-		val heading = Div(title, addTransaction).apply { addClassName("page-heading") }
+		val heading = Div(H1("Transactions"), addTransaction).apply { addClassName("page-heading") }
 		val scrollHint = Paragraph("Scroll horizontally to see all columns.").apply { addClassName("table-scroll-hint") }
-		return Main(heading, scrollHint, grid).apply { addClassName("page-content") }
+		return Main(heading, createDateFilter(), scrollHint, grid).apply { addClassName("page-content") }
+	}
+
+	private fun createDateFilter(): Div {
+		val dates = Div(startDate, endDate).apply {
+			addClassName("transaction-date-fields")
+			element.setAttribute("role", "group")
+			element.setAttribute("aria-label", "Transaction date range")
+		}
+		val apply = Button("Apply") { applyDateRange() }.apply { element.setAttribute("aria-label", "Apply date range") }
+		val clear = Button("Clear") { clearDateRange() }.apply {
+			addThemeVariants(ButtonVariant.TERTIARY)
+			element.setAttribute("aria-label", "Clear dates")
+		}
+		val actions = HorizontalLayout(apply, clear).apply { isSpacing = false }
+		val controls = Div(dates, actions, transactionCount).apply { addClassName("transaction-filter-controls") }
+		return Div(controls, rangeError).apply { addClassName("transaction-filter") }
+	}
+
+	private fun createDatePicker(label: String): DatePicker {
+		return DatePicker(label).apply {
+			locale = Locale.ENGLISH
+			placeholder = "Any date"
+			i18n = DatePicker.DatePickerI18n()
+				.setDateFormats(TRANSACTION_DATE_PATTERN, "dd/MM/yyyy")
+				.setBadInputErrorMessage("Enter a valid date.")
+		}
+	}
+
+	private fun applyDateRange() {
+		rangeError.isVisible = false
+		if (startDate.isInvalid || endDate.isInvalid) return
+
+		val start = startDate.value
+		val end = endDate.value
+		if (start != null && end != null && end.isBefore(start)) {
+			showRangeError(END_DATE_TOO_EARLY)
+			return
+		}
+		setDateRange(start, end)
+	}
+
+	private fun clearDateRange() {
+		startDate.clear()
+		endDate.clear()
+		startDate.isInvalid = false
+		endDate.isInvalid = false
+		setDateRange(null, null)
+	}
+
+	private fun setDateRange(start: LocalDate?, end: LocalDate?) {
+		appliedStartDate = start
+		appliedEndDate = end
+		rangeError.isVisible = false
+		refreshTransactions()
+	}
+
+	private fun showRangeError(message: String) {
+		rangeError.text = message
+		rangeError.isVisible = true
 	}
 
 	private fun openTransactionDialog(transaction: Transaction? = null) {
@@ -64,9 +139,11 @@ class TransactionsView(
 	}
 
 	private fun refreshTransactions() {
-		val transactions = transactionService.listTransactions()
+		val transactions = transactionService.listTransactions(appliedStartDate, appliedEndDate)
+		val hasDateRange = appliedStartDate != null || appliedEndDate != null
+		grid.setEmptyStateText(if (hasDateRange) "No transactions in this date range." else "No transactions yet.")
 		grid.setItems(transactions)
-		transactionCount.text = "${transactions.size} transactions"
+		transactionCount.text = if (transactions.size == 1) "1 transaction" else "${transactions.size} transactions"
 	}
 
 	private fun editTransaction(id: UUID) {
@@ -142,7 +219,6 @@ class TransactionsView(
 			element.setAttribute("aria-label", "Transactions")
 			setAllRowsVisible(true)
 			setSelectionMode(Grid.SelectionMode.NONE)
-			setEmptyStateText("No transactions yet.")
 			addColumn { transactionDateFormat.format(it.date) }.setHeader("Date").setWidth("136px").setFlexGrow(0)
 			addColumn { rupeeFormat.format(it.amountInPaisa) }.setHeader("Credit")
 				.setWidth("132px").setFlexGrow(0).setTextAlign(ColumnTextAlign.END)

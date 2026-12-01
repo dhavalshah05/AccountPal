@@ -119,6 +119,38 @@ body {
 	font-size: 0.875rem;
 }
 
+.transaction-filter {
+	margin-bottom: 12px;
+	padding: 10px 14px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--surface);
+}
+
+.transaction-filter-controls {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+}
+
+.transaction-date-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	width: min(22rem, 100%);
+}
+
+.transaction-date-fields vaadin-date-picker {
+	width: 100%;
+	min-width: 0;
+}
+
+.transaction-filter .transaction-count {
+	margin: 0 0 0 auto;
+	padding-block: 8px;
+}
+
 .table-scroll-hint {
 	display: none;
 }
