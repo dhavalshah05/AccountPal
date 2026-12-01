@@ -6,6 +6,11 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
+### Vaadin ###
+/ui-vaadin/src/main/frontend/generated/
+/ui-vaadin/target/
+/ui-vaadin/vite.generated.ts
+
 ### STS ###
 .apt_generated
 .classpath
