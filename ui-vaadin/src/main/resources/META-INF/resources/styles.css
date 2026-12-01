@@ -1,0 +1,123 @@
+:root {
+	color-scheme: light;
+	--page-background: #f5f7f8;
+	--surface: #fff;
+	--text: #172b35;
+	--secondary-text: #526670;
+	--border: #dce5e9;
+	--accent: #12635c;
+}
+
+body {
+	margin: 0;
+}
+
+.transactions-page {
+	min-height: 100dvh;
+	background: var(--page-background);
+	color: var(--text);
+	font-family: Inter, system-ui, sans-serif;
+}
+
+.app-header {
+	background: var(--surface);
+	border-bottom: 1px solid var(--border);
+}
+
+.brand,
+.transactions-content {
+	box-sizing: border-box;
+	max-width: 1200px;
+	margin-inline: auto;
+	padding-inline: clamp(16px, 4vw, 40px);
+}
+
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	min-height: 64px;
+	letter-spacing: -0.02em;
+	font-size: 1.125rem;
+	font-weight: 720;
+}
+
+.brand-mark {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	background: var(--accent);
+}
+
+.brand-mark::before {
+	content: "";
+	width: 12px;
+	height: 2px;
+	border-radius: 1px;
+	background: white;
+	box-shadow: 0 -4px white, 0 4px white;
+}
+
+.transactions-content {
+	padding-block: clamp(28px, 5vw, 60px) 48px;
+}
+
+.transactions-heading {
+	margin-bottom: 24px;
+}
+
+.transactions-heading h1 {
+	margin: 0;
+	color: var(--text);
+	font-size: clamp(1.875rem, 4vw, 2.5rem);
+	font-weight: 740;
+	letter-spacing: -0.04em;
+	line-height: 1.15;
+}
+
+.transaction-count,
+.table-scroll-hint {
+	margin: 8px 0 0;
+	color: var(--secondary-text);
+	font-size: 0.875rem;
+}
+
+.table-scroll-hint {
+	display: none;
+}
+
+.transactions-grid {
+	box-sizing: border-box;
+	width: 100%;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	box-shadow: 0 2px 5px #172b3509;
+	color: var(--text);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+	--vaadin-grid-cell-padding: 0.95rem 1.125rem;
+}
+
+.transactions-grid::part(header-cell) {
+	background: #edf4f3;
+	color: #31554f;
+	font-weight: 650;
+}
+
+.transactions-grid::part(body-cell) {
+	border-color: #e5ecee;
+}
+
+.transactions-grid::part(even-row) {
+	--vaadin-grid-cell-background: #fafcfc;
+}
+
+@media (max-width: 1024px) {
+	.table-scroll-hint {
+		display: block;
+		margin: 0 0 10px;
+	}
+}
