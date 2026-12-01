@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.UUID
 
 @Repository
@@ -15,6 +16,7 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 		FROM accountpal.transactions entries
 		JOIN accountpal.accounts credit_account ON credit_account.id = entries.credit_account_id
 		JOIN accountpal.accounts debit_account ON debit_account.id = entries.debit_account_id
+		WHERE entries.deleted_at IS NULL
 	""".trimIndent()
 	private val newestFirst = "ORDER BY entries.transaction_date DESC, entries.created_at DESC, entries.id DESC"
 
@@ -39,7 +41,7 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 		return jdbcClient.sql(
 			"""
 				$selectTransactions
-				WHERE entries.credit_account_id = :accountId OR entries.debit_account_id = :accountId
+				AND (entries.credit_account_id = :accountId OR entries.debit_account_id = :accountId)
 				$newestFirst
 			""".trimIndent()
 		)
@@ -50,7 +52,7 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 
 	fun findById(id: UUID, forUpdate: Boolean = false): Transaction? {
 		val lock = if (forUpdate) " FOR UPDATE OF entries" else ""
-		return jdbcClient.sql("$selectTransactions WHERE entries.id = :id$lock")
+		return jdbcClient.sql("$selectTransactions AND entries.id = :id$lock")
 			.param("id", id)
 			.query(transactionRow)
 			.optional()
@@ -99,5 +101,28 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 			.param("debitAccountId", debitAccountId)
 			.param("description", description)
 			.update()
+	}
+
+	fun markDeleted(id: UUID): OffsetDateTime {
+		return jdbcClient.sql(
+			"""
+				UPDATE accountpal.transactions
+				SET deleted_at = clock_timestamp()
+				WHERE id = :id AND deleted_at IS NULL
+				RETURNING deleted_at
+			""".trimIndent()
+		)
+			.param("id", id)
+			.query(OffsetDateTime::class.java)
+			.single()
+	}
+
+	fun restore(id: UUID, deletedAt: OffsetDateTime): Boolean {
+		return jdbcClient.sql(
+			"UPDATE accountpal.transactions SET deleted_at = NULL WHERE id = :id AND deleted_at = :deletedAt"
+		)
+			.param("id", id)
+			.param("deletedAt", deletedAt)
+			.update() == 1
 	}
 }

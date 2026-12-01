@@ -6,6 +6,7 @@ import dev.cwd.accountpal.accounts.AccountService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.UUID
 
 @Service
@@ -45,15 +46,30 @@ class TransactionService(
 		description: String,
 	) {
 		validateAmount(amountInPaisa)
-		val current = requireNotNull(transactionRepository.findById(original.id, forUpdate = true)) {
-			"This transaction could not be found."
-		}
-		require(current == original) { "This transaction has changed. Close the form and reopen it to edit the latest values." }
+		val current = lockUnchangedTransaction(original, "Close the form and reopen it to edit the latest values.")
 		accountService.validateTransactionAccounts(
 			creditAccountId.takeUnless { it == current.creditAccountId },
 			debitAccountId.takeUnless { it == current.debitAccountId },
 		)
 		transactionRepository.update(current.id, date, amountInPaisa, creditAccountId, debitAccountId, description.trim())
+	}
+
+	@Transactional
+	fun deleteTransaction(original: Transaction): OffsetDateTime {
+		val current = lockUnchangedTransaction(original, "Review the latest values before deleting it.")
+		return transactionRepository.markDeleted(current.id)
+	}
+
+	fun restoreTransaction(id: UUID, deletedAt: OffsetDateTime): Boolean {
+		return transactionRepository.restore(id, deletedAt)
+	}
+
+	private fun lockUnchangedTransaction(original: Transaction, nextStep: String): Transaction {
+		val current = requireNotNull(transactionRepository.findById(original.id, forUpdate = true)) {
+			"This transaction could not be found."
+		}
+		require(current == original) { "This transaction has changed. $nextStep" }
+		return current
 	}
 
 	private fun validateAmount(amountInPaisa: Long) {

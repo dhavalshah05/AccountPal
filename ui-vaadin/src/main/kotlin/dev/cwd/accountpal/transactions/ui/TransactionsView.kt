@@ -2,20 +2,27 @@ package dev.cwd.accountpal.transactions.ui
 
 import com.vaadin.flow.component.button.Button
 import com.vaadin.flow.component.button.ButtonVariant
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog
 import com.vaadin.flow.component.grid.ColumnTextAlign
 import com.vaadin.flow.component.grid.Grid
 import com.vaadin.flow.component.html.Div
 import com.vaadin.flow.component.html.H1
 import com.vaadin.flow.component.html.Main
 import com.vaadin.flow.component.html.Paragraph
+import com.vaadin.flow.component.html.Span
 import com.vaadin.flow.component.icon.VaadinIcon
 import com.vaadin.flow.component.notification.Notification
+import com.vaadin.flow.component.notification.NotificationVariant
+import com.vaadin.flow.component.orderedlayout.FlexComponent
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout
 import com.vaadin.flow.router.PageTitle
 import com.vaadin.flow.router.Route
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.layout.ui.AccountPalLayout
 import dev.cwd.accountpal.transactions.Transaction
 import dev.cwd.accountpal.transactions.TransactionService
+import java.time.OffsetDateTime
+import java.util.UUID
 
 @Route(value = "transactions", layout = AccountPalLayout::class)
 @PageTitle("Transactions | AccountPal")
@@ -62,6 +69,73 @@ class TransactionsView(
 		transactionCount.text = "${transactions.size} transactions"
 	}
 
+	private fun editTransaction(id: UUID) {
+		val transaction = transactionService.findTransaction(id)
+		if (transaction == null) {
+			refreshTransactions()
+			Notification.show("This transaction could not be found.")
+		} else {
+			openTransactionDialog(transaction)
+		}
+	}
+
+	private fun confirmDelete(transaction: Transaction) {
+		ConfirmDialog().apply {
+			setHeader("Delete transaction?")
+			val amount = rupeeFormat.format(transaction.amountInPaisa)
+			val date = transactionDateFormat.format(transaction.date)
+			setText("Remove the $amount transaction dated $date from its account ledgers?")
+			setCancelable(true)
+			setConfirmText("Delete")
+			setConfirmButtonTheme("error primary")
+			addConfirmListener { deleteTransaction(transaction) }
+			open()
+		}
+	}
+
+	private fun deleteTransaction(transaction: Transaction) {
+		val deletedAt = try {
+			transactionService.deleteTransaction(transaction)
+		} catch (exception: IllegalArgumentException) {
+			refreshTransactions()
+			Notification.show(exception.message ?: "Could not delete this transaction.")
+				.addThemeVariants(NotificationVariant.ERROR)
+			return
+		}
+		refreshTransactions()
+		showDeleteUndo(transaction.id, deletedAt)
+	}
+
+	private fun showDeleteUndo(id: UUID, deletedAt: OffsetDateTime) {
+		val notification = Notification().apply {
+			position = Notification.Position.BOTTOM_END
+			duration = 0
+		}
+		val undo = Button("Undo") {
+			val restored = transactionService.restoreTransaction(id, deletedAt)
+			notification.close()
+			refreshTransactions()
+			Notification.show(if (restored) "Transaction restored" else "This deletion is no longer available to undo.")
+		}.apply { addThemeVariants(ButtonVariant.TERTIARY) }
+		val dismiss = Button("Dismiss") { notification.close() }.apply { addThemeVariants(ButtonVariant.TERTIARY) }
+		notification.add(HorizontalLayout(Span("Transaction deleted"), undo, dismiss).apply {
+			alignItems = FlexComponent.Alignment.CENTER
+		})
+		notification.open()
+	}
+
+	private fun createTransactionActions(transaction: Transaction): HorizontalLayout {
+		val edit = Button("Edit") { editTransaction(transaction.id) }.apply {
+			addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL)
+			element.setAttribute("aria-label", "Edit transaction")
+		}
+		val delete = Button("Delete") { confirmDelete(transaction) }.apply {
+			addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL, ButtonVariant.ERROR)
+			element.setAttribute("aria-label", "Delete transaction")
+		}
+		return HorizontalLayout(edit, delete).apply { isSpacing = false }
+	}
+
 	private fun createGrid(): Grid<Transaction> {
 		return Grid(Transaction::class.java, false).apply {
 			addClassName("page-grid")
@@ -77,20 +151,8 @@ class TransactionsView(
 				.setWidth("132px").setFlexGrow(0).setTextAlign(ColumnTextAlign.END)
 			addColumn(Transaction::debitAccountName).setHeader("Debit account").setWidth("154px").setFlexGrow(0)
 			addColumn(Transaction::description).setHeader("Description").setWidth("240px").setFlexGrow(1)
-			addComponentColumn { transaction ->
-				Button("Edit") {
-					val current = transactionService.findTransaction(transaction.id)
-					if (current == null) {
-						refreshTransactions()
-						Notification.show("This transaction could not be found.")
-					} else {
-						openTransactionDialog(current)
-					}
-				}.apply {
-					addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL)
-					element.setAttribute("aria-label", "Edit transaction")
-				}
-			}.setWidth("96px").setFlexGrow(0).setFrozenToEnd(true)
+			addComponentColumn(::createTransactionActions).setHeader("Actions")
+				.setWidth("160px").setFlexGrow(0).setFrozenToEnd(true)
 		}
 	}
 }
