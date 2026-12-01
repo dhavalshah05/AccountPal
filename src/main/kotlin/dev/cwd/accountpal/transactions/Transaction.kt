@@ -4,11 +4,12 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class Transaction(
+	val id: UUID,
 	val date: LocalDate,
-	val creditAmountInPaisa: Long,
-	val creditAccount: String,
-	val debitAmountInPaisa: Long,
-	val debitAccount: String,
+	val amountInPaisa: Long,
+	val creditAccountId: UUID,
+	val creditAccountName: String,
+	val debitAccountId: UUID,
+	val debitAccountName: String,
 	val description: String,
-	val id: UUID = UUID.randomUUID(),
 )

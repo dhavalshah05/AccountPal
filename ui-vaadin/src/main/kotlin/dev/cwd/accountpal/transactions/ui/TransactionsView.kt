@@ -67,13 +67,14 @@ class TransactionsView(
 			element.setAttribute("aria-label", "Transactions")
 			setAllRowsVisible(true)
 			setSelectionMode(Grid.SelectionMode.NONE)
+			setEmptyStateText("No transactions yet.")
 			addColumn { transactionDateFormat.format(it.date) }.setHeader("Date").setWidth("136px").setFlexGrow(0)
-			addColumn { rupeeFormat.format(it.creditAmountInPaisa) }.setHeader("Credit")
+			addColumn { rupeeFormat.format(it.amountInPaisa) }.setHeader("Credit")
 				.setWidth("132px").setFlexGrow(0).setTextAlign(ColumnTextAlign.END)
-			addColumn(Transaction::creditAccount).setHeader("Credit account").setWidth("154px").setFlexGrow(0)
-			addColumn { rupeeFormat.format(it.debitAmountInPaisa) }.setHeader("Debit")
+			addColumn(Transaction::creditAccountName).setHeader("Credit account").setWidth("154px").setFlexGrow(0)
+			addColumn { rupeeFormat.format(it.amountInPaisa) }.setHeader("Debit")
 				.setWidth("132px").setFlexGrow(0).setTextAlign(ColumnTextAlign.END)
-			addColumn(Transaction::debitAccount).setHeader("Debit account").setWidth("154px").setFlexGrow(0)
+			addColumn(Transaction::debitAccountName).setHeader("Debit account").setWidth("154px").setFlexGrow(0)
 			addColumn(Transaction::description).setHeader("Description").setWidth("240px").setFlexGrow(1)
 		}
 	}

@@ -8,7 +8,7 @@ import java.util.UUID
 class AccountService(private val accountRepository: AccountRepository) {
 	fun listAccounts(): List<Account> = accountRepository.findAll()
 
-	fun findAccount(name: String): Account? = accountRepository.findByNames(listOf(name)).singleOrNull()
+	fun findAccount(name: String): Account? = accountRepository.findByName(name)
 
 	fun addAccount(name: String, enabled: Boolean, usage: AccountUsage) {
 		val accountName = name.trim()
@@ -24,9 +24,9 @@ class AccountService(private val accountRepository: AccountRepository) {
 		require(accountRepository.update(id, enabled, usage)) { "Account was not found." }
 	}
 
-	fun validateTransactionAccounts(creditAccount: String, debitAccount: String) {
-		val accounts = accountRepository.findByNames(listOf(creditAccount, debitAccount)).associateBy(Account::name)
-		require(accounts[creditAccount]?.canCredit == true) { "Choose an enabled account that allows credit." }
-		require(accounts[debitAccount]?.canDebit == true) { "Choose an enabled account that allows debit." }
+	fun validateTransactionAccounts(creditAccountId: UUID, debitAccountId: UUID) {
+		val accounts = accountRepository.findByIdsForShare(listOf(creditAccountId, debitAccountId)).associateBy(Account::id)
+		require(accounts[creditAccountId]?.canCredit == true) { "Choose an enabled account that allows credit." }
+		require(accounts[debitAccountId]?.canDebit == true) { "Choose an enabled account that allows debit." }
 	}
 }

@@ -72,7 +72,7 @@ class AccountLedgerView(
 		accountTitle.text = account?.name ?: "Account not found"
 		if (account == null) return
 
-		ledger = transactionService.getAccountLedger(account.name)
+		ledger = transactionService.getAccountLedger(account.id)
 		grid.setItems(ledger.entries)
 		val range = VaadinSession.getCurrent().getAttribute(LedgerDateRange::class.java) ?: LedgerDateRange()
 		startDate.value = range.start

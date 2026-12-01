@@ -22,9 +22,19 @@ class AccountRepository(private val jdbcClient: JdbcClient) {
 			.list()
 	}
 
-	fun findByNames(names: List<String>): List<Account> {
-		return jdbcClient.sql("SELECT id, name, enabled, usage FROM accountpal.accounts WHERE name IN (:names)")
-			.param("names", names)
+	fun findByName(name: String): Account? {
+		return jdbcClient.sql("SELECT id, name, enabled, usage FROM accountpal.accounts WHERE name = :name")
+			.param("name", name)
+			.query(accountRow)
+			.optional()
+			.orElse(null)
+	}
+
+	fun findByIdsForShare(ids: List<UUID>): List<Account> {
+		return jdbcClient.sql(
+			"SELECT id, name, enabled, usage FROM accountpal.accounts WHERE id IN (:ids) ORDER BY id FOR SHARE"
+		)
+			.param("ids", ids)
 			.query(accountRow)
 			.list()
 	}

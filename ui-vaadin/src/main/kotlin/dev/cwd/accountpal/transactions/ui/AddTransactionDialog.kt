@@ -53,10 +53,7 @@ internal class AddTransactionDialog(
 			setResponsiveSteps(FormLayout.ResponsiveStep("0", 1), FormLayout.ResponsiveStep("400px", 2))
 			setColspan(description, 2)
 		}
-		val storageNote = Paragraph("Saved entries reset when the app restarts.").apply {
-			addClassName("transaction-form-note")
-		}
-		add(form, error, storageNote)
+		add(form, error)
 
 		val cancel = Button("Cancel") { close() }
 		val save = Button("Save transaction") { saveTransaction() }.apply {
@@ -98,9 +95,10 @@ internal class AddTransactionDialog(
 		)
 	}
 
-	private fun createAccountPicker(label: String, accounts: List<Account>): ComboBox<String> {
-		return ComboBox<String>(label).apply {
-			setItems(accounts.map(Account::name))
+	private fun createAccountPicker(label: String, accounts: List<Account>): ComboBox<Account> {
+		return ComboBox<Account>(label).apply {
+			setItems(accounts)
+			setItemLabelGenerator(Account::name)
 			isRequired = true
 			errorMessage = "Choose an account."
 			if (accounts.isEmpty()) helperText = "Enable an account for this side on the Accounts page."
@@ -137,7 +135,9 @@ internal class AddTransactionDialog(
 		}
 
 		try {
-			transactionService.addTransaction(selectedDate, amountInPaisa, selectedCreditAccount, selectedDebitAccount, description.value)
+			transactionService.addTransaction(
+				selectedDate, amountInPaisa, selectedCreditAccount.id, selectedDebitAccount.id, description.value,
+			)
 		} catch (exception: IllegalArgumentException) {
 			showError(exception.message ?: "Check the transaction details.")
 			return

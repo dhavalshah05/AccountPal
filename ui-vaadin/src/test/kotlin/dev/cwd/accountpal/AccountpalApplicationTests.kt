@@ -1,8 +1,8 @@
 package dev.cwd.accountpal
 
-import dev.cwd.accountpal.accounts.AccountRepository
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 
 @SpringBootTest(
@@ -14,7 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 class AccountpalApplicationTests {
 
 	@MockitoBean
-	private lateinit var accountRepository: AccountRepository
+	private lateinit var jdbcClient: JdbcClient
 
 	@Test
 	fun contextLoads() {

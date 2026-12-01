@@ -1,0 +1,66 @@
+package dev.cwd.accountpal.transactions
+
+import org.springframework.jdbc.core.RowMapper
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Repository
+import java.time.LocalDate
+import java.util.UUID
+
+@Repository
+class TransactionRepository(private val jdbcClient: JdbcClient) {
+	private val selectTransactions = """
+		SELECT entries.id, entries.transaction_date, entries.amount_in_paisa, entries.description,
+		       entries.credit_account_id, credit_account.name AS credit_account_name,
+		       entries.debit_account_id, debit_account.name AS debit_account_name
+		FROM accountpal.transactions entries
+		JOIN accountpal.accounts credit_account ON credit_account.id = entries.credit_account_id
+		JOIN accountpal.accounts debit_account ON debit_account.id = entries.debit_account_id
+	""".trimIndent()
+	private val newestFirst = "ORDER BY entries.transaction_date DESC, entries.created_at DESC, entries.id DESC"
+
+	private val transactionRow = RowMapper<Transaction> { row, _ ->
+		Transaction(
+			id = row.getObject("id", UUID::class.java),
+			date = row.getObject("transaction_date", LocalDate::class.java),
+			amountInPaisa = row.getLong("amount_in_paisa"),
+			creditAccountId = row.getObject("credit_account_id", UUID::class.java),
+			creditAccountName = row.getString("credit_account_name"),
+			debitAccountId = row.getObject("debit_account_id", UUID::class.java),
+			debitAccountName = row.getString("debit_account_name"),
+			description = row.getString("description"),
+		)
+	}
+
+	fun findAll(): List<Transaction> {
+		return jdbcClient.sql("$selectTransactions $newestFirst").query(transactionRow).list()
+	}
+
+	fun findForAccount(accountId: UUID): List<Transaction> {
+		return jdbcClient.sql(
+			"""
+				$selectTransactions
+				WHERE entries.credit_account_id = :accountId OR entries.debit_account_id = :accountId
+				$newestFirst
+			""".trimIndent()
+		)
+			.param("accountId", accountId)
+			.query(transactionRow)
+			.list()
+	}
+
+	fun insert(date: LocalDate, amountInPaisa: Long, creditAccountId: UUID, debitAccountId: UUID, description: String) {
+		jdbcClient.sql(
+			"""
+				INSERT INTO accountpal.transactions
+				    (transaction_date, amount_in_paisa, credit_account_id, debit_account_id, description)
+				VALUES (:date, :amountInPaisa, :creditAccountId, :debitAccountId, :description)
+			""".trimIndent()
+		)
+			.param("date", date)
+			.param("amountInPaisa", amountInPaisa)
+			.param("creditAccountId", creditAccountId)
+			.param("debitAccountId", debitAccountId)
+			.param("description", description)
+			.update()
+	}
+}

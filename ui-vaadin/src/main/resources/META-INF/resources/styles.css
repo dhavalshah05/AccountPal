@@ -132,17 +132,9 @@ body {
 	background: #0d514b;
 }
 
-.transaction-form-note,
 .form-error {
 	margin: 1rem 0 0;
 	font-size: 0.875rem;
-}
-
-.transaction-form-note {
-	color: var(--secondary-text);
-}
-
-.form-error {
 	color: #a2242b;
 }
 
