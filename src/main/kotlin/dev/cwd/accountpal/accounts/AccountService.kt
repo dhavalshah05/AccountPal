@@ -24,9 +24,16 @@ class AccountService(private val accountRepository: AccountRepository) {
 		require(accountRepository.update(id, enabled, usage)) { "Account was not found." }
 	}
 
-	fun validateTransactionAccounts(creditAccountId: UUID, debitAccountId: UUID) {
-		val accounts = accountRepository.findByIdsForShare(listOf(creditAccountId, debitAccountId)).associateBy(Account::id)
-		require(accounts[creditAccountId]?.canCredit == true) { "Choose an enabled account that allows credit." }
-		require(accounts[debitAccountId]?.canDebit == true) { "Choose an enabled account that allows debit." }
+	fun validateTransactionAccounts(creditAccountId: UUID?, debitAccountId: UUID?) {
+		val accountIds = listOfNotNull(creditAccountId, debitAccountId)
+		if (accountIds.isEmpty()) return
+
+		val accounts = accountRepository.findByIdsForShare(accountIds).associateBy(Account::id)
+		require(creditAccountId == null || accounts[creditAccountId]?.canCredit == true) {
+			"Choose an enabled account that allows credit."
+		}
+		require(debitAccountId == null || accounts[debitAccountId]?.canDebit == true) {
+			"Choose an enabled account that allows debit."
+		}
 	}
 }

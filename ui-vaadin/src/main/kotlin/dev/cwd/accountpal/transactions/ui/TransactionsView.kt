@@ -9,6 +9,7 @@ import com.vaadin.flow.component.html.H1
 import com.vaadin.flow.component.html.Main
 import com.vaadin.flow.component.html.Paragraph
 import com.vaadin.flow.component.icon.VaadinIcon
+import com.vaadin.flow.component.notification.Notification
 import com.vaadin.flow.router.PageTitle
 import com.vaadin.flow.router.Route
 import dev.cwd.accountpal.accounts.AccountService
@@ -39,15 +40,15 @@ class TransactionsView(
 		val addTransaction = Button("Add transaction", VaadinIcon.PLUS.create()).apply {
 			addThemeVariants(ButtonVariant.PRIMARY)
 			addClassName("primary-action")
-			addClickListener { openAddTransaction() }
+			addClickListener { openTransactionDialog() }
 		}
 		val heading = Div(title, addTransaction).apply { addClassName("page-heading") }
 		val scrollHint = Paragraph("Scroll horizontally to see all columns.").apply { addClassName("table-scroll-hint") }
 		return Main(heading, scrollHint, grid).apply { addClassName("page-content") }
 	}
 
-	private fun openAddTransaction() {
-		val dialog = AddTransactionDialog(transactionService, accountService.listAccounts(), ::refreshTransactions)
+	private fun openTransactionDialog(transaction: Transaction? = null) {
+		val dialog = TransactionDialog(transactionService, accountService.listAccounts(), transaction, ::refreshTransactions)
 		dialog.addOpenedChangeListener { event ->
 			if (!event.isOpened) remove(dialog)
 		}
@@ -76,6 +77,20 @@ class TransactionsView(
 				.setWidth("132px").setFlexGrow(0).setTextAlign(ColumnTextAlign.END)
 			addColumn(Transaction::debitAccountName).setHeader("Debit account").setWidth("154px").setFlexGrow(0)
 			addColumn(Transaction::description).setHeader("Description").setWidth("240px").setFlexGrow(1)
+			addComponentColumn { transaction ->
+				Button("Edit") {
+					val current = transactionService.findTransaction(transaction.id)
+					if (current == null) {
+						refreshTransactions()
+						Notification.show("This transaction could not be found.")
+					} else {
+						openTransactionDialog(current)
+					}
+				}.apply {
+					addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL)
+					element.setAttribute("aria-label", "Edit transaction")
+				}
+			}.setWidth("96px").setFlexGrow(0).setFrozenToEnd(true)
 		}
 	}
 }

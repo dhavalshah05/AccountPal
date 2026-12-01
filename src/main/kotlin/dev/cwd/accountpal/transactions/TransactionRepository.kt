@@ -48,6 +48,15 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 			.list()
 	}
 
+	fun findById(id: UUID, forUpdate: Boolean = false): Transaction? {
+		val lock = if (forUpdate) " FOR UPDATE OF entries" else ""
+		return jdbcClient.sql("$selectTransactions WHERE entries.id = :id$lock")
+			.param("id", id)
+			.query(transactionRow)
+			.optional()
+			.orElse(null)
+	}
+
 	fun insert(date: LocalDate, amountInPaisa: Long, creditAccountId: UUID, debitAccountId: UUID, description: String) {
 		jdbcClient.sql(
 			"""
@@ -56,6 +65,34 @@ class TransactionRepository(private val jdbcClient: JdbcClient) {
 				VALUES (:date, :amountInPaisa, :creditAccountId, :debitAccountId, :description)
 			""".trimIndent()
 		)
+			.param("date", date)
+			.param("amountInPaisa", amountInPaisa)
+			.param("creditAccountId", creditAccountId)
+			.param("debitAccountId", debitAccountId)
+			.param("description", description)
+			.update()
+	}
+
+	fun update(
+		id: UUID,
+		date: LocalDate,
+		amountInPaisa: Long,
+		creditAccountId: UUID,
+		debitAccountId: UUID,
+		description: String,
+	) {
+		jdbcClient.sql(
+			"""
+				UPDATE accountpal.transactions
+				SET transaction_date = :date,
+				    amount_in_paisa = :amountInPaisa,
+				    credit_account_id = :creditAccountId,
+				    debit_account_id = :debitAccountId,
+				    description = :description
+				WHERE id = :id
+			""".trimIndent()
+		)
+			.param("id", id)
 			.param("date", date)
 			.param("amountInPaisa", amountInPaisa)
 			.param("creditAccountId", creditAccountId)

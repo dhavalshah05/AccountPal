@@ -15,6 +15,8 @@ class TransactionService(
 ) {
 	fun listTransactions(): List<Transaction> = transactionRepository.findAll()
 
+	fun findTransaction(id: UUID): Transaction? = transactionRepository.findById(id)
+
 	fun getAccountLedger(accountId: UUID): AccountLedger {
 		val entries = transactionRepository.findForAccount(accountId).map { it.toLedgerEntry(accountId) }
 		return AccountLedger(entries)
@@ -28,11 +30,34 @@ class TransactionService(
 		debitAccountId: UUID,
 		description: String,
 	) {
-		require(amountInPaisa > 0) {
-			"Enter an amount greater than zero."
-		}
+		validateAmount(amountInPaisa)
 		accountService.validateTransactionAccounts(creditAccountId, debitAccountId)
 		transactionRepository.insert(date, amountInPaisa, creditAccountId, debitAccountId, description.trim())
+	}
+
+	@Transactional
+	fun updateTransaction(
+		original: Transaction,
+		date: LocalDate,
+		amountInPaisa: Long,
+		creditAccountId: UUID,
+		debitAccountId: UUID,
+		description: String,
+	) {
+		validateAmount(amountInPaisa)
+		val current = requireNotNull(transactionRepository.findById(original.id, forUpdate = true)) {
+			"This transaction could not be found."
+		}
+		require(current == original) { "This transaction has changed. Close the form and reopen it to edit the latest values." }
+		accountService.validateTransactionAccounts(
+			creditAccountId.takeUnless { it == current.creditAccountId },
+			debitAccountId.takeUnless { it == current.debitAccountId },
+		)
+		transactionRepository.update(current.id, date, amountInPaisa, creditAccountId, debitAccountId, description.trim())
+	}
+
+	private fun validateAmount(amountInPaisa: Long) {
+		require(amountInPaisa > 0) { "Enter an amount greater than zero." }
 	}
 
 	private fun Transaction.toLedgerEntry(accountId: UUID): AccountLedgerEntry {

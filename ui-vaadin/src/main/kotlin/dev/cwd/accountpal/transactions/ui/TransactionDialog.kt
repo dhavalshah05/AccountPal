@@ -13,14 +13,17 @@ import com.vaadin.flow.component.notification.NotificationVariant
 import com.vaadin.flow.component.textfield.BigDecimalField
 import com.vaadin.flow.component.textfield.TextArea
 import dev.cwd.accountpal.accounts.Account
+import dev.cwd.accountpal.transactions.Transaction
 import dev.cwd.accountpal.transactions.TransactionService
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Locale
+import java.util.UUID
 
-internal class AddTransactionDialog(
+internal class TransactionDialog(
 	private val transactionService: TransactionService,
 	accounts: List<Account>,
+	private val original: Transaction?,
 	private val onSaved: () -> Unit,
 ) : Dialog() {
 	private val date = DatePicker("Date").apply {
@@ -28,17 +31,21 @@ internal class AddTransactionDialog(
 		i18n = DatePicker.DatePickerI18n().setDateFormats(TRANSACTION_DATE_PATTERN, "dd/MM/yyyy")
 		isRequired = true
 		errorMessage = "Enter a valid date."
-		value = LocalDate.now()
+		value = original?.date ?: LocalDate.now()
 	}
 	private val amount = BigDecimalField("Amount").apply {
 		locale = Locale.forLanguageTag("en-IN")
 		setPrefixComponent(Span("₹"))
 		isRequired = true
 		errorMessage = "Enter an amount."
+		if (original != null) value = BigDecimal.valueOf(original.amountInPaisa, 2)
 	}
-	private val creditAccount = createAccountPicker("Credit account", accounts.filter(Account::canCredit))
-	private val debitAccount = createAccountPicker("Debit account", accounts.filter(Account::canDebit))
-	private val description = TextArea("Description").apply { placeholder = "Optional" }
+	private val creditAccount = createAccountPicker("Credit account", accounts, original?.creditAccountId, Account::canCredit)
+	private val debitAccount = createAccountPicker("Debit account", accounts, original?.debitAccountId, Account::canDebit)
+	private val description = TextArea("Description").apply {
+		placeholder = "Optional"
+		value = original?.description.orEmpty()
+	}
 	private val error = Paragraph().apply {
 		addClassName("form-error")
 		element.setAttribute("role", "alert")
@@ -46,7 +53,7 @@ internal class AddTransactionDialog(
 	}
 
 	init {
-		headerTitle = "Add transaction"
+		headerTitle = if (original == null) "Add transaction" else "Edit transaction"
 		width = "min(36rem, calc(100vw - 2rem))"
 		isCloseOnOutsideClick = false
 		val form = FormLayout(date, amount, creditAccount, debitAccount, description).apply {
@@ -95,13 +102,20 @@ internal class AddTransactionDialog(
 		)
 	}
 
-	private fun createAccountPicker(label: String, accounts: List<Account>): ComboBox<Account> {
+	private fun createAccountPicker(
+		label: String,
+		accounts: List<Account>,
+		originalAccountId: UUID?,
+		canUseAccount: (Account) -> Boolean,
+	): ComboBox<Account> {
+		val choices = accounts.filter { canUseAccount(it) || it.id == originalAccountId }
 		return ComboBox<Account>(label).apply {
-			setItems(accounts)
+			setItems(choices)
 			setItemLabelGenerator(Account::name)
+			value = choices.firstOrNull { it.id == originalAccountId }
 			isRequired = true
 			errorMessage = "Choose an account."
-			if (accounts.isEmpty()) helperText = "Enable an account for this side on the Accounts page."
+			if (choices.isEmpty()) helperText = "Enable an account for this side on the Accounts page."
 		}
 	}
 
@@ -135,9 +149,15 @@ internal class AddTransactionDialog(
 		}
 
 		try {
-			transactionService.addTransaction(
-				selectedDate, amountInPaisa, selectedCreditAccount.id, selectedDebitAccount.id, description.value,
-			)
+			if (original == null) {
+				transactionService.addTransaction(
+					selectedDate, amountInPaisa, selectedCreditAccount.id, selectedDebitAccount.id, description.value,
+				)
+			} else {
+				transactionService.updateTransaction(
+					original, selectedDate, amountInPaisa, selectedCreditAccount.id, selectedDebitAccount.id, description.value,
+				)
+			}
 		} catch (exception: IllegalArgumentException) {
 			showError(exception.message ?: "Check the transaction details.")
 			return
