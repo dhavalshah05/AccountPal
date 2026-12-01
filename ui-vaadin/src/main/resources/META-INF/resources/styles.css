@@ -65,6 +65,11 @@ body {
 }
 
 .transactions-heading {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 16px;
 	margin-bottom: 24px;
 }
 
@@ -86,6 +91,29 @@ body {
 
 .table-scroll-hint {
 	display: none;
+}
+
+.transaction-action {
+	background: var(--accent);
+	color: white;
+}
+
+.transaction-action:hover {
+	background: #0d514b;
+}
+
+.transaction-form-note,
+.transaction-form-error {
+	margin: 1rem 0 0;
+	font-size: 0.875rem;
+}
+
+.transaction-form-note {
+	color: var(--secondary-text);
+}
+
+.transaction-form-error {
+	color: #a2242b;
 }
 
 .transactions-grid {

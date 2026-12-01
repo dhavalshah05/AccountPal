@@ -1,13 +1,14 @@
 package dev.cwd.accountpal.transactions
 
-import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.UUID
 
 data class Transaction(
 	val date: LocalDate,
-	val creditAmount: BigDecimal,
+	val creditAmountInPaisa: Long,
 	val creditAccount: String,
-	val debitAmount: BigDecimal,
+	val debitAmountInPaisa: Long,
 	val debitAccount: String,
 	val description: String,
+	val id: UUID = UUID.randomUUID(),
 )
