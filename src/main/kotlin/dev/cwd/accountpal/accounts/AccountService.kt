@@ -12,6 +12,9 @@ class AccountService {
 	fun listAccounts(): List<Account> = accounts.values.sortedBy(Account::name)
 
 	@Synchronized
+	fun findAccount(name: String): Account? = accounts[name]
+
+	@Synchronized
 	fun addAccount(name: String, enabled: Boolean, usage: AccountUsage) {
 		val accountName = name.trim()
 		require(accountName.isNotEmpty()) { "Enter an account name." }

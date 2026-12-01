@@ -10,7 +10,9 @@ import com.vaadin.flow.component.html.Paragraph
 import com.vaadin.flow.component.html.Span
 import com.vaadin.flow.component.icon.VaadinIcon
 import com.vaadin.flow.router.PageTitle
+import com.vaadin.flow.router.QueryParameters
 import com.vaadin.flow.router.Route
+import com.vaadin.flow.router.RouterLink
 import dev.cwd.accountpal.accounts.Account
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.accounts.AccountUsage
@@ -49,7 +51,12 @@ class AccountsView(private val accountService: AccountService) : Main() {
 			element.setAttribute("aria-label", "Accounts")
 			setAllRowsVisible(true)
 			setSelectionMode(Grid.SelectionMode.NONE)
-			addColumn(Account::name).setHeader("Account").setWidth("126px").setFlexGrow(2)
+			addComponentColumn { account ->
+				RouterLink(account.name, AccountLedgerView::class.java).apply {
+					setQueryParameters(QueryParameters.of(LEDGER_ACCOUNT_PARAMETER, account.name))
+					addClassName("account-ledger-link")
+				}
+			}.setHeader("Account").setComparator(Account::name).setWidth("126px").setFlexGrow(2)
 			addColumn { it.usage.label() }.setHeader("Allowed for").setWidth("135px").setFlexGrow(1)
 			addComponentColumn { createStatus(it) }.setHeader("Status").setWidth("8rem").setFlexGrow(0)
 			addComponentColumn { createEditButton(it) }.setWidth("88px").setFlexGrow(0).setFrozenToEnd(true)

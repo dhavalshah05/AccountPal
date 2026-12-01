@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.transactions
 
+import dev.cwd.accountpal.accounts.AccountLedger
+import dev.cwd.accountpal.accounts.AccountLedgerEntry
 import dev.cwd.accountpal.accounts.AccountService
 import org.springframework.stereotype.Service
 import java.time.LocalDate
@@ -20,6 +22,11 @@ class TransactionService(private val accountService: AccountService) {
 	@Synchronized
 	fun listTransactions(): List<Transaction> = transactions.sortedByDescending(Transaction::date)
 
+	fun getAccountLedger(accountName: String): AccountLedger {
+		val entries = listTransactions().mapNotNull { it.toLedgerEntry(accountName) }
+		return AccountLedger(entries)
+	}
+
 	@Synchronized
 	fun addTransaction(
 		date: LocalDate,
@@ -35,6 +42,21 @@ class TransactionService(private val accountService: AccountService) {
 
 		val transaction = Transaction(date, amountInPaisa, creditAccount, amountInPaisa, debitAccount, description.trim())
 		transactions.add(0, transaction)
+	}
+
+	private fun Transaction.toLedgerEntry(accountName: String): AccountLedgerEntry? {
+		val isCredit = creditAccount == accountName
+		val isDebit = debitAccount == accountName
+		if (!isCredit && !isDebit) return null
+
+		return AccountLedgerEntry(
+			id = id,
+			date = date,
+			description = description,
+			otherAccount = if (isCredit) debitAccount else creditAccount,
+			creditInPaisa = if (isCredit) creditAmountInPaisa else null,
+			debitInPaisa = if (isDebit) debitAmountInPaisa else null,
+		)
 	}
 
 	private fun sampleTransaction(

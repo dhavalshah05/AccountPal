@@ -21,7 +21,9 @@ class AccountPalLayout : Div(), RouterLayout {
 		val brand = Div(mark, Span("AccountPal")).apply { addClassName("brand") }
 		val navigation = Nav(
 			navigationLink("Transactions", TransactionsView::class.java),
-			navigationLink("Accounts", AccountsView::class.java),
+			navigationLink("Accounts", AccountsView::class.java).apply {
+				highlightCondition = HighlightConditions.locationPrefix()
+			},
 		).apply {
 			addClassName("app-navigation")
 			element.setAttribute("aria-label", "Main navigation")
