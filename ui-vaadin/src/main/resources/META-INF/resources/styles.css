@@ -12,7 +12,7 @@ body {
 	margin: 0;
 }
 
-.transactions-page {
+.app-page {
 	min-height: 100dvh;
 	background: var(--page-background);
 	color: var(--text);
@@ -24,22 +24,52 @@ body {
 	border-bottom: 1px solid var(--border);
 }
 
-.brand,
-.transactions-content {
+.app-header-content,
+.page-content {
 	box-sizing: border-box;
 	max-width: 1200px;
 	margin-inline: auto;
 	padding-inline: clamp(16px, 4vw, 40px);
 }
 
+.app-header-content {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	min-height: 64px;
+	padding-block: 8px;
+}
+
 .brand {
 	display: flex;
 	align-items: center;
 	gap: 11px;
-	min-height: 64px;
 	letter-spacing: -0.02em;
 	font-size: 1.125rem;
 	font-weight: 720;
+}
+
+.app-navigation {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.app-navigation a {
+	padding: 8px 12px;
+	border-radius: 6px;
+	color: var(--secondary-text);
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.app-navigation a:hover,
+.app-navigation a[highlight] {
+	background: #e7f2ef;
+	color: var(--accent);
 }
 
 .brand-mark {
@@ -60,11 +90,11 @@ body {
 	box-shadow: 0 -4px white, 0 4px white;
 }
 
-.transactions-content {
+.page-content {
 	padding-block: clamp(28px, 5vw, 60px) 48px;
 }
 
-.transactions-heading {
+.page-heading {
 	display: flex;
 	align-items: flex-end;
 	justify-content: space-between;
@@ -73,7 +103,7 @@ body {
 	margin-bottom: 24px;
 }
 
-.transactions-heading h1 {
+.page-heading h1 {
 	margin: 0;
 	color: var(--text);
 	font-size: clamp(1.875rem, 4vw, 2.5rem);
@@ -83,6 +113,7 @@ body {
 }
 
 .transaction-count,
+.account-storage-note,
 .table-scroll-hint {
 	margin: 8px 0 0;
 	color: var(--secondary-text);
@@ -93,17 +124,17 @@ body {
 	display: none;
 }
 
-.transaction-action {
+.primary-action {
 	background: var(--accent);
 	color: white;
 }
 
-.transaction-action:hover {
+.primary-action:hover {
 	background: #0d514b;
 }
 
 .transaction-form-note,
-.transaction-form-error {
+.form-error {
 	margin: 1rem 0 0;
 	font-size: 0.875rem;
 }
@@ -112,11 +143,11 @@ body {
 	color: var(--secondary-text);
 }
 
-.transaction-form-error {
+.form-error {
 	color: #a2242b;
 }
 
-.transactions-grid {
+.page-grid {
 	box-sizing: border-box;
 	width: 100%;
 	background: var(--surface);
@@ -129,18 +160,37 @@ body {
 	--vaadin-grid-cell-padding: 0.95rem 1.125rem;
 }
 
-.transactions-grid::part(header-cell) {
+.page-grid::part(header-cell) {
 	background: #edf4f3;
 	color: #31554f;
 	font-weight: 650;
 }
 
-.transactions-grid::part(body-cell) {
+.page-grid::part(body-cell) {
 	border-color: #e5ecee;
 }
 
-.transactions-grid::part(even-row) {
+.page-grid::part(even-row) {
 	--vaadin-grid-cell-background: #fafcfc;
+}
+
+.accounts-grid {
+	--vaadin-grid-cell-padding: 0.625rem clamp(0.625rem, 2vw, 1.125rem);
+}
+
+.account-status {
+	display: inline-block;
+	padding: 0.125rem 0.5rem;
+	border-radius: 1rem;
+	background: #edf1f3;
+	color: #526670;
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.account-status-enabled {
+	background: #e7f2ef;
+	color: #12635c;
 }
 
 @media (max-width: 1024px) {

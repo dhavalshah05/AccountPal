@@ -6,13 +6,13 @@ import com.vaadin.flow.component.grid.ColumnTextAlign
 import com.vaadin.flow.component.grid.Grid
 import com.vaadin.flow.component.html.Div
 import com.vaadin.flow.component.html.H1
-import com.vaadin.flow.component.html.Header
 import com.vaadin.flow.component.html.Main
 import com.vaadin.flow.component.html.Paragraph
-import com.vaadin.flow.component.html.Span
 import com.vaadin.flow.component.icon.VaadinIcon
 import com.vaadin.flow.router.PageTitle
 import com.vaadin.flow.router.Route
+import dev.cwd.accountpal.accounts.AccountService
+import dev.cwd.accountpal.layout.ui.AccountPalLayout
 import dev.cwd.accountpal.transactions.Transaction
 import dev.cwd.accountpal.transactions.TransactionService
 import java.math.BigDecimal
@@ -22,9 +22,12 @@ import java.util.Locale
 
 internal const val TRANSACTION_DATE_PATTERN = "d MMM, yyyy"
 
-@Route("transactions")
+@Route(value = "transactions", layout = AccountPalLayout::class)
 @PageTitle("Transactions | AccountPal")
-class TransactionsView(private val transactionService: TransactionService) : Div() {
+class TransactionsView(
+	private val transactionService: TransactionService,
+	private val accountService: AccountService,
+) : Div() {
 	private val dateFormat = DateTimeFormatter.ofPattern(TRANSACTION_DATE_PATTERN, Locale.ENGLISH)
 	private val currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"))
 	private val transactionCount = Paragraph().apply {
@@ -34,34 +37,24 @@ class TransactionsView(private val transactionService: TransactionService) : Div
 	private val grid = createGrid()
 
 	init {
-		addClassName("transactions-page")
-		add(createHeader(), createContent())
+		add(createContent())
 		refreshTransactions()
-	}
-
-	private fun createHeader(): Header {
-		val mark = Span().apply {
-			addClassName("brand-mark")
-			element.setAttribute("aria-hidden", "true")
-		}
-		val brand = Div(mark, Span("AccountPal")).apply { addClassName("brand") }
-		return Header(brand).apply { addClassName("app-header") }
 	}
 
 	private fun createContent(): Main {
 		val title = Div(H1("Transactions"), transactionCount)
 		val addTransaction = Button("Add transaction", VaadinIcon.PLUS.create()).apply {
 			addThemeVariants(ButtonVariant.PRIMARY)
-			addClassName("transaction-action")
+			addClassName("primary-action")
 			addClickListener { openAddTransaction() }
 		}
-		val heading = Div(title, addTransaction).apply { addClassName("transactions-heading") }
+		val heading = Div(title, addTransaction).apply { addClassName("page-heading") }
 		val scrollHint = Paragraph("Scroll horizontally to see all columns.").apply { addClassName("table-scroll-hint") }
-		return Main(heading, scrollHint, grid).apply { addClassName("transactions-content") }
+		return Main(heading, scrollHint, grid).apply { addClassName("page-content") }
 	}
 
 	private fun openAddTransaction() {
-		val dialog = AddTransactionDialog(transactionService, ::refreshTransactions)
+		val dialog = AddTransactionDialog(transactionService, accountService.listAccounts(), ::refreshTransactions)
 		dialog.addOpenedChangeListener { event ->
 			if (!event.isOpened) remove(dialog)
 		}
@@ -82,7 +75,7 @@ class TransactionsView(private val transactionService: TransactionService) : Div
 
 	private fun createGrid(): Grid<Transaction> {
 		return Grid(Transaction::class.java, false).apply {
-			addClassName("transactions-grid")
+			addClassName("page-grid")
 			element.setAttribute("aria-label", "Transactions")
 			setAllRowsVisible(true)
 			setSelectionMode(Grid.SelectionMode.NONE)

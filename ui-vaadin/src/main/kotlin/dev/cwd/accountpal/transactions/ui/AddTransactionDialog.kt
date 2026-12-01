@@ -12,6 +12,7 @@ import com.vaadin.flow.component.notification.Notification
 import com.vaadin.flow.component.notification.NotificationVariant
 import com.vaadin.flow.component.textfield.BigDecimalField
 import com.vaadin.flow.component.textfield.TextArea
+import dev.cwd.accountpal.accounts.Account
 import dev.cwd.accountpal.transactions.TransactionService
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -19,6 +20,7 @@ import java.util.Locale
 
 internal class AddTransactionDialog(
 	private val transactionService: TransactionService,
+	accounts: List<Account>,
 	private val onSaved: () -> Unit,
 ) : Dialog() {
 	private val date = DatePicker("Date").apply {
@@ -34,11 +36,11 @@ internal class AddTransactionDialog(
 		isRequired = true
 		errorMessage = "Enter an amount."
 	}
-	private val creditAccount = createAccountPicker("Credit account")
-	private val debitAccount = createAccountPicker("Debit account")
+	private val creditAccount = createAccountPicker("Credit account", accounts.filter(Account::canCredit))
+	private val debitAccount = createAccountPicker("Debit account", accounts.filter(Account::canDebit))
 	private val description = TextArea("Description").apply { placeholder = "Optional" }
 	private val error = Paragraph().apply {
-		addClassName("transaction-form-error")
+		addClassName("form-error")
 		element.setAttribute("role", "alert")
 		isVisible = false
 	}
@@ -59,7 +61,7 @@ internal class AddTransactionDialog(
 		val cancel = Button("Cancel") { close() }
 		val save = Button("Save transaction") { saveTransaction() }.apply {
 			addThemeVariants(ButtonVariant.PRIMARY)
-			addClassName("transaction-action")
+			addClassName("primary-action")
 		}
 		footer.add(cancel, save)
 		limitAmountDecimalPlaces()
@@ -96,11 +98,12 @@ internal class AddTransactionDialog(
 		)
 	}
 
-	private fun createAccountPicker(label: String): ComboBox<String> {
+	private fun createAccountPicker(label: String, accounts: List<Account>): ComboBox<String> {
 		return ComboBox<String>(label).apply {
-			setItems(transactionService.listAccounts())
+			setItems(accounts.map(Account::name))
 			isRequired = true
 			errorMessage = "Choose an account."
+			if (accounts.isEmpty()) helperText = "Enable an account for this side on the Accounts page."
 		}
 	}
 
