@@ -1,0 +1,17 @@
+*
+!gradlew
+!build.gradle.kts
+!settings.gradle.kts
+!gradle/
+!gradle/wrapper/
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+!src/
+!src/**
+!ui-vaadin/
+!ui-vaadin/build.gradle.kts
+!ui-vaadin/src/
+!ui-vaadin/src/**
+ui-vaadin/src/main/frontend/generated/
+**/.env
+**/.env.*
