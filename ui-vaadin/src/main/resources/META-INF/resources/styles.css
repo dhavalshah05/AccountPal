@@ -113,7 +113,6 @@ body {
 }
 
 .transaction-count,
-.account-storage-note,
 .table-scroll-hint {
 	margin: 8px 0 0;
 	color: var(--secondary-text);

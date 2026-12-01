@@ -1,3 +1,5 @@
+import org.springframework.boot.gradle.tasks.run.BootRun
+
 plugins {
 	kotlin("jvm")
 	kotlin("plugin.spring")
@@ -14,8 +16,11 @@ java {
 
 dependencies {
 	implementation(project(":"))
+	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("com.vaadin:vaadin-spring-boot-starter")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
+	runtimeOnly("org.flywaydb:flyway-database-postgresql")
+	runtimeOnly("org.postgresql:postgresql")
 	developmentOnly("com.vaadin:vaadin-dev")
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
@@ -36,4 +41,8 @@ kotlin {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+tasks.named<BootRun>("bootRun") {
+	workingDir(rootProject.projectDir)
 }

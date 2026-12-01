@@ -26,6 +26,7 @@ java {
 dependencies {
 	implementation(platform(SpringBootPlugin.BOM_COORDINATES))
 	implementation("org.springframework:spring-context")
+	implementation("org.springframework:spring-jdbc")
 }
 
 kotlin {

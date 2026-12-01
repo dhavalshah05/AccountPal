@@ -6,7 +6,6 @@ import com.vaadin.flow.component.grid.Grid
 import com.vaadin.flow.component.html.Div
 import com.vaadin.flow.component.html.H1
 import com.vaadin.flow.component.html.Main
-import com.vaadin.flow.component.html.Paragraph
 import com.vaadin.flow.component.html.Span
 import com.vaadin.flow.component.icon.VaadinIcon
 import com.vaadin.flow.router.PageTitle
@@ -31,16 +30,12 @@ class AccountsView(private val accountService: AccountService) : Main() {
 
 	init {
 		addClassName("page-content")
-		val note = Paragraph("Account settings reset when the app restarts.").apply {
-			addClassName("account-storage-note")
-		}
-		val title = Div(H1("Accounts"), note)
 		val addAccount = Button("Add account", VaadinIcon.PLUS.create()).apply {
 			addThemeVariants(ButtonVariant.PRIMARY)
 			addClassName("primary-action")
 			addClickListener { openAccountDialog() }
 		}
-		val heading = Div(title, addAccount).apply { addClassName("page-heading") }
+		val heading = Div(H1("Accounts"), addAccount).apply { addClassName("page-heading") }
 		add(heading, grid)
 		refreshAccounts()
 	}
@@ -51,6 +46,7 @@ class AccountsView(private val accountService: AccountService) : Main() {
 			element.setAttribute("aria-label", "Accounts")
 			setAllRowsVisible(true)
 			setSelectionMode(Grid.SelectionMode.NONE)
+			setEmptyStateText("No accounts yet.")
 			addComponentColumn { account ->
 				RouterLink(account.name, AccountLedgerView::class.java).apply {
 					setQueryParameters(QueryParameters.of(LEDGER_ACCOUNT_PARAMETER, account.name))

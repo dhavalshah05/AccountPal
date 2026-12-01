@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.accounts
 
+import java.util.UUID
+
 enum class AccountUsage(val allowsCredit: Boolean, val allowsDebit: Boolean) {
 	CREDIT_ONLY(true, false),
 	DEBIT_ONLY(false, true),
@@ -7,6 +9,7 @@ enum class AccountUsage(val allowsCredit: Boolean, val allowsDebit: Boolean) {
 }
 
 data class Account(
+	val id: UUID,
 	val name: String,
 	val enabled: Boolean,
 	val usage: AccountUsage,

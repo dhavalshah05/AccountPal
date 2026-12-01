@@ -60,7 +60,7 @@ internal class AccountDialog(
 			if (account == null) {
 				accountService.addAccount(name.value, enabled.value, selectedUsage)
 			} else {
-				accountService.updateAccount(account.name, enabled.value, selectedUsage)
+				accountService.updateAccount(account.id, enabled.value, selectedUsage)
 			}
 		} catch (exception: IllegalArgumentException) {
 			error.text = exception.message
