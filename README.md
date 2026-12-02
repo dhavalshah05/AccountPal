@@ -36,6 +36,14 @@ Flyway applies pending migrations to the `accountpal` schema at startup. The dat
 
 ## Local development
 
+### Google login
+
+Add the development web client's `ACCOUNTPAL_GOOGLE_CLIENT_ID` and `ACCOUNTPAL_GOOGLE_CLIENT_SECRET` to the repository-root `.env`. Register `http://localhost:8080/login/oauth2/code/google` as an authorized redirect URI in that client's Google Cloud settings. If you change the browser port, register the matching callback URL. [Spring Security Google login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html)
+
+Sign in and open **Profile** to see your email and Google user ID or to sign out. Each Google user has a private ledger. Flyway migration V4 adds ownership to accounts and transactions. On a database with existing entries, those rows are hidden until assigned.
+
+To assign the old ledger, open the SQL Editor for that Supabase project after V4 has run. Paste [the assignment script](src/main/resources/db/manual/assign_existing_ledger.sql), enter the owner's Google user ID between the empty quotes, and run the whole block before creating accounts with the same names. It assigns only unclaimed rows, including deleted transactions, in a single transaction. Refresh the Accounts and Transactions views after it succeeds.
+
 ### Set up and run
 
 Install a **Java 21 JDK**, clone the repository, and configure Supabase as described above. Use the included Gradle wrapper for the project's Gradle version. [Java toolchain](ui-vaadin/build.gradle.kts) · [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties)

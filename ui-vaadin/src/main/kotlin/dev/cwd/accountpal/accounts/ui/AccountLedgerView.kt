@@ -25,11 +25,13 @@ import dev.cwd.accountpal.layout.ui.AccountPalLayout
 import dev.cwd.accountpal.transactions.TransactionService
 import dev.cwd.accountpal.transactions.ui.RupeeFormatter
 import dev.cwd.accountpal.transactions.ui.TRANSACTION_DATE_PATTERN
+import jakarta.annotation.security.PermitAll
 import dev.cwd.accountpal.transactions.ui.transactionDateFormat
 import java.util.Locale
 
 internal const val LEDGER_ACCOUNT_PARAMETER = "account"
 
+@PermitAll
 @Route(value = "accounts/ledger", layout = AccountPalLayout::class)
 class AccountLedgerView(
 	private val accountService: AccountService,

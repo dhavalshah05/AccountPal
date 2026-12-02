@@ -22,6 +22,7 @@ import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.layout.ui.AccountPalLayout
 import dev.cwd.accountpal.transactions.Transaction
 import dev.cwd.accountpal.transactions.TransactionService
+import jakarta.annotation.security.PermitAll
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.Locale
@@ -29,6 +30,7 @@ import java.util.UUID
 
 private const val END_DATE_TOO_EARLY = "End date must be on or after start date."
 
+@PermitAll
 @Route(value = "transactions", layout = AccountPalLayout::class)
 @PageTitle("Transactions | AccountPal")
 class TransactionsView(
