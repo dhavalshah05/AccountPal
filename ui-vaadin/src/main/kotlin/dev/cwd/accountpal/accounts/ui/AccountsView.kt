@@ -16,6 +16,7 @@ import dev.cwd.accountpal.accounts.Account
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.accounts.AccountUsage
 import dev.cwd.accountpal.layout.ui.AccountPalLayout
+import jakarta.annotation.security.PermitAll
 
 internal fun AccountUsage.label(): String = when (this) {
 	AccountUsage.CREDIT_ONLY -> "Credit only"
@@ -23,6 +24,7 @@ internal fun AccountUsage.label(): String = when (this) {
 	AccountUsage.CREDIT_AND_DEBIT -> "Credit and debit"
 }
 
+@PermitAll
 @Route(value = "accounts", layout = AccountPalLayout::class)
 @PageTitle("Accounts | AccountPal")
 class AccountsView(private val accountService: AccountService) : Main() {

@@ -17,6 +17,7 @@ java {
 dependencies {
 	implementation(project(":"))
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
+	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
 	implementation("com.vaadin:vaadin-spring-boot-starter")
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
@@ -24,6 +25,8 @@ dependencies {
 	developmentOnly("com.vaadin:vaadin-dev")
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

@@ -9,8 +9,11 @@ import com.vaadin.flow.router.HighlightConditions
 import com.vaadin.flow.router.RouterLayout
 import com.vaadin.flow.router.RouterLink
 import dev.cwd.accountpal.accounts.ui.AccountsView
+import dev.cwd.accountpal.security.ui.ProfileView
 import dev.cwd.accountpal.transactions.ui.TransactionsView
+import jakarta.annotation.security.PermitAll
 
+@PermitAll
 class AccountPalLayout : Div(), RouterLayout {
 	init {
 		addClassName("app-page")
@@ -24,6 +27,7 @@ class AccountPalLayout : Div(), RouterLayout {
 			navigationLink("Accounts", AccountsView::class.java).apply {
 				highlightCondition = HighlightConditions.locationPrefix()
 			},
+			navigationLink("Profile", ProfileView::class.java),
 		).apply {
 			addClassName("app-navigation")
 			element.setAttribute("aria-label", "Main navigation")

@@ -1,6 +1,6 @@
 # AccountPal
 
-AccountPal is a personal accounting web app. Enter a transaction once by choosing its credit and debit accounts. The entry appears in Transactions and in both account ledgers.
+AccountPal is a personal accounting web app. Sign in with Google to open your own ledger. Enter a transaction once by choosing its credit and debit accounts. The entry appears in Transactions and in both account ledgers.
 
 ## Project structure
 
@@ -10,9 +10,9 @@ AccountPal is a personal accounting web app. Enter a transaction once by choosin
 | [`ui-vaadin`](ui-vaadin) | Vaadin views and the Spring Boot application entry point |
 | [`src/main/resources/db/migration`](src/main/resources/db/migration) | Flyway SQL migrations |
 
-## Supabase configuration
+## Configure each environment
 
-Use this setup on your development machine and on the Linux server. Run commands from the repository root, where `gradlew` and `compose.yaml` are located.
+Use the development Supabase database and Google OAuth client on your computer. Use the production database and client on the Pi. Run commands from the repository root, where `gradlew` and `compose.yaml` are located.
 
 1. Open your Supabase project, choose **Connect**, and select **Session pooler**. Copy its host and database username. Use the database password you set for the project. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres#shared-pooler-session-mode)
 2. If the checkout has no `.env` yet, create one from the template.
@@ -28,17 +28,36 @@ Use this setup on your development machine and on the Linux server. Run commands
    ACCOUNTPAL_DB_USERNAME=postgres.your-project-ref
    ACCOUNTPAL_DB_PASSWORD=your-database-password
    ACCOUNTPAL_PORT=8080
+   ACCOUNTPAL_GOOGLE_CLIENT_ID=your-google-web-client-id
+   ACCOUNTPAL_GOOGLE_CLIENT_SECRET=your-google-web-client-secret
    ```
 
-`ACCOUNTPAL_PORT` sets Docker's published port and defaults to `8080`. Spring Boot reads the three database settings from `.env` during local development. Docker passes them to the container at startup. Keep the real `.env` in each checkout. Git and the Docker build context exclude it. [Spring Boot configuration](ui-vaadin/src/main/resources/application.properties) · [Git ignore rules](.gitignore) · [Docker build exclusions](.dockerignore)
+`ACCOUNTPAL_PORT` sets Docker's published port and defaults to `8080`. Spring Boot reads the database and Google credentials from `.env` during local development. Docker passes them to the container at startup. Keep the real `.env` in each checkout. Git and the Docker build context exclude it. [Spring Boot configuration](ui-vaadin/src/main/resources/application.properties) · [Git ignore rules](.gitignore) · [Docker build exclusions](.dockerignore)
 
 Flyway applies pending migrations to the `accountpal` schema at startup. The database named in your `.env` is where the app reads and writes accounts and transactions. [Migrations](src/main/resources/db/migration)
+
+### Google login
+
+In each Google Cloud project, open **Google Auth Platform → Clients**, select the **Web application** client, and enter the matching URL under **Authorized redirect URIs**. If you change the browser-facing host or port, update the callback to match. [Spring Security Google login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html)
+
+| Google Cloud project | Authorized redirect URI |
+| --- | --- |
+| Development | `http://localhost:8080/login/oauth2/code/google` |
+| Production (Pi over Tailscale) | `https://accountpal.tail5a5ebd.ts.net/login/oauth2/code/google` |
+
+### Assign an existing ledger after upgrading
+
+On startup, Flyway applies [V4](src/main/resources/db/migration/V4__add_ledger_ownership.sql) automatically. Existing rows are hidden until an owner claims them. New entries belong to the signed-in user immediately. Skip the manual assignment for an empty database.
+
+1. Sign in to the upgraded app as the ledger owner and copy the **Google user ID** from **Profile**.
+2. Open the matching Supabase project's **SQL Editor**. Paste the assignment script, fill in `owner_google_id` in the editor, and run the whole block before creating accounts with the same names. It assigns only unclaimed accounts and transactions, including deleted transactions, in one database transaction. [Assignment script](src/main/resources/db/manual/assign_existing_ledger.sql)
+3. Refresh **Accounts** and **Transactions** to see the assigned ledger. You can sign out from **Profile**.
 
 ## Local development
 
 ### Set up and run
 
-Install a **Java 21 JDK**, clone the repository, and configure Supabase as described above. Use the included Gradle wrapper for the project's Gradle version. [Java toolchain](ui-vaadin/build.gradle.kts) · [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties)
+Install a **Java 21 JDK**, clone the repository, and configure the development credentials and Google callback above. Use the included Gradle wrapper for the project's Gradle version. [Java toolchain](ui-vaadin/build.gradle.kts) · [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties)
 
 ```sh
 java -version
@@ -66,8 +85,13 @@ To package just the executable production JAR, run `./gradlew :ui-vaadin:bootJar
 ### Prepare the server
 
 1. Install Docker Engine and the Compose plugin **2.30 or newer**. Check them with `docker version` and `docker compose version`. [Install Docker Compose on Linux](https://docs.docker.com/compose/install/linux/) · [Compose env file format](https://docs.docker.com/reference/compose-file/container-spec/#format)
-2. Clone the repository on the server and create its own `.env` using the Supabase setup above.
+2. Clone the repository on the server and create its own `.env` with the production Supabase and Google credentials.
 3. Set `ACCOUNTPAL_PORT=9090` in `.env` if you want to publish a different host port. Leave it at `8080` for the default.
+4. For the Pi deployment, add the following line to the Pi's `.env` so Spring sends the external HTTPS callback to Google when Docker receives HTTP from the proxy. [Spring OAuth client settings](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html#oauth2login-boot-property-mappings) · [Spring Boot environment variable names](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.relaxed-binding.environment-variables)
+
+   ```dotenv
+   SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_REDIRECTURI=https://accountpal.tail5a5ebd.ts.net/login/oauth2/code/google
+   ```
 
 ### Build and start
 
@@ -79,13 +103,7 @@ The [Dockerfile](Dockerfile) builds the Vaadin production JAR and runs it with J
 
 ### Open the app
 
-Docker publishes the app on the server's localhost address. Open it on the server at `http://127.0.0.1:8080/transactions` with the default port. To access it privately from your computer, run the following command there, replacing `user@linux-host` with your SSH login. Keep the tunnel running while you use the app. [SSH port forwarding](https://man.openbsd.org/ssh#L)
-
-```sh
-ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 user@linux-host
-```
-
-Open [Transactions](http://127.0.0.1:8080/transactions) on your computer. If you set `ACCOUNTPAL_PORT=9090`, replace the last `8080` in the SSH command with `9090`. The first port is the one you open in your browser.
+Connect your device to Tailscale, open the Pi's Transactions page, and select **Sign in with Google**. After Google returns you to AccountPal, open **Profile** to confirm the account. If this is the first deployment of V4 over an existing ledger, complete the assignment above. [Production Transactions](https://accountpal.tail5a5ebd.ts.net/transactions) · [Assign an existing ledger](#assign-an-existing-ledger-after-upgrading)
 
 ### Update, check logs, and stop
 

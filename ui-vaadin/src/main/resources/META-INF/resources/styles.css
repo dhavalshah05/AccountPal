@@ -94,6 +94,92 @@ body {
 	padding-block: clamp(28px, 5vw, 60px) 48px;
 }
 
+.login-page {
+	box-sizing: border-box;
+	min-height: 100dvh;
+	display: grid;
+	place-items: center;
+	padding: 24px 16px;
+	background: #f3f6f4;
+	color: var(--text);
+	font-family: Inter, system-ui, sans-serif;
+}
+
+.login-card {
+	width: min(100%, 26rem);
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: 20px;
+	background: var(--surface);
+	box-shadow: 0 12px 40px #173e3510;
+}
+
+.login-illustration {
+	height: 9rem;
+	display: grid;
+	place-items: center;
+	background-color: #e2efe8;
+	background-image: linear-gradient(#47715e12 1px, transparent 1px),
+		linear-gradient(90deg, #47715e12 1px, transparent 1px);
+	background-size: 20px 20px;
+	border-bottom: 1px solid #d8e6de;
+}
+
+.login-book {
+	width: 62px;
+	height: 78px;
+	display: grid;
+	place-items: center;
+	background: var(--accent);
+	border-left: 7px solid #0c504b;
+	border-radius: 4px 9px 8px 4px;
+	box-shadow: 1px 3px #f8f6e9, 1px 5px #749187, 4px 10px 14px #173e351f;
+	transform: rotate(-9deg);
+}
+
+.login-content {
+	padding: 2rem clamp(1rem, 6vw, 2.5rem) 2.5rem;
+	text-align: center;
+}
+
+.login-content h1 {
+	margin: 0;
+	color: var(--text);
+	font-size: 2rem;
+	letter-spacing: -0.045em;
+	line-height: 1.2;
+}
+
+.login-content p:not(.form-error) {
+	margin: 8px 0 0;
+	color: var(--secondary-text);
+	line-height: 1.5;
+}
+
+.google-sign-in {
+	display: inline-flex;
+	margin-top: 24px;
+	max-width: 100%;
+	border-radius: 999px;
+	vertical-align: middle;
+}
+
+.google-sign-in img {
+	display: block;
+	width: 207px;
+	max-width: 100%;
+	height: auto;
+}
+
+.google-sign-in:hover {
+	box-shadow: 0 2px 6px #172b3526;
+}
+
+.google-sign-in:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 4px;
+}
+
 .page-heading {
 	display: flex;
 	align-items: flex-end;

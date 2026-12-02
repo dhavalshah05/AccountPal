@@ -9,6 +9,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 	properties = [
 		"spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
 		"spring.flyway.enabled=false",
+		"ACCOUNTPAL_GOOGLE_CLIENT_ID=test-client",
+		"ACCOUNTPAL_GOOGLE_CLIENT_SECRET=test-secret",
 	],
 )
 class AccountpalApplicationTests {
