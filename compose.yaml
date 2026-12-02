@@ -1,6 +1,16 @@
 services:
   accountpal:
-    build: .
+    image: eclipse-temurin:21-jre
+    working_dir: /app
+    user: "10001:10001"
+    command: ["java", "-jar", "/app/accountpal.jar", "--vaadin.launch-browser=false"]
+    volumes:
+      - type: bind
+        source: ./deploy/accountpal.jar
+        target: /app/accountpal.jar
+        read_only: true
+        bind:
+          create_host_path: false
     env_file:
       - path: ./.env
         format: raw
