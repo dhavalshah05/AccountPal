@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.accounts
 
+import java.math.BigInteger
 import java.util.UUID
 
 enum class AccountUsage(val allowsCredit: Boolean, val allowsDebit: Boolean) {
@@ -17,3 +18,5 @@ data class Account(
 	val canCredit: Boolean get() = enabled && usage.allowsCredit
 	val canDebit: Boolean get() = enabled && usage.allowsDebit
 }
+
+data class AccountBalance(val name: String, val netInPaisa: BigInteger)

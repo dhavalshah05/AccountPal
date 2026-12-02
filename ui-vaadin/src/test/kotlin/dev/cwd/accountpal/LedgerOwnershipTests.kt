@@ -1,8 +1,11 @@
 package dev.cwd.accountpal
 
 import dev.cwd.accountpal.accounts.AccountRepository
+import dev.cwd.accountpal.accounts.AccountService
+import dev.cwd.accountpal.accounts.LedgerDateRange
 import dev.cwd.accountpal.accounts.AccountUsage.CREDIT_AND_DEBIT
 import dev.cwd.accountpal.transactions.TransactionRepository
+import dev.cwd.accountpal.transactions.TransactionService
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
 import org.springframework.dao.DataIntegrityViolationException
@@ -54,6 +57,41 @@ class LedgerOwnershipTests {
 		assertEquals("Cash", other.findAll().single().name)
 		assertEquals("first-user", jdbc.sql("SELECT user_id FROM accountpal.transactions WHERE deleted_at IS NOT NULL")
 			.query(String::class.java).single())
+	}
+
+	@Test
+	fun `dashboard balances agree with the filtered ledger and include quiet accounts`() {
+		migrate("4")
+		val accounts = AccountRepository(jdbc) { "owner" }
+		val entries = TransactionRepository(jdbc) { "owner" }
+		val other = AccountRepository(jdbc) { "other" }
+		other.insert("Private account", true, CREDIT_AND_DEBIT)
+		accounts.insert("Bank", true, CREDIT_AND_DEBIT)
+		accounts.insert("Card", true, CREDIT_AND_DEBIT)
+		accounts.insert("Wallet", false, CREDIT_AND_DEBIT)
+		val bank = accounts.findByName("Bank")!!.id
+		val card = accounts.findByName("Card")!!.id
+		val start = LocalDate.of(2026, 12, 1)
+		val end = start.plusDays(1)
+		entries.insert(start.minusDays(1), 800_000, card, bank, "Opening entry")
+		entries.insert(start, 150_000, card, bank, "First day")
+		entries.insert(end, 50_000, card, bank, "Last day")
+		entries.insert(end, 400, bank, bank, "Same account")
+		entries.insert(end.plusDays(1), 1, card, bank, "Later")
+		entries.insert(end, 100, card, bank, "Deleted")
+		entries.markDeleted(entries.findForAccount(bank).single { it.description == "Deleted" }.id)
+
+		val balances = accounts.closingBalances(end).associate { it.name to it.netInPaisa.longValueExact() }
+		assertEquals(mapOf("Bank" to 1_000_000L, "Card" to -1_000_000L, "Wallet" to 0L), balances)
+		assertEquals(1_000_001L, accounts.closingBalances(null).single { it.name == "Bank" }.netInPaisa.longValueExact())
+		val range = LedgerDateRange(start, end)
+		val ledger = TransactionService(AccountService(accounts), entries).getAccountLedger(bank)
+		assertEquals(800_000L, ledger.openingBalance(range).longValueExact())
+		assertEquals(200_000L, ledger.totals(range).netInPaisa.longValueExact())
+		assertEquals(3, ledger.entries.count { range.includes(it.date) })
+		val quietRange = LedgerDateRange(end.plusDays(2), end.plusDays(3))
+		assertEquals(1_000_001L, ledger.openingBalance(quietRange).longValueExact())
+		assertEquals(0L, ledger.totals(quietRange).netInPaisa.longValueExact())
 	}
 
 	@Test

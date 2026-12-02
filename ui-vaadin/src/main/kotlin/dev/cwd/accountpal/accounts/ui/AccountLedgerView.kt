@@ -14,6 +14,7 @@ import com.vaadin.flow.component.html.Span
 import com.vaadin.flow.router.BeforeEnterEvent
 import com.vaadin.flow.router.BeforeEnterObserver
 import com.vaadin.flow.router.HasDynamicTitle
+import com.vaadin.flow.router.QueryParameters
 import com.vaadin.flow.router.Route
 import com.vaadin.flow.router.RouterLink
 import com.vaadin.flow.server.VaadinSession
@@ -21,6 +22,8 @@ import dev.cwd.accountpal.accounts.AccountLedger
 import dev.cwd.accountpal.accounts.AccountLedgerEntry
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.accounts.LedgerDateRange
+import dev.cwd.accountpal.home.ui.DashboardSelection
+import dev.cwd.accountpal.home.ui.DashboardView
 import dev.cwd.accountpal.layout.ui.AccountPalLayout
 import dev.cwd.accountpal.transactions.TransactionService
 import dev.cwd.accountpal.transactions.ui.RupeeFormatter
@@ -54,11 +57,13 @@ class AccountLedgerView(
 		isVisible = false
 	}
 	private val grid = createGrid()
-	private val details = Div(createSummary(), createHistory())
+	private val accountSummary = createSummary()
+	private val dashboardSummary = Div().apply { addClassName("ledger-summary") }
+	private val details = Div(accountSummary, dashboardSummary, createHistory())
+	private val back = RouterLink().apply { addClassName("account-ledger-link") }
 
 	init {
 		addClassName("page-content")
-		val back = RouterLink("← Accounts", AccountsView::class.java).apply { addClassName("account-ledger-link") }
 		val heading = Div(accountTitle, status).apply { addClassNames("page-heading", "ledger-heading") }
 		add(back, heading, missing, details)
 	}
@@ -66,7 +71,10 @@ class AccountLedgerView(
 	override fun getPageTitle(): String = "${accountTitle.text} | AccountPal"
 
 	override fun beforeEnter(event: BeforeEnterEvent) {
-		val name = event.location.queryParameters.parameters[LEDGER_ACCOUNT_PARAMETER]?.singleOrNull()
+		val query = event.location.queryParameters
+		val selection = DashboardSelection.read(query)
+		setBackLink(selection)
+		val name = query.parameters[LEDGER_ACCOUNT_PARAMETER]?.singleOrNull()
 		val account = name?.let(accountService::findAccount)
 		missing.isVisible = account == null
 		details.isVisible = account != null
@@ -75,12 +83,51 @@ class AccountLedgerView(
 		if (account == null) return
 
 		ledger = transactionService.getAccountLedger(account.id)
+		accountSummary.isVisible = selection == null
+		dashboardSummary.isVisible = selection != null
+		if (selection != null) {
+			showDashboardLedger(selection.range)
+			return
+		}
 		grid.setItems(ledger.entries)
+		grid.setEmptyStateText("No transactions for this account yet.")
 		val range = VaadinSession.getCurrent().getAttribute(LedgerDateRange::class.java) ?: LedgerDateRange()
 		startDate.value = range.start
 		endDate.value = range.end
 		rangeError.isVisible = false
 		showTotals(range)
+	}
+
+	private fun setBackLink(selection: DashboardSelection?) {
+		if (selection == null) {
+			back.text = "← Accounts"
+			back.setRoute(AccountsView::class.java)
+			back.setQueryParameters(QueryParameters.empty())
+		} else {
+			back.text = "← Dashboard"
+			back.setRoute(DashboardView::class.java)
+			back.setQueryParameters(selection.parameters())
+		}
+	}
+
+	private fun showDashboardLedger(range: LedgerDateRange) {
+		val opening = ledger.openingBalance(range)
+		val totals = ledger.totals(range)
+		val cards = Div(
+			totalCard("Opening balance", Span(rupeeFormat.balance(opening))),
+			totalCard("Total Debit", Span(rupeeFormat.format(totals.debitInPaisa))),
+			totalCard("Total Credit", Span(rupeeFormat.format(totals.creditInPaisa))),
+			totalCard("Closing balance", Span(rupeeFormat.balance(opening + totals.netInPaisa))),
+		).apply { addClassName("ledger-total-cards") }
+		val period = if (range.start != null && range.end != null) {
+			"${transactionDateFormat.format(range.start)} – ${transactionDateFormat.format(range.end)}"
+		} else {
+			"Lifetime"
+		}
+		dashboardSummary.removeAll()
+		dashboardSummary.add(H2(period), cards)
+		grid.setItems(ledger.entries.filter { range.includes(it.date) })
+		grid.setEmptyStateText("No transactions in this period.")
 	}
 
 	private fun createSummary(): Div {

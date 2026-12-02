@@ -2,11 +2,14 @@ package dev.cwd.accountpal.accounts
 
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
+import java.time.LocalDate
 import java.util.UUID
 
 @Service
 class AccountService(private val accountRepository: AccountRepository) {
 	fun listAccounts(): List<Account> = accountRepository.findAll()
+
+	fun closingBalances(end: LocalDate?): List<AccountBalance> = accountRepository.closingBalances(end)
 
 	fun findAccount(name: String): Account? = accountRepository.findByName(name)
 
