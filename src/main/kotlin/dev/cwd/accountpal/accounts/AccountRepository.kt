@@ -4,6 +4,8 @@ import dev.cwd.accountpal.security.CurrentLedgerUser
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import java.sql.Types
+import java.time.LocalDate
 import java.util.UUID
 
 @Repository
@@ -20,6 +22,32 @@ class AccountRepository(private val jdbcClient: JdbcClient, private val currentU
 	fun findAll(): List<Account> {
 		return ownedQuery("SELECT id, name, enabled, usage FROM accountpal.accounts WHERE user_id = :userId ORDER BY name")
 			.query(accountRow)
+			.list()
+	}
+
+	fun closingBalances(end: LocalDate?): List<AccountBalance> {
+		return ownedQuery(
+			"""
+				WITH entries AS (
+					SELECT debit_account_id, credit_account_id, amount_in_paisa
+					FROM accountpal.transactions
+					WHERE user_id = :userId AND deleted_at IS NULL
+					  AND (CAST(:endDate AS date) IS NULL OR transaction_date <= :endDate)
+				), postings AS (
+					SELECT debit_account_id AS account_id, amount_in_paisa AS amount FROM entries
+					UNION ALL
+					SELECT credit_account_id, -amount_in_paisa FROM entries
+				)
+				SELECT accounts.name, COALESCE(SUM(postings.amount), 0) AS net
+				FROM accountpal.accounts accounts
+				LEFT JOIN postings ON postings.account_id = accounts.id
+				WHERE accounts.user_id = :userId
+				GROUP BY accounts.id, accounts.name
+				ORDER BY accounts.name
+			""".trimIndent()
+		)
+			.param("endDate", end, Types.DATE)
+			.query { row, _ -> AccountBalance(row.getString("name"), row.getBigDecimal("net").toBigIntegerExact()) }
 			.list()
 	}
 

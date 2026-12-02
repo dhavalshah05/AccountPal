@@ -31,6 +31,13 @@ data class AccountTotals(val creditInPaisa: BigInteger, val debitInPaisa: BigInt
 }
 
 class AccountLedger(val entries: List<AccountLedgerEntry>) {
+	fun openingBalance(range: LedgerDateRange): BigInteger {
+		val start = range.start ?: return BigInteger.ZERO
+		return entries.filter { it.date < start }.sumOf {
+			BigInteger.valueOf(it.debitInPaisa ?: 0) - BigInteger.valueOf(it.creditInPaisa ?: 0)
+		}
+	}
+
 	fun totals(range: LedgerDateRange): AccountTotals {
 		var credit = BigInteger.ZERO
 		var debit = BigInteger.ZERO

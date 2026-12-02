@@ -391,3 +391,256 @@ body {
 		margin: 0 0 10px;
 	}
 }
+
+.dashboard .dashboard-heading {
+	align-items: center;
+	margin-bottom: 0;
+}
+
+.dashboard-date {
+	margin: 8px 0 0;
+	color: var(--secondary-text);
+	font-size: 0.9375rem;
+}
+
+.period-switch {
+	display: inline-flex;
+	gap: 3px;
+	max-width: 100%;
+	padding: 4px;
+	border: 1px solid #d4e0dc;
+	border-radius: 12px;
+	background: #e9efed;
+}
+
+.period-switch .period-button {
+	margin: 0;
+	min-width: 0;
+	min-height: 38px;
+	padding-inline: 15px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	box-shadow: none;
+	color: #425750;
+	font: 600 0.875rem/1.25 Inter, system-ui, sans-serif;
+}
+
+.period-switch .period-button:hover {
+	background: #dce7e3;
+}
+
+.period-switch .period-button[aria-pressed="true"] {
+	background: #165c51;
+	color: white;
+	box-shadow: 0 1px 3px #173e3526;
+}
+
+.period-button:focus-visible,
+.period-button[focus-ring],
+.balance-card:focus-visible {
+	outline: 3px solid #287b6e;
+	outline-offset: 2px;
+}
+
+.dashboard-range {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	margin-top: 18px;
+	padding: 12px 16px 16px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--surface);
+}
+
+.dashboard-range vaadin-date-picker {
+	width: min(12rem, 100%);
+}
+
+.range-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.dashboard-range .primary-action {
+	background: var(--accent);
+	color: white;
+}
+
+.dashboard-range .primary-action:hover {
+	background: #0d514b;
+}
+
+.dashboard-range .form-error {
+	flex-basis: 100%;
+	margin: 0;
+}
+
+.dashboard-accounts-heading,
+.balance-card-heading,
+.balance-value {
+	display: flex;
+	align-items: center;
+}
+
+.dashboard-accounts-heading {
+	justify-content: space-between;
+	gap: 12px;
+	margin: 32px 0 12px;
+	padding-top: 20px;
+	border-top: 1px solid var(--border);
+}
+
+.dashboard-accounts-heading h2 {
+	margin: 0;
+	font-size: 1.125rem;
+	letter-spacing: -0.025em;
+}
+
+.balance-sort {
+	width: 10rem;
+	max-width: 55%;
+	font-size: 0.875rem;
+}
+
+.balance-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+	gap: 12px;
+}
+
+.dashboard a.balance-card {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 20px;
+	box-sizing: border-box;
+	min-width: 0;
+	padding: 16px 18px;
+	border: 1px solid #d6e1de;
+	border-radius: 12px;
+	background: var(--surface);
+	box-shadow: 0 2px 4px #173e3506;
+	color: var(--text);
+	text-decoration: none;
+}
+
+.dashboard a.balance-card:hover {
+	border-color: #81aa9d;
+	box-shadow: 0 3px 10px #173e3512;
+}
+
+.balance-card-heading {
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.balance-name {
+	color: #455b55;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.balance-card-heading vaadin-icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: #71897f;
+}
+
+.balance-value {
+	flex-wrap: wrap;
+	gap: 4px 8px;
+}
+
+.balance-amount {
+	font-size: clamp(1.25rem, 2vw, 1.625rem);
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.035em;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+
+.balance-side {
+	padding: 2px 7px;
+	border-radius: 5px;
+	font-size: 0.75rem;
+	font-weight: 650;
+}
+
+.balance-debit {
+	background: #e4f3eb;
+	color: #235d47;
+}
+
+.balance-credit {
+	background: #efebf8;
+	color: #58457c;
+}
+
+.dashboard-empty {
+	grid-column: 1 / -1;
+	padding: 20px;
+	border: 1px dashed var(--border);
+	border-radius: 12px;
+	text-align: center;
+}
+
+.dashboard-empty p {
+	margin: 0 0 6px;
+}
+
+@media (max-width: 600px) {
+	.dashboard .dashboard-heading {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.period-switch .period-button {
+		flex: 1;
+		min-height: 44px;
+		padding-inline: 4px;
+	}
+
+	.dashboard-accounts-heading {
+		margin-top: 20px;
+		padding-top: 14px;
+	}
+
+	.balance-cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.dashboard a.balance-card {
+		gap: 16px;
+		padding: 12px;
+	}
+
+	.dashboard-range vaadin-date-picker {
+		flex: 1 1 8rem;
+		min-width: 0;
+	}
+
+	.app-navigation {
+		width: 100%;
+		justify-content: space-between;
+		gap: 0;
+	}
+
+	.app-navigation a {
+		padding: 10px 6px;
+	}
+
+	.balance-value {
+		align-items: flex-start;
+		flex-direction: column;
+		min-height: 3.1rem;
+	}
+}
