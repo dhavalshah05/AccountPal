@@ -78,14 +78,22 @@ Open [Transactions](http://localhost:8080/transactions) or [Accounts](http://loc
 ./gradlew build
 ```
 
-To package just the executable production JAR, run `./gradlew :ui-vaadin:bootJar`. The JAR is written to `ui-vaadin/build/libs/`. [Vaadin production packaging](https://vaadin.com/docs/latest/getting-started/starters/gradle#building-for-production)
+### Prepare a production release
+
+On your development machine, build the source you intend to release:
+
+```sh
+./gradlew :ui-vaadin:test :ui-vaadin:bootJar
+```
+
+The `bootJar` task packages the production frontend and server, then automatically copies the executable JAR from `ui-vaadin/build/libs/` to `deploy/accountpal.jar`. Commit that file with the corresponding source changes and include both in `releases/production`. The Pi receives the JAR on its next Git pull. [Gradle build configuration](ui-vaadin/build.gradle.kts) · [Vaadin production packaging](https://vaadin.com/docs/latest/getting-started/starters/gradle#building-for-production)
 
 ## Production on Linux with Docker
 
 ### Prepare the server
 
 1. Install Docker Engine and the Compose plugin **2.30 or newer**. Check them with `docker version` and `docker compose version`. [Install Docker Compose on Linux](https://docs.docker.com/compose/install/linux/) · [Compose env file format](https://docs.docker.com/reference/compose-file/container-spec/#format)
-2. Clone the repository on the server and create its own `.env` with the production Supabase and Google credentials.
+2. Clone the repository on the server, check out `releases/production`, and create its own `.env` with the production Supabase and Google credentials.
 3. Set `ACCOUNTPAL_PORT=9090` in `.env` if you want to publish a different host port. Leave it at `8080` for the default.
 4. For the Pi deployment, add the following line to the Pi's `.env` so Spring sends the external HTTPS callback to Google when Docker receives HTTP from the proxy. [Spring OAuth client settings](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html#oauth2login-boot-property-mappings) · [Spring Boot environment variable names](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.relaxed-binding.environment-variables)
 
@@ -93,13 +101,13 @@ To package just the executable production JAR, run `./gradlew :ui-vaadin:bootJar
    SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_REDIRECTURI=https://accountpal.tail5a5ebd.ts.net/login/oauth2/code/google
    ```
 
-### Build and start
+### Pull and start on the Pi
 
 ```sh
-./start-docker.sh
+git pull --ff-only && ./start-docker.sh
 ```
 
-The [Dockerfile](Dockerfile) builds the Vaadin production JAR and runs it with Java 21. The [startup script](start-docker.sh) reads the host port and starts the app through Compose. Compose passes the database credentials as literal values, including characters such as `$`. On the first build, Docker downloads the Java base images and Gradle dependencies. The startup logs report when Vaadin is running in production mode.
+The startup script reads the host port and recreates the container so it opens the JAR from the new checkout. Compose mounts `deploy/accountpal.jar` read-only in a Java 21 runtime container and loads credentials from the Pi's `.env`. Docker downloads the runtime image on first use. Look for `Vaadin is running in production mode` and `Started AccountpalApplicationKt` in the startup logs. [Startup script](start-docker.sh) · [Compose configuration](compose.yaml)
 
 ### Open the app
 
@@ -109,7 +117,7 @@ Connect your device to Tailscale, open the Pi's Transactions page, and select **
 
 | Task | Command |
 | --- | --- |
-| Deploy the latest version | `git pull` followed by `./start-docker.sh` |
+| Deploy the latest version | `git pull --ff-only && ./start-docker.sh` |
 | Apply a change to `.env` | `./start-docker.sh` |
 | Check container status | `docker compose --env-file /dev/null ps` |
 | Follow app logs | `docker compose --env-file /dev/null logs -f accountpal` |
@@ -119,7 +127,7 @@ Compose restarts the app after a crash or Docker restart unless you stopped it. 
 
 ### Start with Docker Engine alone
 
-If the server has Docker Engine without Compose, the same script can build and start a named container using your `.env`.
+If the server has Docker Engine without Compose, the same script can start a named container using the committed JAR and your `.env`.
 
 ```sh
 ./start-docker.sh --engine-only

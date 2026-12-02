@@ -11,7 +11,12 @@ is_valid_port() {
 }
 
 if [ ! -f .env ]; then
-    printf '%s\n' 'Create .env from .env.example and fill in your Supabase settings.' >&2
+    printf '%s\n' 'Create .env from .env.example and fill in your Supabase and Google settings.' >&2
+    exit 1
+fi
+
+if [ ! -s deploy/accountpal.jar ] || [ ! -f deploy/accountpal.jar ]; then
+    printf '%s\n' 'Missing deploy/accountpal.jar. Pull a release containing the production JAR.' >&2
     exit 1
 fi
 
@@ -34,12 +39,14 @@ export ACCOUNTPAL_PORT
 
 case "${1:-}" in
     "")
-        exec docker compose --env-file /dev/null up -d --build
+        exec docker compose --env-file /dev/null up -d --no-build --force-recreate
         ;;
     --engine-only)
-        docker build -t accountpal .
         exec docker run -d --name accountpal --restart unless-stopped --env-file .env \
-            -p "127.0.0.1:$ACCOUNTPAL_PORT:8080" accountpal
+            --user 10001:10001 --workdir /app \
+            --mount "type=bind,source=$PWD/deploy/accountpal.jar,target=/app/accountpal.jar,readonly" \
+            -p "127.0.0.1:$ACCOUNTPAL_PORT:8080" eclipse-temurin:21-jre \
+            java -jar /app/accountpal.jar --vaadin.launch-browser=false
         ;;
     *)
         printf '%s\n' 'Usage: ./start-docker.sh [--engine-only]' >&2

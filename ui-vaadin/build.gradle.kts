@@ -1,3 +1,4 @@
+import org.springframework.boot.gradle.tasks.bundling.BootJar
 import org.springframework.boot.gradle.tasks.run.BootRun
 
 plugins {
@@ -48,4 +49,12 @@ tasks.withType<Test> {
 
 tasks.named<BootRun>("bootRun") {
 	workingDir(rootProject.projectDir)
+}
+
+tasks.named<BootJar>("bootJar") {
+	val deploymentJar = rootProject.layout.projectDirectory.file("deploy/accountpal.jar").asFile
+	outputs.file(deploymentJar)
+	doLast {
+		archiveFile.get().asFile.copyTo(deploymentJar, overwrite = true)
+	}
 }
