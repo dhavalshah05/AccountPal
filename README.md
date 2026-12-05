@@ -134,3 +134,14 @@ If the server has Docker Engine without Compose, the same script can start a nam
 ```
 
 Use `docker logs -f accountpal` to check startup and `docker stop accountpal` to stop it. To deploy a new version or apply a change to `.env`, stop and remove the existing container with `docker stop accountpal` and `docker rm accountpal`, then rerun the script with `--engine-only`. [Startup script](start-docker.sh)
+
+### Test the React Native Android app
+
+The separate **AccountPal RN** app uses React Native 0.88, Fabric, Hermes and a code-generated Android TurboModule. Spring manages login sessions and provides the mobile ledger API. The installable trial APK includes its JavaScript bundle, so the phone only needs the connection to the HTTPS development backend.
+
+1. Register the Android package `dev.cwd.accountpal.rn` with the development Google OAuth project and the SHA-1 of your Android debug signing key. The build reads the web client ID from the development `.env`.
+2. From `mobile-rn`, run `npm ci`. From the repository root, start `scripts/react-native-trial server` with Java 21 and leave it running.
+3. Run `scripts/react-native-trial build` with Java 21, then `scripts/react-native-trial install` with your Android phone connected over ADB. The default APK targets arm64. Set `ANDROID_ABI=x86_64` for an x86_64 emulator or `ANDROID_SERIAL` to choose between connected devices.
+4. Open **AccountPal RN** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in the repository’s `.env`.
+
+Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` to check the React Native client.

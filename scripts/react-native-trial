@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+trial_dir="$PWD/build/android-trial"
+keystore="$trial_dir/localhost.p12"
+password_file="$trial_dir/tls-password"
+public_cert="$trial_dir/localhost.pem"
+port=8443
+
+prepare_tls() {
+  mkdir -p "$trial_dir"
+  if [ ! -f "$keystore" ]; then
+    (umask 077 && openssl rand -hex 24 > "$password_file")
+    keytool -genkeypair -alias accountpal-local -keyalg RSA -keysize 2048 \
+      -dname "CN=localhost" -ext "SAN=dns:localhost" -validity 365 \
+      -storetype PKCS12 -keystore "$keystore" -storepass:file "$password_file"
+  fi
+  keytool -exportcert -rfc -alias accountpal-local -keystore "$keystore" \
+    -storepass:file "$password_file" -file "$public_cert"
+}
+
+start_server() {
+  prepare_tls
+  export SERVER_ADDRESS=127.0.0.1 SERVER_PORT="$port" SERVER_SSL_ENABLED=true
+  export SERVER_SSL_KEY_STORE="$keystore" SERVER_SSL_KEY_STORE_TYPE=PKCS12
+  export SERVER_SSL_KEY_STORE_PASSWORD
+  SERVER_SSL_KEY_STORE_PASSWORD=$(cat "$password_file")
+  export VAADIN_LAUNCH_BROWSER=false SPRING_FLYWAY_ENABLED=false
+  exec ./gradlew :ui-vaadin:bootRun --console=plain
+}
+
+app=mobile-rn/android/app
+case "${1:-}" in
+  server) start_server ;;
+  build)
+    cert="$public_cert"
+    test -s "$cert" || { echo 'Start scripts/react-native-trial server first.' >&2; exit 1; }
+    mkdir -p "$app/src/trial/res/raw"
+    cp "$cert" "$app/src/trial/res/raw/accountpal_local.pem"
+    export ORG_GRADLE_PROJECT_googleWebClientId
+    ORG_GRADLE_PROJECT_googleWebClientId=$(sed -n 's/^ACCOUNTPAL_GOOGLE_CLIENT_ID=//p' .env)
+    test -n "$ORG_GRADLE_PROJECT_googleWebClientId"
+    cd mobile-rn/android
+    exec ./gradlew :app:assembleTrial "-PreactNativeArchitectures=${ANDROID_ABI:-arm64-v8a}" --max-workers=3 --console=plain
+    ;;
+  install)
+    adb reverse tcp:8443 tcp:8443
+    adb install -r "$app/build/outputs/apk/trial/app-trial.apk"
+    exec adb shell am start -n dev.cwd.accountpal.rn/.MainActivity
+    ;;
+  *) echo 'Usage: scripts/react-native-trial {server|build|install}' >&2; exit 2 ;;
+esac
