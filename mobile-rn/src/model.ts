@@ -42,6 +42,7 @@ export type Ledger = {
 export type Range = { start?: string; end?: string };
 export type Tab = 'Overview' | 'Entries' | 'Inbox' | 'Accounts' | 'Profile';
 export type Page =
+  | { kind: 'learning' }
   | { kind: 'ledger'; name: string; range: Range; fromDashboard: boolean }
   | { kind: 'account'; account?: Account }
   | { kind: 'entry'; entry?: Entry; draft?: Draft };

@@ -1,6 +1,7 @@
 package dev.cwd.accountpal.rn
 
 import android.content.Context
+import dev.cwd.accountpal.rn.learning.LocalLearning
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -17,7 +18,7 @@ import java.util.concurrent.TimeUnit
 class SmsQueue(private val context: Context) {
     private val settings = context.getSharedPreferences("sms-settings", Context.MODE_PRIVATE)
     private val cipher = SessionStore(context)
-    private val owner get() = settings.getString("owner", null)
+    internal val owner get() = settings.getString("owner", null)
 
     private fun alerts(user: String) = context.getSharedPreferences("sms-$user", Context.MODE_PRIVATE)
 
@@ -46,6 +47,8 @@ class SmsQueue(private val context: Context) {
         check(alerts(user).edit().putString(id, cipher.encrypt(body.toString())).commit())
         settings.edit().putString("notice", "Expense queued").apply()
         schedule()
+        // Learning must never delay a sync or change its outcome.
+        LocalLearning.observe(context, user, text)
         return "Expense queued"
     }
 

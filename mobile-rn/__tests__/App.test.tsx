@@ -3,7 +3,7 @@ import Renderer, { act } from 'react-test-renderer';
 import App from '../App';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from '../src/api';
-import { Button, DateField, Field, T } from '../src/ui';
+import { Button, Chip, DateField, Field, T } from '../src/ui';
 import { PickerProvider, usePickers } from '../src/pickers';
 import BottomSheet, { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { eligible, money, paisa, type Account } from '../src/model';
@@ -20,6 +20,7 @@ jest.mock('../specs/NativeLedger', () => ({
   default: {
     request: jest.fn(),
     googleToken: jest.fn(),
+    learning: jest.fn(),
     pickDate: jest.fn(),
     inboxState: jest.fn().mockResolvedValue({ waiting: 0, notice: '' }),
   },
@@ -272,4 +273,108 @@ test('shared alert opens Inbox and needs explicit approval before posting', asyn
   await act(async () => press('Approve expense'));
   expect(writes).toEqual(['/inbox/alert/approve']);
   await act(async () => app.unmount());
+});
+
+test('AI learning shows scores, trains and corrects locally without a ledger write', async () => {
+  request.mockClear();
+  jest
+    .mocked(NativeLedger.inboxState)
+    .mockResolvedValueOnce({ waiting: 0, notice: 'Expense queued' });
+  request.mockImplementation(async (method, path) => {
+    if (path === '/profile')
+      return response({ email: 'test@example.test', googleId: 'test' });
+    if (path === '/inbox') return response({ drafts: [], mappings: [] });
+    return response([]);
+  });
+  const example = {
+    id: 'row',
+    pattern: 'card … #',
+    time: 123456789,
+    count: 1,
+    firstScore: 0.18,
+    score: 0.18,
+    version: 0,
+    pending: true,
+    expense: true,
+  };
+  const metrics = {
+    found: 4,
+    missed: 2,
+    falseAlarms: 1,
+    other: 10,
+    otpCount: 4,
+    otpErrors: 0,
+  };
+  const state = {
+    active: 0,
+    paused: false,
+    batchSize: 10,
+    pending: 1,
+    examples: [example],
+    history: [] as object[],
+    shares: 1,
+    test: metrics,
+    seedExpenses: 12,
+    seedOthers: 17,
+  };
+  const learn = jest.mocked(NativeLedger.learning);
+  learn.mockImplementation(async (_owner, action) => {
+    if (action === 'test') return JSON.stringify({ score: 0.93 });
+    if (action === 'train') {
+      state.active = 1;
+      state.pending = 0;
+      state.history = [
+        { time: 123456789, accepted: true, version: 1, formats: 1, metrics },
+      ];
+    }
+    if (action === 'pause') state.paused = true;
+    if (action === 'other') example.expense = false;
+    return JSON.stringify(state);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  const press = async (label: string) => {
+    await act(async () => {
+      const control =
+        app.root.findAllByType(Button).find(b => b.props.label === label) ??
+        app.root.findAllByType(Chip).find(b => b.props.text === label);
+      if (!control) throw new Error('Missing control ' + label);
+      control.props.onPress();
+    });
+  };
+  const messages = () =>
+    app.root
+      .findAllByType(T)
+      .map(t => React.Children.toArray(t.props.children).join(''));
+  try {
+    await press('AI learning');
+    expect(learn).toHaveBeenCalledWith('test', 'status', '');
+    expect(messages()).toContain(
+      'Recognized 0 of 1 expense formats the first time they appeared.',
+    );
+    await press('Train now');
+    await press('History');
+    expect(messages()).toContain('Active');
+    await press('Review');
+    await press('Mark as other');
+    expect(learn).toHaveBeenCalledWith('test', 'other', 'row');
+    await press('Pause');
+    expect(messages()).toContain('v1 · Paused');
+    await press('Test SMS');
+    await act(async () => {
+      app.root
+        .findByProps({ accessibilityLabel: 'SMS to test' })
+        .props.onChangeText('Test expense');
+    });
+    await press('Predict');
+    expect(messages()).toContain('Expense · 93% expense score');
+    expect(learn).toHaveBeenCalledWith('test', 'test', 'Test expense');
+    expect(request.mock.calls.some(([method]) => method === 'POST')).toBe(
+      false,
+    );
+  } finally {
+    await act(async () => app.unmount());
+  }
 });

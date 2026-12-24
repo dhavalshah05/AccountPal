@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.rn
 
+import dev.cwd.accountpal.rn.learning.LocalLearning
 import android.app.DatePickerDialog
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
@@ -62,6 +63,13 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
             putInt("waiting", queue.waiting())
             putString("notice", queue.takeNotice())
         })
+    }
+
+    override fun learning(owner: String, action: String, value: String, promise: Promise) {
+        LocalLearning.run(context, owner, action, value) { result ->
+            if (result == null) promise.reject("LEARNING", "Could not access on-device learning.")
+            else promise.resolve(result)
+        }
     }
 
     override fun pickDate(initial: String, promise: Promise) {

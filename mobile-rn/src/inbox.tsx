@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
-import { CheckCheck, Clock3, ScanLine } from 'lucide-react-native';
+import {
+  BrainCircuit,
+  CheckCheck,
+  Clock3,
+  ScanLine,
+} from 'lucide-react-native';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from './api';
 import { dateLabel, eligible, money, type Account, type Draft } from './model';
@@ -189,7 +194,17 @@ export function Inbox() {
         />
       }
     >
-      <Heading title="Expense inbox" />
+      <Heading
+        title="Expense inbox"
+        action={
+          <Button
+            label="AI learning"
+            icon={BrainCircuit}
+            tone="light"
+            onPress={() => nav.open({ kind: 'learning' })}
+          />
+        }
+      />
       <View style={row}>
         <Chip
           text={
