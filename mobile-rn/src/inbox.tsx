@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Alert,
-  PermissionsAndroid,
-  RefreshControl,
-  ScrollView,
-  Switch,
-  View,
-} from 'react-native';
+import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { CheckCheck, Clock3, ScanLine } from 'lucide-react-native';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from './api';
@@ -50,19 +43,12 @@ export function Inbox() {
   const [data, setData] = useState<Contents>();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [error, setError] = useState('');
-  const [live, setLive] = useState(false);
   const [waiting, setWaiting] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState('');
   const refresh = useCallback(async () => {
     try {
       const phone = await NativeLedger.inboxState();
-      setLive(
-        phone.live &&
-          (await PermissionsAndroid.check(
-            PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-          )),
-      );
       setWaiting(phone.waiting);
       if (phone.notice) setNotice(phone.notice);
       setData(await get<Contents>('/inbox'));
@@ -85,26 +71,6 @@ export function Inbox() {
     const timer = setTimeout(refresh, error ? 15000 : 4000);
     return () => clearTimeout(timer);
   }, [processing, data, refresh, error]);
-  async function toggle(enabled: boolean) {
-    try {
-      if (enabled) {
-        const result = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-        );
-        if (result !== PermissionsAndroid.RESULTS.GRANTED) {
-          Alert.alert(
-            'SMS access is off',
-            'Allow SMS in Android settings for live detection. Sharing still works.',
-          );
-          return;
-        }
-      }
-      await NativeLedger.enableSms(enabled);
-      setLive(enabled);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
   async function change(path: string, body?: unknown) {
     try {
       await save(path, body);
@@ -224,21 +190,6 @@ export function Inbox() {
       }
     >
       <Heading title="Expense inbox" />
-      <View style={[card, row]}>
-        <View style={{ flex: 1, gap: 5 }}>
-          <T bold>Live SMS detection</T>
-          <T size={13} color={c.muted}>
-            Send new spending alerts to your backend for AI review. Sharing
-            works with this off.
-          </T>
-        </View>
-        <Switch
-          accessibilityLabel="Live SMS detection"
-          value={live}
-          onValueChange={toggle}
-          trackColor={{ true: c.teal }}
-        />
-      </View>
       <View style={row}>
         <Chip
           text={
@@ -279,7 +230,7 @@ export function Inbox() {
             <T color={c.muted} style={{ textAlign: 'center' }}>
               {showMappings
                 ? 'Choose Remember when approving an expense to reuse your account selections.'
-                : 'Share a bank SMS to AccountPal to try it. Only approved expenses enter your ledger.'}
+                : 'Share an expense SMS with AccountPal. It syncs when you’re online and waits here for your approval.'}
             </T>
           </View>
         )}

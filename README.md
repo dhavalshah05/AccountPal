@@ -142,7 +142,7 @@ Use `docker logs -f accountpal` to check startup and `docker stop accountpal` to
 | Trial and debug | AccountPal Dev | `dev.cwd.accountpal.rn` | `https://localhost:8443/api/mobile` |
 | Release | AccountPal | `dev.cwd.accountpal` | `https://accountpal.tail5a5ebd.ts.net/api/mobile` |
 
-The trial updates the existing development installation. Dev has a blue icon with an orange corner. The two application IDs keep sessions, SMS settings and offline queues separate. Enable live SMS detection on only the app you intend to use. The ADB simulator and trial certificate are packaged only in the trial build.
+The trial updates the existing development installation. Dev has a blue icon with an orange corner. The two application IDs keep sessions and offline queues separate. Only the trial build packages the development certificate. Both apps import expenses through Android sharing without requesting SMS access.
 
 For release, set `ORG_GRADLE_PROJECT_productionGoogleWebClientId` to the production **web** OAuth client ID. From `mobile-rn/android`, run `./gradlew :app:assembleRelease` with Java 21. Without this property the unsigned APK can be inspected but Google sign-in is disabled. The production build never uses the development Google client ID. Before distribution, sign the release with your permanent signing key and register the package and certificate SHA-1 as an Android OAuth client in the same Google project. The server must also have the mobile endpoints and [V7](src/main/resources/db/migration/V7__persistent_mobile_login.sql).
 
@@ -167,21 +167,9 @@ Use the development Supabase project in `.env`. The trial server runs Flyway (in
 
 1. Set `ACCOUNTPAL_AI_API_KEY` in the ignored `.env` to a client key for the home AI proxy. Set `ACCOUNTPAL_SMS_KEY` once to the output of `openssl rand -hex 32`. Keep this encryption key stable while messages are queued. The optional model and endpoint settings are in [.env.example](.env.example).
 2. Start, build and install the trial as above. Sign in on both devices with the same Google account. After reconnecting a phone, run `adb reverse tcp:8443 tcp:8443` again.
-3. Share a single **plain text** alert to **AccountPal Dev** and tap **Import**. Try synthetic text first, such as “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Sharing works with live detection off. To import new incoming alerts automatically, enable **Live SMS detection** in **Inbox**. The app requests permission to receive new SMS only.
+3. In Messages, select a single expense alert and share it as **plain text** to **AccountPal Dev**. For a synthetic test, use “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Choosing the app immediately queues the full text without an import prompt or content checks. Share only messages you intend to send to the backend.
 4. Review the suggested date, amount, credit account (payment source) and debit account (expense) in either Inbox. Refresh the web page after extraction. Approve once or ignore. Leave **Remember choices** selected to reuse the payment source and merchant mappings. Change or forget mappings in either client. Sharing the same SMS again should produce no new transaction.
 
-When a payment reference is available, it identifies repeat deliveries. Otherwise live detection uses the normalized SMS text and the time the phone received it. Offline retries keep that timestamp. Sharing text manually cannot supply the original receipt time, so identical shares still count as duplicates.
+The app encrypts shared text in the signed-in account’s offline queue. WorkManager retries connection failures. After a session expires, sign in with the original Google account to resume. The backend still validates alerts and checks for duplicates by payment reference or normalized text. An identical manual share cannot distinguish two payments without distinct references or message text. A server rejection clears that share from the upload queue and leaves a notice in Inbox.
 
-The phone filters alerts and queues accepted text encrypted on device. WorkManager retries failed uploads. If the renewal credential expires or is rejected, sign in with the original Google account to resume. The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.
-
-### Simulate an incoming expense on a phone with ADB
-
-Install the **trial** APK, sign in, and turn on **Inbox → Live SMS detection**. With the local server running and ADB connected, run the following from the Mac. Use synthetic data only.
-
-```sh
-adb shell "am broadcast --user current -n dev.cwd.accountpal.rn/.TestSmsReceiver -a dev.cwd.accountpal.TEST_SMS --es message 'INR 87.65 spent using HSBC Bank credit card XX3965 at Mango Test Cafe'"
-```
-
-The trial receiver requires the sender to hold `android.permission.DUMP`. It uses the same filter and encrypted upload queue as a live expense. This skips carrier delivery, Android SMS permissions and multipart SMS decoding. It does not write to the phone’s Messages app. “Expense queued” confirms local acceptance. Refresh Inbox to see the draft after extraction. Use **Ignore** to dismiss it without posting a transaction.
-
-To replay a delivery, include `--el receivedAtMillis 1798107646000` inside the closing double quote on both runs. Without that argument each invocation gets a fresh receipt time. A matching payment reference still takes precedence.
+The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.
