@@ -42,6 +42,7 @@ export type Ledger = {
 export type Range = { start?: string; end?: string };
 export type Tab = 'Overview' | 'Entries' | 'Inbox' | 'Accounts' | 'Profile';
 export type Page =
+  | { kind: 'learning' }
   | { kind: 'ledger'; name: string; range: Range; fromDashboard: boolean }
   | { kind: 'account'; account?: Account }
   | { kind: 'entry'; entry?: Entry; draft?: Draft };
@@ -56,6 +57,7 @@ export type Draft = {
   debitAccountId: string | null;
   duplicate: boolean;
   retrying: boolean;
+  readyForReview?: boolean;
 };
 export function today() {
   return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);

@@ -9,17 +9,9 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 object SmsPrivacy {
-	private val privateMessage = Regex("""(?i)\b(otp|one[ -]?time|verification code|passcode|password|pin|failed|declined|unsuccessful|reversed|refund\w*|request\w*|due|offer)\b""")
-	private val spend = Regex("""(?i)\b(debit(?:ed)?|spent|paid|purchase[d]?|sent|withdrawn|transferred|used|payment|txn|transaction|dr)\b""")
-	private val money = Regex("""(?i)(?:₹|rs\.?|inr)\s*[\d,]""")
 	private val reference = Regex("""(?i)\b(?:upi\s*(?:ref(?:erence)?|txn)|utr|rrn|ref(?:erence)?|txn\s*id)\s*(?:no\.?|number|id)?[\s.:#-]*([a-z0-9]{8,32})\b""")
 	private val balance = Regex("""(?i)\b(?:(?:avl|avail|available|closing|a/c)\.?\s*)?(?:bal(?:ance)?|limit)\b[\s.:=-]*(?:rs\.?|inr|₹)?\s*[\d,.]+""")
 	private val contact = Regex("""(?i)https?://\S+|[\w.+-]+@[\w.-]+|\b(?:\d[ -]?){9,18}\d\b""")
-
-	fun validate(text: String) {
-		require(text.length in 1..2000 && !privateMessage.containsMatchIn(text) &&
-			spend.containsMatchIn(text) && money.containsMatchIn(text)) { "Share a completed INR expense alert without an OTP." }
-	}
 
 	fun redact(text: String): String {
 		val cleaned = text.replace(reference, "").replace(balance, "")

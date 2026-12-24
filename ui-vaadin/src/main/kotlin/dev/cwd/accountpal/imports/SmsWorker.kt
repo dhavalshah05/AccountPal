@@ -33,12 +33,11 @@ class SmsWorker(private val db: JdbcClient, private val cipher: SmsCipher, priva
 				WHERE id=? AND status='QUEUED' AND attempts=?""").params(job.id, job.attempt).update()
 			return
 		}
-		db.sql("""UPDATE accountpal.sms_imports SET status=:status, payload=NULL,
+		db.sql("""UPDATE accountpal.sms_imports SET status='REVIEW', payload=NULL,
 			expense_date=:date, amount=:amount, source=:source, merchant=:merchant
 			WHERE id=:id AND status='QUEUED' AND attempts=:attempt""")
-			.param("status", if (expense == null) "IGNORED" else "REVIEW")
-			.param("date", expense?.date).param("amount", expense?.amount)
-			.param("source", expense?.source).param("merchant", expense?.merchant)
+			.param("date", expense.date).param("amount", expense.amount)
+			.param("source", expense.source).param("merchant", expense.merchant)
 			.param("id", job.id).param("attempt", job.attempt).update()
 	}
 }

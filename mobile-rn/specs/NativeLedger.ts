@@ -3,6 +3,7 @@ import { TurboModuleRegistry } from 'react-native';
 
 export interface Spec extends TurboModule {
   inboxState(): Promise<{ waiting: number; notice: string }>;
+  learning(owner: string, action: string, value: string): Promise<string>;
   googleToken(): Promise<string>;
   request(
     method: string,

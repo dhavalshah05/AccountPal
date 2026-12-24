@@ -7,6 +7,7 @@ import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
+import dev.cwd.accountpal.rn.learning.LocalLearning
 
 class MainActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,9 +26,13 @@ class MainActivity : ReactActivity() {
     intent.removeExtra(Intent.EXTRA_TEXT)
     if (text.isEmpty()) return
 
-    val message = SmsQueue(this).enqueueShare(text)
+    val owner = SmsQueue(this).enqueueShare(text)
+    val message = if (owner == null) "Sign in to AccountPal, then share the alert again." else "Expense queued"
     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     (application as MainApplication).reactHost.currentReactContext?.emitDeviceEvent("SmsShared", null)
+
+    // Observation is best effort, after the upload is scheduled and the UI is notified.
+    if (owner != null) runCatching { LocalLearning.observe(this, owner, text) }
   }
 
   /**

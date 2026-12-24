@@ -23,6 +23,7 @@ data class MappingChange(val accountId: UUID?)
 data class Draft(
 	val id: UUID, val date: LocalDate, val amountInPaisa: Long?, val source: String?, val merchant: String?,
 	val creditAccountId: UUID?, val debitAccountId: UUID?, val duplicate: Boolean, val retrying: Boolean,
+	val readyForReview: Boolean,
 )
 data class InboxContents(val drafts: List<Draft>, val mappings: List<Mapping>)
 
@@ -39,10 +40,8 @@ class Inbox(
 		val owner = user.googleId()
 		require(owner == sms.owner) { "Sign in with the original account." }
 		check(enabled) { "SMS import is disabled." }
-		SmsPrivacy.validate(sms.text)
 		val ref = SmsPrivacy.paymentRef(sms.text)?.let { SmsPrivacy.digest(owner, it) }
-		val receipt = if (ref == null) sms.receivedAtMillis else null
-		require(receipt == null || receipt > 0) { "Invalid SMS receipt time." }
+		val receipt = if (ref == null) sms.receivedAtMillis?.takeIf { it > 0 } else null
 		// A manual share has no timestamp, so also check for a prior live copy.
 		val count = db.sql("""
 			INSERT INTO accountpal.sms_imports(user_id,fingerprint,payment_ref,received_date,payload,received_at_millis)
@@ -82,7 +81,7 @@ class Inbox(
 				rs.getObject("expense_date", LocalDate::class.java) ?: rs.getObject("received_date", LocalDate::class.java),
 				rs.getObject("amount", Long::class.javaObjectType), source, merchant,
 				suggested("SOURCE", source), suggested("MERCHANT", merchant), rs.getBoolean("duplicate"),
-				rs.getBoolean("retrying"))
+				rs.getBoolean("retrying"), rs.getString("status") == "REVIEW")
 		}.list()
 		return InboxContents(drafts, mappings)
 	}

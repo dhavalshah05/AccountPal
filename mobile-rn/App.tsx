@@ -27,6 +27,7 @@ import { get, login, onSessionExpired, save, SignedOut } from './src/api';
 import { Accounts } from './src/accounts';
 import NativeLedger from './specs/NativeLedger';
 import { Inbox } from './src/inbox';
+import { LearningScreen } from './src/learning';
 import { Entries } from './src/entries';
 import { AccountForm, EntryForm } from './src/forms';
 import { WorkspaceContext } from './src/navigation';
@@ -327,6 +328,7 @@ function Workspace({
             {tabs[v]}
           </View>
         ))}
+        {page?.kind === 'learning' && <LearningScreen />}
         {page?.kind === 'ledger' && <LedgerScreen page={page} />}
         {page?.kind === 'account' && <AccountForm account={page.account} />}
         {page?.kind === 'entry' && (

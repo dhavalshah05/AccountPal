@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
-import { CheckCheck, Clock3, ScanLine } from 'lucide-react-native';
+import {
+  BrainCircuit,
+  CheckCheck,
+  Clock3,
+  ScanLine,
+} from 'lucide-react-native';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from './api';
 import { dateLabel, eligible, money, type Account, type Draft } from './model';
@@ -65,7 +70,7 @@ export function Inbox() {
       .then(setAccounts)
       .catch(e => setError(errorMessage(e)));
   }, [refresh, nav.revision]);
-  const processing = waiting > 0 || data?.drafts.some(d => !d.amountInPaisa);
+  const processing = waiting > 0 || data?.drafts.some(d => !readyForReview(d));
   useEffect(() => {
     if (!processing) return;
     const timer = setTimeout(refresh, error ? 15000 : 4000);
@@ -113,12 +118,16 @@ export function Inbox() {
       </View>
     );
   }
+  function readyForReview(draft: Draft) {
+    return draft.readyForReview ?? !!draft.amountInPaisa;
+  }
   function draftCard(draft: Draft) {
+    const ready = readyForReview(draft);
     const path = '/inbox/' + draft.id;
     return (
       <View key={draft.id} style={[card, { gap: 14 }]}>
         <View style={row}>
-          {draft.amountInPaisa ? (
+          {ready ? (
             <ScanLine color={c.teal} size={22} />
           ) : (
             <Clock3 color={c.muted} size={22} />
@@ -142,7 +151,10 @@ export function Inbox() {
         {draft.duplicate && (
           <T color={c.red}>Possible duplicate · same date and amount</T>
         )}
-        {!draft.amountInPaisa && (
+        {ready && !draft.amountInPaisa && (
+          <T color={c.muted}>Enter the amount during review.</T>
+        )}
+        {!ready && (
           <T color={c.muted}>
             {draft.retrying
               ? 'Waiting for AI · retries automatically'
@@ -160,7 +172,7 @@ export function Inbox() {
             }
           />
           <View style={{ flex: 1 }}>
-            {draft.amountInPaisa ? (
+            {ready ? (
               <Button
                 label="Review"
                 tone="green"
@@ -189,7 +201,17 @@ export function Inbox() {
         />
       }
     >
-      <Heading title="Expense inbox" />
+      <Heading
+        title="Expense inbox"
+        action={
+          <Button
+            label="AI learning"
+            icon={BrainCircuit}
+            tone="light"
+            onPress={() => nav.open({ kind: 'learning' })}
+          />
+        }
+      />
       <View style={row}>
         <Chip
           text={

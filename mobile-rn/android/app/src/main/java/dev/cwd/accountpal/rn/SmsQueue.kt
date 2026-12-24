@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 class SmsQueue(private val context: Context) {
     private val settings = context.getSharedPreferences("sms-settings", Context.MODE_PRIVATE)
     private val cipher = SessionStore(context)
-    private val owner get() = settings.getString("owner", null)
+    internal val owner get() = settings.getString("owner", null)
 
     private fun alerts(user: String) = context.getSharedPreferences("sms-$user", Context.MODE_PRIVATE)
 
@@ -38,15 +38,15 @@ class SmsQueue(private val context: Context) {
         return notice
     }
 
-    fun enqueueShare(text: String): String {
-        val user = owner ?: return "Sign in to AccountPal, then share the alert again."
+    fun enqueueShare(text: String): String? {
+        val user = owner ?: return null
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val body = JSONObject().put("owner", user).put("text", text).put("received", date)
         val id = UUID.randomUUID().toString()
         check(alerts(user).edit().putString(id, cipher.encrypt(body.toString())).commit())
         settings.edit().putString("notice", "Expense queued").apply()
         schedule()
-        return "Expense queued"
+        return user
     }
 
     private fun schedule() {
