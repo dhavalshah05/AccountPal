@@ -2,6 +2,8 @@ import type { TurboModule } from 'react-native';
 import { TurboModuleRegistry } from 'react-native';
 
 export interface Spec extends TurboModule {
+  inboxState(): Promise<{ live: boolean; waiting: number; notice: string }>;
+  enableSms(enabled: boolean): Promise<void>;
   googleToken(): Promise<string>;
   request(
     method: string,

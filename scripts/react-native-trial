@@ -25,12 +25,13 @@ start_server() {
   export SERVER_SSL_KEY_STORE="$keystore" SERVER_SSL_KEY_STORE_TYPE=PKCS12
   export SERVER_SSL_KEY_STORE_PASSWORD
   SERVER_SSL_KEY_STORE_PASSWORD=$(cat "$password_file")
-  export VAADIN_LAUNCH_BROWSER=false SPRING_FLYWAY_ENABLED=false
+  export VAADIN_LAUNCH_BROWSER=false ACCOUNTPAL_TRIAL_WEB=true ACCOUNTPAL_SMS_ENABLED=true
   exec ./gradlew :ui-vaadin:bootRun --console=plain
 }
 
 app=mobile-rn/android/app
 case "${1:-}" in
+  cert) prepare_tls ;;
   server) start_server ;;
   build)
     cert="$public_cert"
@@ -48,5 +49,5 @@ case "${1:-}" in
     adb install -r "$app/build/outputs/apk/trial/app-trial.apk"
     exec adb shell am start -n dev.cwd.accountpal.rn/.MainActivity
     ;;
-  *) echo 'Usage: scripts/react-native-trial {server|build|install}' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/react-native-trial {cert|server|build|install}' >&2; exit 2 ;;
 esac

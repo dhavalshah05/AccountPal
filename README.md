@@ -145,3 +145,14 @@ The separate **AccountPal RN** app uses React Native 0.88, Fabric, Hermes and a 
 4. Open **AccountPal RN** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in the repository’s `.env`.
 
 Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` to check the React Native client.
+
+### Review SMS expenses locally
+
+Use the development Supabase project in `.env`. The trial server runs Flyway (including [V5](src/main/resources/db/migration/V5__sms_imports.sql)), enables SMS processing, and listens on loopback for [Vaadin](http://localhost:8080/inbox) and Android HTTPS on port 8443.
+
+1. Set `ACCOUNTPAL_AI_API_KEY` in the ignored `.env` to a client key for the home AI proxy. Set `ACCOUNTPAL_SMS_KEY` once to the output of `openssl rand -hex 32`. Keep this encryption key stable while messages are queued. The optional model and endpoint settings are in [.env.example](.env.example).
+2. Start, build and install the trial as above. Sign in on both devices with the same Google account. After reconnecting a phone, run `adb reverse tcp:8443 tcp:8443` again.
+3. Share a single **plain text** alert to **AccountPal RN** and tap **Import**. Try synthetic text first, such as “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Sharing works with live detection off. To import new incoming alerts automatically, enable **Live SMS detection** in **Inbox**. The app requests permission to receive new SMS only.
+4. Review the suggested date, amount, credit account (payment source) and debit account (expense) in either Inbox. Refresh the web page after extraction. Approve once or ignore. Leave **Remember choices** selected to reuse the payment source and merchant mappings. Change or forget mappings in either client. Sharing the same SMS again should produce no new transaction.
+
+The phone filters alerts and queues accepted text encrypted on device. WorkManager retries failed uploads. After a session expires, sign in with the original Google account to resume. The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.

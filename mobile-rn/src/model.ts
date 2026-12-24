@@ -40,11 +40,23 @@ export type Ledger = {
   debit: string;
 };
 export type Range = { start?: string; end?: string };
-export type Tab = 'Overview' | 'Entries' | 'Accounts' | 'Profile';
+export type Tab = 'Overview' | 'Entries' | 'Inbox' | 'Accounts' | 'Profile';
 export type Page =
   | { kind: 'ledger'; name: string; range: Range; fromDashboard: boolean }
   | { kind: 'account'; account?: Account }
-  | { kind: 'entry'; entry?: Entry };
+  | { kind: 'entry'; entry?: Entry; draft?: Draft };
+
+export type Draft = {
+  id: string;
+  date: string;
+  amountInPaisa: string | null;
+  source: string | null;
+  merchant: string | null;
+  creditAccountId: string | null;
+  debitAccountId: string | null;
+  duplicate: boolean;
+  retrying: boolean;
+};
 export function today() {
   return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 }

@@ -644,3 +644,36 @@ body {
 		min-height: 3.1rem;
 	}
 }
+
+.sms-inbox {
+	max-width: 900px;
+}
+
+.sms-inbox h2 {
+	margin-top: 2.5rem;
+	font-size: 1.2rem;
+}
+
+.sms-card {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px;
+	margin-block: 12px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: 12px;
+}
+
+.sms-card > div {
+	display: grid;
+	flex: 1 1 14rem;
+	gap: 5px;
+	overflow-wrap: anywhere;
+}
+
+.sms-card span:not(.form-error), .sms-inbox > p {
+	color: var(--secondary-text);
+	font-size: .9rem;
+}

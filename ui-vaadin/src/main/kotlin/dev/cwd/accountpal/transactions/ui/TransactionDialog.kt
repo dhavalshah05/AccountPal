@@ -1,6 +1,10 @@
 package dev.cwd.accountpal.transactions.ui
 
 import com.vaadin.flow.component.button.Button
+import com.vaadin.flow.component.checkbox.Checkbox
+import dev.cwd.accountpal.imports.Approval
+import dev.cwd.accountpal.imports.Draft
+import dev.cwd.accountpal.mobile.TransactionForm
 import com.vaadin.flow.component.button.ButtonVariant
 import com.vaadin.flow.component.combobox.ComboBox
 import com.vaadin.flow.component.datepicker.DatePicker
@@ -25,27 +29,31 @@ internal class TransactionDialog(
 	accounts: List<Account>,
 	private val original: Transaction?,
 	private val onSaved: () -> Unit,
+	private val draft: Draft? = null,
+	private val onApprove: ((Approval) -> Unit)? = null,
 ) : Dialog() {
 	private val date = DatePicker("Date").apply {
 		locale = Locale.ENGLISH
 		i18n = DatePicker.DatePickerI18n().setDateFormats(TRANSACTION_DATE_PATTERN, "dd/MM/yyyy")
 		isRequired = true
 		errorMessage = "Enter a valid date."
-		value = original?.date ?: LocalDate.now()
+		value = original?.date ?: draft?.date ?: LocalDate.now()
 	}
 	private val amount = BigDecimalField("Amount").apply {
 		locale = Locale.forLanguageTag("en-IN")
 		setPrefixComponent(Span("₹"))
 		isRequired = true
 		errorMessage = "Enter an amount."
-		if (original != null) value = BigDecimal.valueOf(original.amountInPaisa, 2)
+		(original?.amountInPaisa ?: draft?.amountInPaisa)?.let { value = BigDecimal.valueOf(it, 2) }
 	}
-	private val creditAccount = createAccountPicker("Credit account", accounts, original?.creditAccountId, Account::canCredit)
-	private val debitAccount = createAccountPicker("Debit account", accounts, original?.debitAccountId, Account::canDebit)
+	private val creditAccount = createAccountPicker("Credit account", accounts, original?.creditAccountId ?: draft?.creditAccountId, Account::canCredit)
+	private val debitAccount = createAccountPicker("Debit account", accounts, original?.debitAccountId ?: draft?.debitAccountId, Account::canDebit)
 	private val description = TextArea("Description").apply {
 		placeholder = "Optional"
-		value = original?.description.orEmpty()
+		value = original?.description ?: draft?.merchant.orEmpty()
 	}
+	private val remember = Checkbox("Remember these account choices", true)
+	private val confirm = Checkbox("This is a separate expense with the same date and amount")
 	private val error = Paragraph().apply {
 		addClassName("form-error")
 		element.setAttribute("role", "alert")
@@ -60,10 +68,21 @@ internal class TransactionDialog(
 			setResponsiveSteps(FormLayout.ResponsiveStep("0", 1), FormLayout.ResponsiveStep("400px", 2))
 			setColspan(description, 2)
 		}
-		add(form, error)
+		if (draft != null) {
+			headerTitle = "Review expense"
+			add(Paragraph(listOfNotNull(draft.source, draft.merchant).joinToString(" → ")))
+			if (draft.duplicate) add(Paragraph("Possible duplicate in your ledger.").apply { addClassName("form-error") })
+		}
+		add(form)
+		if (draft != null) {
+			remember.isVisible = draft.source != null || draft.merchant != null
+			confirm.isVisible = draft.duplicate
+			add(remember, confirm)
+		}
+		add(error)
 
 		val cancel = Button("Cancel") { close() }
-		val save = Button("Save transaction") { saveTransaction() }.apply {
+		val save = Button(if (draft == null) "Save transaction" else "Approve expense") { saveTransaction() }.apply {
 			addThemeVariants(ButtonVariant.PRIMARY)
 			addClassName("primary-action")
 		}
@@ -149,7 +168,10 @@ internal class TransactionDialog(
 		}
 
 		try {
-			if (original == null) {
+			if (draft != null) {
+				val entry = TransactionForm(selectedDate, amountInPaisa, selectedCreditAccount.id, selectedDebitAccount.id, description.value)
+				requireNotNull(onApprove)(Approval(entry, remember.value, confirm.value))
+			} else if (original == null) {
 				transactionService.addTransaction(
 					selectedDate, amountInPaisa, selectedCreditAccount.id, selectedDebitAccount.id, description.value,
 				)
@@ -159,6 +181,7 @@ internal class TransactionDialog(
 				)
 			}
 		} catch (exception: IllegalArgumentException) {
+			if (draft != null) confirm.isVisible = true
 			showError(exception.message ?: "Check the transaction details.")
 			return
 		}

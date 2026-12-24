@@ -26,17 +26,25 @@ class SessionStore(context: Context) {
 
     fun read(): String? {
         val data = prefs.getString("cookie", null) ?: return null
+        return decrypt(data)
+    }
+
+    fun decrypt(data: String): String {
         val bytes = Base64.decode(data, Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
         return String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8)
     }
 
-    fun save(value: String) {
+    fun encrypt(value: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val bytes = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString("cookie", Base64.encodeToString(bytes, Base64.NO_WRAP)).apply()
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    fun save(value: String) {
+        prefs.edit().putString("cookie", encrypt(value)).apply()
     }
 
     fun clear() = prefs.edit().clear().apply()

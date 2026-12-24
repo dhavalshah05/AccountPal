@@ -18,6 +18,7 @@ import {
   uses,
   type Account,
   type Entry,
+  type Draft,
   type Usage,
 } from './model';
 import { useWorkspace } from './navigation';
@@ -175,24 +176,31 @@ export function AccountForm({ account }: { account?: Account }) {
     </Form>
   );
 }
-export function EntryForm({ entry }: { entry?: Entry }) {
+export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
+  const [remember, setRemember] = useState(true);
+  const [confirmed, setConfirmed] = useState(false);
+  const [duplicate, setDuplicate] = useState(!!draft?.duplicate);
+  const initial = entry ?? draft;
+  const initialDescription = entry?.description ?? draft?.merchant ?? '';
   const { chooseOption } = usePickers();
   const nav = useWorkspace(),
     result = useData(() => get<Account[]>('/accounts'), String(nav.revision));
-  const [date, setDate] = useState(entry?.date || today()),
-    [amount, setAmount] = useState(entry ? decimal(entry.amountInPaisa) : ''),
-    [description, setDescription] = useState(entry?.description || '');
-  const [credit, setCredit] = useState(entry?.creditAccountId || ''),
-    [debit, setDebit] = useState(entry?.debitAccountId || '');
+  const [date, setDate] = useState(initial?.date || today()),
+    [amount, setAmount] = useState(
+      initial?.amountInPaisa ? decimal(initial.amountInPaisa) : '',
+    ),
+    [description, setDescription] = useState(initialDescription);
+  const [credit, setCredit] = useState(initial?.creditAccountId || ''),
+    [debit, setDebit] = useState(initial?.debitAccountId || '');
   const accounts = result.data || [],
     name = (id: string) =>
       accounts.find(a => a.id === id)?.name || 'Choose an account';
   const dirty =
-    amount !== (entry ? decimal(entry.amountInPaisa) : '') ||
-    date !== (entry?.date || today()) ||
-    description !== (entry?.description || '') ||
-    credit !== (entry?.creditAccountId || '') ||
-    debit !== (entry?.debitAccountId || '');
+    amount !== (initial?.amountInPaisa ? decimal(initial.amountInPaisa) : '') ||
+    date !== (initial?.date || today()) ||
+    description !== initialDescription ||
+    credit !== (initial?.creditAccountId || '') ||
+    debit !== (initial?.debitAccountId || '');
   async function send() {
     const amountInPaisa = paisa(amount);
     if (!credit || !debit)
@@ -204,6 +212,20 @@ export function EntryForm({ entry }: { entry?: Entry }) {
       creditAccountId: credit,
       debitAccountId: debit,
     };
+    if (draft) {
+      try {
+        await save('/inbox/' + draft.id + '/approve', {
+          entry: changes,
+          remember,
+          confirmDuplicate: confirmed,
+        });
+      } catch (error) {
+        if (errorMessage(error).toLowerCase().includes('same date'))
+          setDuplicate(true);
+        throw error;
+      }
+      return;
+    }
     if (entry)
       await save('/transactions/' + entry.id + '/edit', {
         original: entry,
@@ -228,11 +250,25 @@ export function EntryForm({ entry }: { entry?: Entry }) {
   }
   return (
     <Form
-      title={entry ? 'Edit entry' : 'New entry'}
+      title={draft ? 'Review expense' : entry ? 'Edit entry' : 'New entry'}
       dirty={dirty}
-      label="Save entry"
+      label={draft ? 'Approve expense' : 'Save entry'}
       submit={send}
     >
+      {draft && (
+        <View style={[card, { gap: 6 }]}>
+          <T bold>{draft.merchant || 'Bank alert'}</T>
+          <T color={c.muted}>
+            {draft.source || 'Check the payment account'} · AI suggestion
+          </T>
+          {duplicate && (
+            <T color={c.red}>
+              Possible duplicate. Check the date and amount against your
+              entries.
+            </T>
+          )}
+        </View>
+      )}
       <Field
         label="Amount (₹)"
         value={amount}
@@ -271,6 +307,36 @@ export function EntryForm({ entry }: { entry?: Entry }) {
         multiline
         placeholder="What was this entry for?"
       />
+      {draft && (draft.source || draft.merchant) && (
+        <View style={[row, card]}>
+          <View style={{ flex: 1, gap: 5 }}>
+            <T bold>Remember choices</T>
+            <T color={c.muted} size={13}>
+              {[
+                draft.source && draft.source + ' → ' + name(credit),
+                draft.merchant && draft.merchant + ' → ' + name(debit),
+              ]
+                .filter(Boolean)
+                .join('\n')}
+            </T>
+          </View>
+          <Switch
+            accessibilityLabel="Remember choices"
+            value={remember}
+            onValueChange={setRemember}
+          />
+        </View>
+      )}
+      {draft && duplicate && (
+        <View style={[row, card]}>
+          <T style={{ flex: 1 }}>This is a separate expense</T>
+          <Switch
+            accessibilityLabel="Confirm separate expense"
+            value={confirmed}
+            onValueChange={setConfirmed}
+          />
+        </View>
+      )}
     </Form>
   );
 }

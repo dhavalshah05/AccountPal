@@ -15,14 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.net.HttpCookie
-import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
-import javax.net.ssl.HttpsURLConnection
 
 class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerSpec(context) {
-    private val session = SessionStore(context)
     private val requests = Executors.newSingleThreadExecutor()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     override fun getName() = "Ledger"
@@ -46,37 +42,29 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
     override fun request(method: String, path: String, body: String, csrf: String, promise: Promise) {
         requests.execute {
             try {
-                require(method == "GET" || method == "POST")
-                require(path.startsWith("/") && !path.contains(".."))
-                val connection = URL("https://localhost:8443/api/mobile$path").openConnection() as HttpsURLConnection
-                try {
-                    connection.requestMethod = method
-                    connection.connectTimeout = 12000
-                    connection.readTimeout = 20000
-                    connection.instanceFollowRedirects = false
-                    connection.setRequestProperty("Accept", "application/json")
-                    session.read()?.let { connection.setRequestProperty("Cookie", "JSESSIONID=$it") }
-                    if (csrf.isNotEmpty()) connection.setRequestProperty("X-CSRF-TOKEN", csrf)
-                    if (body.isNotEmpty()) {
-                        connection.doOutput = true
-                        connection.setRequestProperty("Content-Type", "application/json")
-                        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                    }
-                    val status = connection.responseCode
-                    for ((header, values) in connection.headerFields) {
-                        if (header.equals("Set-Cookie", ignoreCase = true)) {
-                            values.flatMap { HttpCookie.parse(it) }.filter { it.name == "JSESSIONID" }.forEach { session.save(it.value) }
-                        }
-                    }
-                    if (status == 401 || (path == "/logout" && status in 200..299)) session.clear()
-                    val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                    promise.resolve(Arguments.createMap().apply { putInt("status", status); putString("text", text) })
-                } finally { connection.disconnect() }
+                val reply = LedgerHttp.request(context, method, path, body, csrf)
+                promise.resolve(Arguments.createMap().apply {
+                    putInt("status", reply.status)
+                    putString("text", reply.text)
+                })
             } catch (error: Exception) {
                 promise.reject("NETWORK", "Could not reach AccountPal. Check your development server and phone connection.", error)
             }
         }
+    }
+
+    override fun inboxState(promise: Promise) {
+        val queue = SmsQueue(context)
+        promise.resolve(Arguments.createMap().apply {
+            putBoolean("live", queue.live())
+            putInt("waiting", queue.waiting())
+            putString("notice", queue.takeNotice())
+        })
+    }
+
+    override fun enableSms(enabled: Boolean, promise: Promise) {
+        SmsQueue(context).enable(enabled)
+        promise.resolve(null)
     }
 
     override fun pickDate(initial: String, promise: Promise) {

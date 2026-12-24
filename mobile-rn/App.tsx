@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
+  DeviceEventEmitter,
   Pressable,
   ScrollView,
   StatusBar,
@@ -16,6 +17,7 @@ import {
   ArrowRight,
   Check,
   LayoutGrid,
+  Inbox as InboxIcon,
   LogOut,
   UserRound,
   Wallet,
@@ -23,6 +25,8 @@ import {
 } from 'lucide-react-native';
 import { get, login, onSessionExpired, save, SignedOut } from './src/api';
 import { Accounts } from './src/accounts';
+import NativeLedger from './specs/NativeLedger';
+import { Inbox } from './src/inbox';
 import { Entries } from './src/entries';
 import { AccountForm, EntryForm } from './src/forms';
 import { WorkspaceContext } from './src/navigation';
@@ -130,6 +134,7 @@ function Welcome({
 const destinations = [
   { name: 'Overview', icon: LayoutGrid },
   { name: 'Entries', icon: ArrowLeftRight },
+  { name: 'Inbox', icon: InboxIcon },
   { name: 'Accounts', icon: Wallet },
   { name: 'Profile', icon: UserRound },
 ] as const;
@@ -157,6 +162,19 @@ function Workspace({
     setVisited(v => (v.includes(next) ? v : [...v, next]));
     setPages([]);
   }
+  useEffect(() => {
+    async function received() {
+      const state = await NativeLedger.inboxState();
+      if (state.notice) {
+        setNotice(state.notice);
+        if (!beforeBack.current) goto('Inbox');
+        refresh();
+      }
+    }
+    const events = DeviceEventEmitter.addListener('SmsShared', received);
+    received();
+    return () => events.remove();
+  }, [refresh]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (beforeBack.current) return beforeBack.current();
@@ -242,6 +260,7 @@ function Workspace({
   const tabs = {
     Overview: <Overview />,
     Entries: <Entries />,
+    Inbox: tab === 'Inbox' && !page ? <Inbox /> : null,
     Accounts: <Accounts />,
     Profile: person,
   };
@@ -310,7 +329,9 @@ function Workspace({
         ))}
         {page?.kind === 'ledger' && <LedgerScreen page={page} />}
         {page?.kind === 'account' && <AccountForm account={page.account} />}
-        {page?.kind === 'entry' && <EntryForm entry={page.entry} />}
+        {page?.kind === 'entry' && (
+          <EntryForm entry={page.entry} draft={page.draft} />
+        )}
         {!!notice && (
           <View
             accessibilityLiveRegion="polite"

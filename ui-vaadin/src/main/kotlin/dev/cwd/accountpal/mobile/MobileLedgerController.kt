@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.mobile
 
+import dev.cwd.accountpal.imports.*
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.accounts.AccountUsage
 import dev.cwd.accountpal.accounts.LedgerDateRange
@@ -16,7 +17,28 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/mobile")
-class MobileLedgerController(private val accounts: AccountService, private val transactions: TransactionService) {
+class MobileLedgerController(private val accounts: AccountService, private val transactions: TransactionService,
+	private val inbox: Inbox) {
+	@GetMapping("/inbox")
+	fun inbox() = inbox.list()
+
+	@PostMapping("/inbox")
+	fun receive(@RequestBody sms: IncomingSms) = inbox.receive(sms)
+
+	@PostMapping("/inbox/{id}/approve")
+	fun approve(@PathVariable id: UUID, @RequestBody approval: Approval) = inbox.approve(id, approval)
+
+	@PostMapping("/inbox/{id}/ignore")
+	fun ignore(@PathVariable id: UUID) = inbox.ignore(id)
+
+	@PostMapping("/inbox/{id}/retry")
+	fun retry(@PathVariable id: UUID) = inbox.retry(id)
+
+	@PostMapping("/mappings/{id}")
+	fun changeMapping(@PathVariable id: UUID, @RequestBody change: MappingChange) =
+		inbox.changeMapping(id, change.accountId)
+
+
 	@GetMapping("/profile")
 	fun profile(@AuthenticationPrincipal user: OidcUser) = mapOf("email" to user.email, "googleId" to user.subject)
 

@@ -1,6 +1,13 @@
 package dev.cwd.accountpal
 
+import com.sun.net.httpserver.HttpServer
+import dev.cwd.accountpal.imports.SmsWorker
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.net.InetSocketAddress
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.mockito.Mockito
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -24,17 +31,23 @@ import kotlin.test.assertEquals
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = [
+	"accountpal.sms.enabled=true", "accountpal.sms.delay=3600000", "ACCOUNTPAL_AI_API_KEY=test",
+	"ACCOUNTPAL_SMS_KEY=0000000000000000000000000000000000000000000000000000000000000000",
 	"ACCOUNTPAL_GOOGLE_CLIENT_ID=test-client", "ACCOUNTPAL_GOOGLE_CLIENT_SECRET=test-secret", "vaadin.launch-browser=false", "vaadin.productionMode=true",
 ])
 class MobileLedgerFlowTests {
 	companion object {
+		private val proxy = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+		@AfterAll @JvmStatic fun close() = proxy.stop(0)
 		@Container @JvmStatic val database = PostgreSQLContainer("postgres:17-alpine")
 		@DynamicPropertySource @JvmStatic fun datasource(properties: DynamicPropertyRegistry) {
+			properties.add("ACCOUNTPAL_AI_URL") { "http://127.0.0.1:" + proxy.address.port + "/completion" }
 			properties.add("spring.datasource.url", database::getJdbcUrl)
 			properties.add("spring.datasource.username", database::getUsername)
 			properties.add("spring.datasource.password", database::getPassword)
 		}
 	}
+	@Autowired lateinit var worker: SmsWorker
 	@LocalServerPort var port = 0
 	@MockitoBean(name = "googleMobileTokens") lateinit var decoder: JwtDecoder
 	val json = ObjectMapper()
@@ -119,5 +132,63 @@ class MobileLedgerFlowTests {
 		other.post("$path/restore",deletion,400)
 		owner.post("$path/restore",deletion,204)
 		assertEquals(current,owner.get("transactions")[0])
+	}
+	@Test
+	fun `shared alert and live delivery create one private draft and only approval posts a transaction`() {
+		val requests = mutableListOf<String>()
+		proxy.createContext("/completion") { request ->
+			requests.add(String(request.requestBody.readBytes()))
+			val extracted = """{"expense":true,"amount":"125.50","date":"2026-12-01","bank":"Example","instrument":"CARD","last4":"1234","merchant":"Cafe"}"""
+			val bytes = json.writeValueAsBytes(mapOf("choices" to listOf(mapOf("message" to mapOf("content" to extracted)))))
+			request.sendResponseHeaders(if (requests.size == 1) 503 else 200, bytes.size.toLong())
+			request.responseBody.use { it.write(bytes) }
+		}
+		proxy.start()
+		val owner = login("sms-owner")
+		val other = login("sms-other")
+		for (name in listOf("Bank", "Dining")) {
+			owner.post("accounts", mapOf("name" to name, "enabled" to true, "usage" to "CREDIT_AND_DEBIT"), 201)
+		}
+		val alert = "INR 125.50 spent at Cafe on Example card XX1234 Ref 123456789012 Avl Bal Rs.999.00 foo@bank"
+		fun sms(text: String) = mapOf("owner" to "sms-owner", "text" to text, "received" to "2026-12-01")
+		fun submit(text: String) = json.readTree(owner.post("inbox", sms(text), 200))["accepted"].asBoolean()
+		fun drafts() = owner.get("inbox")["drafts"]
+		other.post("inbox", sms(alert), 400)
+		owner.post("inbox", sms("OTP 123456 $alert"), 400)
+		assertTrue(submit(alert))
+		assertFalse(submit(alert))
+		assertFalse(submit("Bank: $alert"))
+		assertEquals(0, other.get("inbox")["drafts"].size())
+		val id = drafts()[0]["id"].asString()
+		worker.processOne()
+		assertTrue(drafts()[0]["retrying"].asBoolean())
+		owner.post("inbox/$id/retry", emptyMap<String,String>(), 200)
+		worker.processOne()
+		assertEquals(12550, drafts()[0]["amountInPaisa"].asInt())
+		assertFalse(requests.last().contains("999.00"))
+		assertFalse(requests.last().contains("123456789012"))
+		assertFalse(requests.last().contains("foo@bank"))
+		assertEquals(0, owner.get("transactions").size())
+		val accounts = owner.get("accounts")
+		val entry = mapOf("creditAccountId" to accounts[0]["id"], "debitAccountId" to accounts[1]["id"],
+			"amountInPaisa" to "12550", "date" to "2026-12-01", "description" to "Lunch")
+		val approval = mapOf("entry" to entry, "remember" to true, "confirmDuplicate" to false)
+		other.post("inbox/$id/approve", approval, 400)
+		owner.post("inbox/$id/approve", approval, 200)
+		owner.post("inbox/$id/approve", approval, 400)
+		assertEquals(1, owner.get("transactions").size())
+		assertEquals(0, drafts().size())
+		assertEquals(0, other.get("inbox")["mappings"].size())
+		assertTrue(submit(alert.replace("123456789012", "234567890123")))
+		worker.processOne()
+		val second = drafts()[0]
+		assertEquals(accounts[0]["id"], second["creditAccountId"])
+		assertEquals(accounts[1]["id"], second["debitAccountId"])
+		assertTrue(second["duplicate"].asBoolean())
+		val next = second["id"].asString()
+		owner.post("inbox/$next/approve", approval, 400)
+		owner.post("inbox/$next/ignore", emptyMap<String,String>(), 200)
+		assertEquals(0, drafts().size())
+		assertEquals(1, owner.get("transactions").size())
 	}
 }
