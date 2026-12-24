@@ -11,7 +11,12 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.util.UUID
 
-data class IncomingSms(val owner: String, val text: String, val received: LocalDate)
+data class IncomingSms(
+	val owner: String,
+	val text: String,
+	val received: LocalDate,
+	val receivedAtMillis: Long? = null,
+)
 data class Approval(val entry: TransactionForm, val remember: Boolean, val confirmDuplicate: Boolean)
 data class Mapping(val id: UUID, val kind: String, val label: String, val accountId: UUID)
 data class MappingChange(val accountId: UUID?)
@@ -36,11 +41,19 @@ class Inbox(
 		check(enabled) { "SMS import is disabled." }
 		SmsPrivacy.validate(sms.text)
 		val ref = SmsPrivacy.paymentRef(sms.text)?.let { SmsPrivacy.digest(owner, it) }
+		val receipt = if (ref == null) sms.receivedAtMillis else null
+		require(receipt == null || receipt > 0) { "Invalid SMS receipt time." }
+		// A manual share has no timestamp, so also check for a prior live copy.
 		val count = db.sql("""
-			INSERT INTO accountpal.sms_imports(user_id,fingerprint,payment_ref,received_date,payload)
-			VALUES (:owner,:hash,:ref,:received,:payload) ON CONFLICT DO NOTHING
+			INSERT INTO accountpal.sms_imports(user_id,fingerprint,payment_ref,received_date,payload,received_at_millis)
+			SELECT :owner,:hash,:ref,:received,:payload,:receipt
+			WHERE :hasReceipt OR NOT EXISTS (
+				SELECT 1 FROM accountpal.sms_imports WHERE user_id=:owner AND fingerprint=:hash
+			)
+			ON CONFLICT DO NOTHING
 		""").param("owner", owner).param("hash", SmsPrivacy.digest(owner, sms.text))
 			.param("ref", ref).param("received", sms.received)
+			.param("receipt", receipt).param("hasReceipt", receipt != null)
 			.param("payload", cipher.encrypt(owner, SmsPrivacy.redact(sms.text))).update()
 		return mapOf("accepted" to (count == 1))
 	}

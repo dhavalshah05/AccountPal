@@ -191,4 +191,40 @@ class MobileLedgerFlowTests {
 		assertEquals(0, drafts().size())
 		assertEquals(1, owner.get("transactions").size())
 	}
+
+	@Test
+	fun `live SMS receipts distinguish identical payments but retries and reshares are duplicates`() {
+		val user = "live-sms"
+		val client = login(user)
+		val text = "Paid INR 60.00 at Cafe using Example card XX1234"
+		val first = 1796112000000L
+		val second = first + 60000
+		fun send(message: String, receipt: Long? = null): Boolean {
+			val body = mutableMapOf<String, Any>("owner" to user, "text" to message, "received" to "2026-12-01")
+			if (receipt != null) body["receivedAtMillis"] = receipt
+			return json.readTree(client.post("inbox", body, 200))["accepted"].asBoolean()
+		}
+
+		assertTrue(send(text, first))
+		assertFalse(send(text, first))
+		assertTrue(send(text, second))
+		assertFalse(send(text, second))
+		assertFalse(send(text))
+		assertTrue(send("$text Ref 123456789012", first))
+		assertFalse(send("$text Ref 123456789012", second))
+		assertFalse(send("Bank: $text Ref 123456789012", second))
+		assertTrue(send("$text Ref 123456789013", first))
+		assertTrue(send("Shared: $text"))
+		assertFalse(send("Shared: $text"))
+
+		val drafts = client.get("inbox")["drafts"]
+		assertEquals(5, drafts.size())
+		for (draft in drafts) {
+			val id = draft["id"].asString()
+			client.post("inbox/$id/ignore", emptyMap<String,String>(), 200)
+		}
+		assertFalse(send(text, first))
+		assertFalse(send(text))
+		assertEquals(0, client.get("transactions").size())
+	}
 }

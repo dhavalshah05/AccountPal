@@ -8,6 +8,7 @@ import android.provider.Telephony
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        val receivedAtMillis = System.currentTimeMillis()
         val queue = SmsQueue(context)
         if (!queue.live()) return
         val pending = goAsync()
@@ -15,7 +16,7 @@ class SmsReceiver : BroadcastReceiver() {
             try {
                 val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
                 val text = messages.joinToString("") { it.messageBody.orEmpty() }
-                queue.receive(text, shared = false)
+                queue.receive(text, receivedAtMillis)
             } finally {
                 pending.finish()
             }

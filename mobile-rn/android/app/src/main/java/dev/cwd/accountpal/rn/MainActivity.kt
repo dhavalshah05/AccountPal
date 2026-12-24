@@ -33,7 +33,7 @@ class MainActivity : ReactActivity() {
       .setMessage("AccountPal will send this alert to your backend for AI extraction. You’ll review it before saving.")
       .setNegativeButton("Cancel", null)
       .setPositiveButton("Import") { _, _ ->
-        val message = SmsQueue(this).receive(text, shared = true)
+        val message = SmsQueue(this).receive(text)
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         (application as MainApplication).reactHost.currentReactContext?.emitDeviceEvent("SmsShared", null)
       }.show()

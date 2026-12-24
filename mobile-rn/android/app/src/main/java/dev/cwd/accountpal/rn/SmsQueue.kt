@@ -49,12 +49,15 @@ class SmsQueue(private val context: Context) {
         return notice
     }
 
-    fun receive(text: String, shared: Boolean): String {
+    fun receive(text: String, receivedAtMillis: Long? = null): String {
+        val shared = receivedAtMillis == null
         val user = owner ?: return "Sign in to AccountPal, then share the alert again."
         if (!shared && !live()) return ""
         if (!ExpenseFilter.accepts(text)) return "Share a completed INR expense without an OTP."
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+        val received = receivedAtMillis?.let { Date(it) } ?: Date()
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(received)
         val body = JSONObject().put("owner", user).put("text", text).put("received", date)
+        if (receivedAtMillis != null) body.put("receivedAtMillis", receivedAtMillis)
         val id = UUID.randomUUID().toString()
         check(alerts(user).edit().putString(id, cipher.encrypt(body.toString())).commit())
         if (shared) settings.edit().putString("notice", "Expense queued").apply()
