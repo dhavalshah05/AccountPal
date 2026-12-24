@@ -158,3 +158,15 @@ Use the development Supabase project in `.env`. The trial server runs Flyway (in
 When a payment reference is available, it identifies repeat deliveries. Otherwise live detection uses the normalized SMS text and the time the phone received it. Offline retries keep that timestamp. Sharing text manually cannot supply the original receipt time, so identical shares still count as duplicates.
 
 The phone filters alerts and queues accepted text encrypted on device. WorkManager retries failed uploads. After a session expires, sign in with the original Google account to resume. The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.
+
+### Simulate an incoming expense on a phone with ADB
+
+Install the **trial** APK, sign in, and turn on **Inbox → Live SMS detection**. With the local server running and ADB connected, run the following from the Mac. Use synthetic data only.
+
+```sh
+adb shell "am broadcast --user current -n dev.cwd.accountpal.rn/.TestSmsReceiver -a dev.cwd.accountpal.TEST_SMS --es message 'INR 87.65 spent using HSBC Bank credit card XX3965 at Mango Test Cafe'"
+```
+
+The trial receiver requires the sender to hold `android.permission.DUMP`. It uses the same filter and encrypted upload queue as a live expense. This skips carrier delivery, Android SMS permissions and multipart SMS decoding. It does not write to the phone’s Messages app. “Expense queued” confirms local acceptance. Refresh Inbox to see the draft after extraction. Use **Ignore** to dismiss it without posting a transaction.
+
+To replay a delivery, include `--el receivedAtMillis 1798107646000` inside the closing double quote on both runs. Without that argument each invocation gets a fresh receipt time. A matching payment reference still takes precedence.
