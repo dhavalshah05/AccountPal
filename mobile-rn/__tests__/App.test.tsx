@@ -218,62 +218,68 @@ test('a queued share stays visible while the inbox is offline', async () => {
   await act(async () => app.unmount());
 });
 
-test('shared alert opens Inbox and needs explicit approval before posting', async () => {
-  const writes: string[] = [];
-  const draft = {
-    id: 'alert',
-    date: '2026-12-01',
-    amountInPaisa: 12550,
-    creditAccountId: wallet.id,
-    debitAccountId: 'dining',
-    source: 'Example card •1234',
-    merchant: 'Cafe',
-    duplicate: false,
-  };
-  jest.mocked(NativeLedger.inboxState).mockResolvedValueOnce({
-    waiting: 0,
-    notice: 'Expense queued',
-  });
-  request.mockImplementation(async (method, path, body) => {
-    if (method === 'POST') {
-      writes.push(path);
-      expect(JSON.parse(body)).toMatchObject({
-        remember: true,
-        entry: {
-          amountInPaisa: '12550',
-          creditAccountId: wallet.id,
-          debitAccountId: 'dining',
-          description: 'Cafe',
-        },
-      });
-      return response(null, 200);
-    }
-    if (path === '/inbox')
-      return response({ drafts: writes.length ? [] : [draft], mappings: [] });
-    if (path === '/accounts')
-      return response([wallet, { ...wallet, id: 'dining', name: 'Dining' }]);
-    if (path === '/profile')
-      return response({ email: 'test@example.test', googleId: 'test' });
-    if (path.startsWith('/balances')) return response([]);
-    if (path === '/csrf') return response({ token: 'csrf' });
-    throw Error(path);
-  });
-  let app!: Renderer.ReactTestRenderer;
-  await act(async () => {
-    app = Renderer.create(<App />);
-  });
-  const press = (label: string) =>
-    app.root
-      .findAllByType(Button)
-      .find(b => b.props.label === label)!
-      .props.onPress();
-  await act(async () => press('Review'));
-  expect(writes).toEqual([]);
-  expect(app.root.findAllByType(Field)[0].props.value).toEqual('125.50');
-  await act(async () => press('Approve expense'));
-  expect(writes).toEqual(['/inbox/alert/approve']);
-  await act(async () => app.unmount());
-});
+test.each([12550, null])(
+  'shared alert with amount %s requires approval',
+  async amount => {
+    const writes: string[] = [];
+    const draft = {
+      id: 'alert',
+      date: '2026-12-01',
+      amountInPaisa: amount,
+      readyForReview: true,
+      creditAccountId: wallet.id,
+      debitAccountId: 'dining',
+      source: 'Example card •1234',
+      merchant: 'Cafe',
+      duplicate: false,
+    };
+    jest.mocked(NativeLedger.inboxState).mockResolvedValueOnce({
+      waiting: 0,
+      notice: 'Expense queued',
+    });
+    request.mockImplementation(async (method, path, body) => {
+      if (method === 'POST') {
+        writes.push(path);
+        expect(JSON.parse(body)).toMatchObject({
+          remember: true,
+          entry: {
+            amountInPaisa: '12550',
+            creditAccountId: wallet.id,
+            debitAccountId: 'dining',
+            description: 'Cafe',
+          },
+        });
+        return response(null, 200);
+      }
+      if (path === '/inbox')
+        return response({ drafts: writes.length ? [] : [draft], mappings: [] });
+      if (path === '/accounts')
+        return response([wallet, { ...wallet, id: 'dining', name: 'Dining' }]);
+      if (path === '/profile')
+        return response({ email: 'test@example.test', googleId: 'test' });
+      if (path.startsWith('/balances')) return response([]);
+      if (path === '/csrf') return response({ token: 'csrf' });
+      throw Error(path);
+    });
+    let app!: Renderer.ReactTestRenderer;
+    await act(async () => {
+      app = Renderer.create(<App />);
+    });
+    const press = (label: string) =>
+      app.root
+        .findAllByType(Button)
+        .find(b => b.props.label === label)!
+        .props.onPress();
+    await act(async () => press('Review'));
+    expect(writes).toEqual([]);
+    const field = app.root.findAllByType(Field)[0];
+    expect(field.props.value).toEqual(amount ? '125.50' : '');
+    if (!amount) await act(async () => field.props.onChange('125.50'));
+    await act(async () => press('Approve expense'));
+    expect(writes).toEqual(['/inbox/alert/approve']);
+    await act(async () => app.unmount());
+  },
+);
 
 test('AI learning shows scores, trains and corrects locally without a ledger write', async () => {
   request.mockClear();

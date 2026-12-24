@@ -70,7 +70,7 @@ export function Inbox() {
       .then(setAccounts)
       .catch(e => setError(errorMessage(e)));
   }, [refresh, nav.revision]);
-  const processing = waiting > 0 || data?.drafts.some(d => !d.amountInPaisa);
+  const processing = waiting > 0 || data?.drafts.some(d => !readyForReview(d));
   useEffect(() => {
     if (!processing) return;
     const timer = setTimeout(refresh, error ? 15000 : 4000);
@@ -118,12 +118,16 @@ export function Inbox() {
       </View>
     );
   }
+  function readyForReview(draft: Draft) {
+    return draft.readyForReview ?? !!draft.amountInPaisa;
+  }
   function draftCard(draft: Draft) {
+    const ready = readyForReview(draft);
     const path = '/inbox/' + draft.id;
     return (
       <View key={draft.id} style={[card, { gap: 14 }]}>
         <View style={row}>
-          {draft.amountInPaisa ? (
+          {ready ? (
             <ScanLine color={c.teal} size={22} />
           ) : (
             <Clock3 color={c.muted} size={22} />
@@ -147,7 +151,10 @@ export function Inbox() {
         {draft.duplicate && (
           <T color={c.red}>Possible duplicate · same date and amount</T>
         )}
-        {!draft.amountInPaisa && (
+        {ready && !draft.amountInPaisa && (
+          <T color={c.muted}>Enter the amount during review.</T>
+        )}
+        {!ready && (
           <T color={c.muted}>
             {draft.retrying
               ? 'Waiting for AI · retries automatically'
@@ -165,7 +172,7 @@ export function Inbox() {
             }
           />
           <View style={{ flex: 1 }}>
-            {draft.amountInPaisa ? (
+            {ready ? (
               <Button
                 label="Review"
                 tone="green"

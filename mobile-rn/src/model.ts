@@ -57,6 +57,7 @@ export type Draft = {
   debitAccountId: string | null;
   duplicate: boolean;
   retrying: boolean;
+  readyForReview?: boolean;
 };
 export function today() {
   return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);

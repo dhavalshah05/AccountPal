@@ -1,7 +1,6 @@
 package dev.cwd.accountpal.rn
 
 import android.content.Context
-import dev.cwd.accountpal.rn.learning.LocalLearning
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -39,17 +38,15 @@ class SmsQueue(private val context: Context) {
         return notice
     }
 
-    fun enqueueShare(text: String): String {
-        val user = owner ?: return "Sign in to AccountPal, then share the alert again."
+    fun enqueueShare(text: String): String? {
+        val user = owner ?: return null
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val body = JSONObject().put("owner", user).put("text", text).put("received", date)
         val id = UUID.randomUUID().toString()
         check(alerts(user).edit().putString(id, cipher.encrypt(body.toString())).commit())
         settings.edit().putString("notice", "Expense queued").apply()
         schedule()
-        // Learning must never delay a sync or change its outcome.
-        LocalLearning.observe(context, user, text)
-        return "Expense queued"
+        return user
     }
 
     private fun schedule() {
