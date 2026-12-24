@@ -14,19 +14,10 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-object ExpenseFilter {
-    private val sensitive = Regex("""(?i)\b(otp|one[ -]?time|verification code|passcode|password|pin|failed|declined|unsuccessful|reversed|refund\w*|request\w*|due|offer)\b""")
-    private val spend = Regex("""(?i)\b(debit(?:ed)?|spent|paid|purchase[d]?|sent|withdrawn|transferred|used|payment|txn|transaction|dr)\b""")
-    private val rupees = Regex("""(?i)(?:₹|rs\.?|inr)\s*[\d,]""")
-
-    fun accepts(text: String) = text.length in 1..2000 && !sensitive.containsMatchIn(text) &&
-        spend.containsMatchIn(text) && rupees.containsMatchIn(text)
-}
-
 class SmsQueue(private val context: Context) {
     private val settings = context.getSharedPreferences("sms-settings", Context.MODE_PRIVATE)
     private val cipher = SessionStore(context)
-    private val owner get() = settings.getString("owner", null)
+    internal val owner get() = settings.getString("owner", null)
 
     private fun alerts(user: String) = context.getSharedPreferences("sms-$user", Context.MODE_PRIVATE)
 
@@ -39,8 +30,6 @@ class SmsQueue(private val context: Context) {
         settings.edit().clear().commit()
     }
 
-    fun enable(enabled: Boolean) = settings.edit().putBoolean("live", enabled).apply()
-    fun live() = settings.getBoolean("live", false)
     fun waiting() = owner?.let { alerts(it).all.size } ?: 0
 
     fun takeNotice(): String {
@@ -49,20 +38,15 @@ class SmsQueue(private val context: Context) {
         return notice
     }
 
-    fun receive(text: String, receivedAtMillis: Long? = null): String {
-        val shared = receivedAtMillis == null
-        val user = owner ?: return "Sign in to AccountPal, then share the alert again."
-        if (!shared && !live()) return ""
-        if (!ExpenseFilter.accepts(text)) return "Share a completed INR expense without an OTP."
-        val received = receivedAtMillis?.let { Date(it) } ?: Date()
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(received)
+    fun enqueueShare(text: String): String? {
+        val user = owner ?: return null
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
         val body = JSONObject().put("owner", user).put("text", text).put("received", date)
-        if (receivedAtMillis != null) body.put("receivedAtMillis", receivedAtMillis)
         val id = UUID.randomUUID().toString()
         check(alerts(user).edit().putString(id, cipher.encrypt(body.toString())).commit())
-        if (shared) settings.edit().putString("notice", "Expense queued").apply()
+        settings.edit().putString("notice", "Expense queued").apply()
         schedule()
-        return "Expense queued"
+        return user
     }
 
     private fun schedule() {
@@ -80,10 +64,18 @@ class SmsQueue(private val context: Context) {
             if (csrf.status != 200) return false
             val token = JSONObject(csrf.text).getString("token")
             val reply = LedgerHttp.request(context, "POST", "/inbox", cipher.decrypt(encrypted as String), token)
-            if (reply.status == 401) return true
-            if (reply.status != 200) return false
-            if (!JSONObject(reply.text).getBoolean("accepted")) {
-                settings.edit().putString("notice", "Already received this alert").apply()
+            when (reply.status) {
+                200 -> {
+                    if (!JSONObject(reply.text).getBoolean("accepted")) {
+                        settings.edit().putString("notice", "Already received this alert").apply()
+                    }
+                }
+                400 -> {
+                    // Retrying the same rejected share would stall the rest of the queue.
+                    settings.edit().putString("notice", "The server rejected a shared alert. It was not imported.").apply()
+                }
+                401 -> return true
+                else -> return false
             }
             queue.edit().remove(id).commit()
         }

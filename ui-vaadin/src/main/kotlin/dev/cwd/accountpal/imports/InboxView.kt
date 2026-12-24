@@ -51,12 +51,12 @@ class InboxView(
 		val details = Div(emphasis(draft.merchant ?: "Bank alert"),
 			Span(listOfNotNull(draft.date.format(transactionDateFormat), draft.source).joinToString(" · ")))
 		val card = Div(details).apply { addClassName("sms-card") }
-		if (draft.amountInPaisa == null) {
+		if (!draft.readyForReview) {
 			details.add(Span(if (draft.retrying) "Waiting for AI · retries automatically" else "Queued for extraction"))
 			if (draft.retrying) card.add(Button("Retry") { change { inbox.retry(draft.id) } })
 		} else {
 			if (draft.duplicate) details.add(Span("Possible duplicate").apply { addClassName("form-error") })
-			card.add(emphasis(format.format(draft.amountInPaisa)), Button("Review") {
+			card.add(emphasis(draft.amountInPaisa?.let { format.format(it) } ?: "Enter amount"), Button("Review") {
 				TransactionDialog(transactions, choices, null, ::refresh, draft) { inbox.approve(draft.id, it) }.open()
 			}.apply { addThemeVariants(ButtonVariant.PRIMARY) })
 		}

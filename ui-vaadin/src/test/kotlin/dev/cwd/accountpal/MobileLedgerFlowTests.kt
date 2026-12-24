@@ -148,7 +148,8 @@ class MobileLedgerFlowTests {
 		val requests = mutableListOf<String>()
 		proxy.createContext("/completion") { request ->
 			requests.add(String(request.requestBody.readBytes()))
-			val extracted = """{"expense":true,"amount":"125.50","date":"2026-12-01","bank":"Example","instrument":"CARD","last4":"1234","merchant":"Cafe"}"""
+			val extracted = if (requests.size == 4) """{"expense":false}""" else
+				"""{"amount":"125.50","date":"2026-12-01","bank":"Example","instrument":"CARD","last4":"1234","merchant":"Cafe"}"""
 			val bytes = json.writeValueAsBytes(mapOf("choices" to listOf(mapOf("message" to mapOf("content" to extracted)))))
 			request.sendResponseHeaders(if (requests.size == 1) 503 else 200, bytes.size.toLong())
 			request.responseBody.use { it.write(bytes) }
@@ -159,21 +160,22 @@ class MobileLedgerFlowTests {
 		for (name in listOf("Bank", "Dining")) {
 			owner.post("accounts", mapOf("name" to name, "enabled" to true, "usage" to "CREDIT_AND_DEBIT"), 201)
 		}
-		val alert = "INR 125.50 spent at Cafe on Example card XX1234 Ref 123456789012 Avl Bal Rs.999.00 foo@bank"
+		val alert = "Example credit card XX1234 used at Cafe for ₹125.50 Ref 123456789012 Avl limit Rs.999.00 Due ₹245 foo@bank"
 		fun sms(text: String) = mapOf("owner" to "sms-owner", "text" to text, "received" to "2026-12-01")
 		fun submit(text: String) = json.readTree(owner.post("inbox", sms(text), 200))["accepted"].asBoolean()
 		fun drafts() = owner.get("inbox")["drafts"]
 		other.post("inbox", sms(alert), 400)
-		owner.post("inbox", sms("OTP 123456 $alert"), 400)
 		assertTrue(submit(alert))
 		assertFalse(submit(alert))
 		assertFalse(submit("Bank: $alert"))
 		assertEquals(0, other.get("inbox")["drafts"].size())
+		assertFalse(drafts()[0]["readyForReview"].asBoolean())
 		val id = drafts()[0]["id"].asString()
 		worker.processOne()
 		assertTrue(drafts()[0]["retrying"].asBoolean())
 		owner.post("inbox/$id/retry", emptyMap<String,String>(), 200)
 		worker.processOne()
+		assertTrue(drafts()[0]["readyForReview"].asBoolean())
 		assertEquals(12550, drafts()[0]["amountInPaisa"].asInt())
 		assertFalse(requests.last().contains("999.00"))
 		assertFalse(requests.last().contains("123456789012"))
@@ -198,6 +200,14 @@ class MobileLedgerFlowTests {
 		val next = second["id"].asString()
 		owner.post("inbox/$next/approve", approval, 400)
 		owner.post("inbox/$next/ignore", emptyMap<String,String>(), 200)
+
+		assertTrue(submit("Cafe • OTP disclaimer • " + "x".repeat(2001)))
+		worker.processOne()
+		val incomplete = drafts()[0]
+		assertTrue(incomplete["readyForReview"].asBoolean())
+		assertTrue(incomplete["amountInPaisa"].isNull)
+		val incompleteId = incomplete["id"].asString()
+		owner.post("inbox/$incompleteId/ignore", emptyMap<String,String>(), 200)
 		assertEquals(0, drafts().size())
 		assertEquals(1, owner.get("transactions").size())
 	}
