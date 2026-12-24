@@ -59,15 +59,9 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
     override fun inboxState(promise: Promise) {
         val queue = SmsQueue(context)
         promise.resolve(Arguments.createMap().apply {
-            putBoolean("live", queue.live())
             putInt("waiting", queue.waiting())
             putString("notice", queue.takeNotice())
         })
-    }
-
-    override fun enableSms(enabled: Boolean, promise: Promise) {
-        SmsQueue(context).enable(enabled)
-        promise.resolve(null)
     }
 
     override fun pickDate(initial: String, promise: Promise) {

@@ -21,10 +21,7 @@ jest.mock('../specs/NativeLedger', () => ({
     request: jest.fn(),
     googleToken: jest.fn(),
     pickDate: jest.fn(),
-    inboxState: jest
-      .fn()
-      .mockResolvedValue({ live: false, waiting: 0, notice: '' }),
-    enableSms: jest.fn(),
+    inboxState: jest.fn().mockResolvedValue({ waiting: 0, notice: '' }),
   },
 }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -194,6 +191,32 @@ test('Account search selects the filtered account and a swipe cancels the date d
   await act(async () => screen.unmount());
 });
 
+test('a queued share stays visible while the inbox is offline', async () => {
+  request.mockClear();
+  const inbox = jest.mocked(NativeLedger.inboxState);
+  inbox.mockResolvedValueOnce({ waiting: 1, notice: 'Expense queued' });
+  inbox.mockResolvedValueOnce({ waiting: 1, notice: '' });
+  request.mockImplementation(async (method, path) => {
+    if (path === '/profile')
+      return response({ email: 'test@example.test', googleId: 'test' });
+    if (path === '/inbox') throw Error('Offline');
+    return response([]);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  const messages = app.root
+    .findAllByType(T)
+    .map(text => React.Children.toArray(text.props.children).join(''));
+  expect(messages).toContain('1 on device · will sync automatically');
+  expect(
+    app.root.findAllByProps({ accessibilityLabel: 'Live SMS detection' }),
+  ).toHaveLength(0);
+  expect(request.mock.calls.some(([method]) => method === 'POST')).toBe(false);
+  await act(async () => app.unmount());
+});
+
 test('shared alert opens Inbox and needs explicit approval before posting', async () => {
   const writes: string[] = [];
   const draft = {
@@ -207,7 +230,6 @@ test('shared alert opens Inbox and needs explicit approval before posting', asyn
     duplicate: false,
   };
   jest.mocked(NativeLedger.inboxState).mockResolvedValueOnce({
-    live: false,
     waiting: 0,
     notice: 'Expense queued',
   });
