@@ -10,6 +10,7 @@ import com.vaadin.flow.router.RouterLayout
 import com.vaadin.flow.router.RouterLink
 import dev.cwd.accountpal.accounts.ui.AccountsView
 import dev.cwd.accountpal.home.ui.DashboardView
+import dev.cwd.accountpal.imports.InboxView
 import dev.cwd.accountpal.security.ui.ProfileView
 import dev.cwd.accountpal.transactions.ui.TransactionsView
 import jakarta.annotation.security.PermitAll
@@ -26,6 +27,7 @@ class AccountPalLayout : Div(), RouterLayout {
 		val navigation = Nav(
 			navigationLink("Dashboard", DashboardView::class.java),
 			navigationLink("Transactions", TransactionsView::class.java),
+			navigationLink("Inbox", InboxView::class.java),
 			navigationLink("Accounts", AccountsView::class.java).apply {
 				highlightCondition = HighlightConditions.locationPrefix()
 			},

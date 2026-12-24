@@ -17,6 +17,7 @@ java {
 
 dependencies {
 	implementation(project(":"))
+	implementation("tools.jackson.module:jackson-module-kotlin")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
 	implementation("com.vaadin:vaadin-spring-boot-starter")
