@@ -75,7 +75,7 @@ class SmsQueue(private val context: Context) {
         val user = owner ?: return true
         val queue = alerts(user)
         for ((id, encrypted) in queue.all) {
-            if (owner != user || cipher.read() == null) return true
+            if (owner != user || !cipher.hasCredentials()) return true
             val csrf = LedgerHttp.request(context, "GET", "/csrf")
             if (csrf.status != 200) return false
             val token = JSONObject(csrf.text).getString("token")

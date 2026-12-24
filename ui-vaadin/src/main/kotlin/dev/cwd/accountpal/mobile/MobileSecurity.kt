@@ -32,7 +32,7 @@ class MobileSecurity {
 			it.accessDeniedHandler { _, response, _ -> response.status = HttpStatus.FORBIDDEN.value() }
 		}
 		http.authorizeHttpRequests {
-			it.requestMatchers("/api/mobile/csrf", "/api/mobile/login").permitAll()
+			it.requestMatchers("/api/mobile/csrf", "/api/mobile/login", "/api/mobile/refresh").permitAll()
 			it.anyRequest().authenticated()
 		}
 		return http.build()

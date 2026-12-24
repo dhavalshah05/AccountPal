@@ -135,14 +135,29 @@ If the server has Docker Engine without Compose, the same script can start a nam
 
 Use `docker logs -f accountpal` to check startup and `docker stop accountpal` to stop it. To deploy a new version or apply a change to `.env`, stop and remove the existing container with `docker stop accountpal` and `docker rm accountpal`, then rerun the script with `--engine-only`. [Startup script](start-docker.sh)
 
+### Android builds
+
+| Build | App name | Android application ID | API |
+| --- | --- | --- | --- |
+| Trial and debug | AccountPal Dev | `dev.cwd.accountpal.rn` | `https://localhost:8443/api/mobile` |
+| Release | AccountPal | `dev.cwd.accountpal` | `https://accountpal.tail5a5ebd.ts.net/api/mobile` |
+
+The trial updates the existing development installation. Dev has a blue icon with an orange corner. The two application IDs keep sessions, SMS settings and offline queues separate. Enable live SMS detection on only the app you intend to use. The ADB simulator and trial certificate are packaged only in the trial build.
+
+For release, set `ORG_GRADLE_PROJECT_productionGoogleWebClientId` to the production **web** OAuth client ID. From `mobile-rn/android`, run `./gradlew :app:assembleRelease` with Java 21. Without this property the unsigned APK can be inspected but Google sign-in is disabled. The production build never uses the development Google client ID. Before distribution, sign the release with your permanent signing key and register the package and certificate SHA-1 as an Android OAuth client in the same Google project. The server must also have the mobile endpoints and [V7](src/main/resources/db/migration/V7__persistent_mobile_login.sql).
+
+### Mobile sign-in
+
+Sign in with Google once after upgrading. The mobile backend returns a session cookie and a separate random credential for this installation. Android encrypts both with a Keystore key. The server stores the credential hash, Google subject and email in the environment's database. When the Spring session expires, the app or SMS worker can exchange the credential once for a new session and a rotated credential. Each exchange starts a new 90-day window. Signing out revokes that installation's renewal and clears the local login. Browser login is unchanged.
+
 ### Test the React Native Android app
 
-The separate **AccountPal RN** app uses React Native 0.88, Fabric, Hermes and a code-generated Android TurboModule. Spring manages login sessions and provides the mobile ledger API. The installable trial APK includes its JavaScript bundle, so the phone only needs the connection to the HTTPS development backend.
+The separate **AccountPal Dev** app uses React Native 0.88, Fabric, Hermes and a code-generated Android TurboModule. Spring manages login sessions and provides the mobile ledger API. The installable trial APK includes its JavaScript bundle, so the phone only needs the connection to the HTTPS development backend.
 
 1. Register the Android package `dev.cwd.accountpal.rn` with the development Google OAuth project and the SHA-1 of your Android debug signing key. The build reads the web client ID from the development `.env`.
 2. From `mobile-rn`, run `npm ci`. From the repository root, start `scripts/react-native-trial server` with Java 21 and leave it running.
 3. Run `scripts/react-native-trial build` with Java 21, then `scripts/react-native-trial install` with your Android phone connected over ADB. The default APK targets arm64. Set `ANDROID_ABI=x86_64` for an x86_64 emulator or `ANDROID_SERIAL` to choose between connected devices.
-4. Open **AccountPal RN** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in the repository’s `.env`.
+4. Open **AccountPal Dev** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in the repository’s `.env`.
 
 Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` to check the React Native client.
 
@@ -152,12 +167,12 @@ Use the development Supabase project in `.env`. The trial server runs Flyway (in
 
 1. Set `ACCOUNTPAL_AI_API_KEY` in the ignored `.env` to a client key for the home AI proxy. Set `ACCOUNTPAL_SMS_KEY` once to the output of `openssl rand -hex 32`. Keep this encryption key stable while messages are queued. The optional model and endpoint settings are in [.env.example](.env.example).
 2. Start, build and install the trial as above. Sign in on both devices with the same Google account. After reconnecting a phone, run `adb reverse tcp:8443 tcp:8443` again.
-3. Share a single **plain text** alert to **AccountPal RN** and tap **Import**. Try synthetic text first, such as “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Sharing works with live detection off. To import new incoming alerts automatically, enable **Live SMS detection** in **Inbox**. The app requests permission to receive new SMS only.
+3. Share a single **plain text** alert to **AccountPal Dev** and tap **Import**. Try synthetic text first, such as “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Sharing works with live detection off. To import new incoming alerts automatically, enable **Live SMS detection** in **Inbox**. The app requests permission to receive new SMS only.
 4. Review the suggested date, amount, credit account (payment source) and debit account (expense) in either Inbox. Refresh the web page after extraction. Approve once or ignore. Leave **Remember choices** selected to reuse the payment source and merchant mappings. Change or forget mappings in either client. Sharing the same SMS again should produce no new transaction.
 
 When a payment reference is available, it identifies repeat deliveries. Otherwise live detection uses the normalized SMS text and the time the phone received it. Offline retries keep that timestamp. Sharing text manually cannot supply the original receipt time, so identical shares still count as duplicates.
 
-The phone filters alerts and queues accepted text encrypted on device. WorkManager retries failed uploads. After a session expires, sign in with the original Google account to resume. The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.
+The phone filters alerts and queues accepted text encrypted on device. WorkManager retries failed uploads. If the renewal credential expires or is rejected, sign in with the original Google account to resume. The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.
 
 ### Simulate an incoming expense on a phone with ADB
 

@@ -9,7 +9,7 @@ import dev.cwd.accountpal.transactions.TransactionService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.security.oauth2.core.oidc.user.OidcUser
+import org.springframework.security.oauth2.core.user.OAuth2User
 import org.springframework.web.bind.annotation.*
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -40,7 +40,7 @@ class MobileLedgerController(private val accounts: AccountService, private val t
 
 
 	@GetMapping("/profile")
-	fun profile(@AuthenticationPrincipal user: OidcUser) = mapOf("email" to user.email, "googleId" to user.subject)
+	fun profile(@AuthenticationPrincipal user: OAuth2User) = mapOf("email" to user.getAttribute<String>("email"), "googleId" to user.getAttribute<String>("sub"))
 
 	@GetMapping("/balances")
 	fun balances(@RequestParam end: LocalDate?) = accounts.closingBalances(end).map {

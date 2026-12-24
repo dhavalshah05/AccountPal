@@ -79,9 +79,10 @@ android {
 
     namespace "dev.cwd.accountpal.rn"
     defaultConfig {
-        applicationId "dev.cwd.accountpal.rn"
+        applicationId "dev.cwd.accountpal"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        buildConfigField "String", "MOBILE_API_BASE", '"https://localhost:8443/api/mobile"'
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", groovy.json.JsonOutput.toJson(providers.gradleProperty("googleWebClientId").getOrElse(""))
         versionCode 1
         versionName "1.0"
@@ -96,17 +97,20 @@ android {
     }
     buildTypes {
         debug {
+            applicationIdSuffix ".rn"
             signingConfig signingConfigs.debug
         }
         trial {
-            initWith release
+            applicationIdSuffix ".rn"
             manifestPlaceholders = [usesCleartextTraffic: "false"]
             matchingFallbacks = ["release"]
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
+            manifestPlaceholders = [usesCleartextTraffic: "false"]
+            buildConfigField "String", "MOBILE_API_BASE", '"https://accountpal.tail5a5ebd.ts.net/api/mobile"'
+            def productionId = providers.gradleProperty("productionGoogleWebClientId").getOrElse("")
+            buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", groovy.json.JsonOutput.toJson(productionId)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

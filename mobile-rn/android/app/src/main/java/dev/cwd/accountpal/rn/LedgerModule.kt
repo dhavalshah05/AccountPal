@@ -24,6 +24,9 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
     override fun getName() = "Ledger"
 
     override fun googleToken(promise: Promise) {
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) {
+            return promise.reject("CONFIG", "Google sign-in is not configured for this build.")
+        }
         val activity = context.currentActivity ?: return promise.reject("SCREEN", "Open AccountPal to sign in.")
         main.launch {
             try {
@@ -48,7 +51,7 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
                     putString("text", reply.text)
                 })
             } catch (error: Exception) {
-                promise.reject("NETWORK", "Could not reach AccountPal. Check your development server and phone connection.", error)
+                promise.reject("NETWORK", "Could not reach AccountPal. Check your connection and try again.", error)
             }
         }
     }

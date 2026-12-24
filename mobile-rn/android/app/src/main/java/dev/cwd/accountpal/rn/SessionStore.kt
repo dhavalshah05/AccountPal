@@ -24,10 +24,11 @@ class SessionStore(context: Context) {
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(spec) }.generateKey()
     }
 
-    fun read(): String? {
-        val data = prefs.getString("cookie", null) ?: return null
-        return decrypt(data)
-    }
+    fun cookie() = prefs.getString("cookie", null)?.let(::decrypt)
+
+    fun refreshToken() = prefs.getString("refresh", null)?.let(::decrypt)
+
+    fun hasCredentials() = prefs.contains("cookie") || prefs.contains("refresh")
 
     fun decrypt(data: String): String {
         val bytes = Base64.decode(data, Base64.NO_WRAP)
@@ -43,9 +44,15 @@ class SessionStore(context: Context) {
         return Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 
-    fun save(value: String) {
-        prefs.edit().putString("cookie", encrypt(value)).apply()
+    fun save(cookie: String?, refresh: String?) {
+        if (cookie == null && refresh == null) return
+        val edit = prefs.edit()
+        if (cookie != null) edit.putString("cookie", encrypt(cookie))
+        if (refresh != null) edit.putString("refresh", encrypt(refresh))
+        check(edit.commit())
     }
 
-    fun clear() = prefs.edit().clear().apply()
+    fun clear() {
+        check(prefs.edit().clear().commit())
+    }
 }

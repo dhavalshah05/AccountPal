@@ -5,6 +5,7 @@ import dev.cwd.accountpal.imports.SmsWorker
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.simple.JdbcClient
 import java.net.InetSocketAddress
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -28,6 +29,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = [
@@ -48,17 +50,25 @@ class MobileLedgerFlowTests {
 		}
 	}
 	@Autowired lateinit var worker: SmsWorker
+	@Autowired lateinit var db: JdbcClient
 	@LocalServerPort var port = 0
 	@MockitoBean(name = "googleMobileTokens") lateinit var decoder: JwtDecoder
 	val json = ObjectMapper()
 
 	inner class Client {
+		var refreshToken = ""
 		val http = HttpClient.newBuilder().cookieHandler(CookieManager(null, CookiePolicy.ACCEPT_ALL)).build()
 		fun request(path: String) = HttpRequest.newBuilder(URI("http://localhost:$port/api/mobile/$path"))
 		fun send(request: HttpRequest, expected: Int): String {
 			val response = http.send(request, HttpResponse.BodyHandlers.ofString())
 			assertEquals(expected, response.statusCode(), response.body())
+			response.headers().firstValue("X-AccountPal-Refresh").ifPresent { refreshToken = it }
 			return response.body()
+		}
+		fun refresh(token: String, expected: Int, csrf: Boolean = true) {
+			val builder = request("refresh").header("Authorization", "Bearer $token")
+			if (csrf) builder.header("X-CSRF-TOKEN", get("csrf")["token"].asString())
+			send(builder.POST(HttpRequest.BodyPublishers.noBody()).build(), expected)
 		}
 		fun get(path: String) = json.readTree(send(request(path).GET().build(), 200))
 		fun post(path: String, body: Any, expected: Int): String {
@@ -226,5 +236,40 @@ class MobileLedgerFlowTests {
 		assertFalse(send(text, first))
 		assertFalse(send(text))
 		assertEquals(0, client.get("transactions").size())
+	}
+
+	@Test
+	fun `mobile renewal after cookie loss rotates credentials and sign out revokes only that device`() {
+		val phone = login("renew-user")
+		val tablet = login("renew-user")
+		val original = phone.refreshToken
+		assertEquals(64, original.length)
+		assertNotEquals(original, tablet.refreshToken)
+
+		val fresh = Client()
+		assertFalse(fresh.get("csrf")["authenticated"].asBoolean())
+		fresh.refresh(original, 403, csrf = false)
+		fresh.refresh(original, 204)
+		assertNotEquals(original, fresh.refreshToken)
+		assertTrue(fresh.get("csrf")["authenticated"].asBoolean())
+		assertEquals("renew-user", fresh.get("profile")["googleId"].asString())
+		assertEquals("renew-user@example.test", fresh.get("profile")["email"].asString())
+		Client().refresh(original, 401)
+		fresh.post("accounts", mapOf("name" to "Renewed", "enabled" to true, "usage" to "CREDIT_AND_DEBIT"), 201)
+		assertEquals("Renewed", tablet.get("accounts")[0]["name"].asString())
+		fresh.post("logout", emptyMap<String,String>(), 204)
+		Client().refresh(fresh.refreshToken, 401)
+		Client().refresh(tablet.refreshToken, 204)
+	}
+
+	@Test
+	fun `expired and unknown renewal tokens cannot restore login`() {
+		val phone = login("expired-device")
+		db.sql("UPDATE accountpal.mobile_logins SET expires_at=now()-interval '1 day' WHERE user_id=?")
+			.param("expired-device").update()
+		val fresh = Client()
+		fresh.refresh(phone.refreshToken, 401)
+		fresh.refresh("a".repeat(64), 401)
+		fresh.send(fresh.request("profile").GET().build(), 401)
 	}
 }

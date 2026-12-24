@@ -4,6 +4,8 @@ import dev.cwd.accountpal.accounts.Account
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.accounts.AccountUsage
 import dev.cwd.accountpal.security.CurrentLedgerUser
+import dev.cwd.accountpal.mobile.MobileLogin
+import dev.cwd.accountpal.mobile.MobileLogins
 import jakarta.servlet.Filter
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -39,6 +41,7 @@ class MobileSessionTests {
 	@Autowired lateinit var web: WebApplicationContext
 	@Autowired @Qualifier("springSecurityFilterChain") lateinit var security: Filter
 	@Autowired lateinit var owner: CurrentLedgerUser
+	@MockitoBean lateinit var logins: MobileLogins
 	@MockitoBean lateinit var jdbc: JdbcClient
 	@MockitoBean lateinit var accounts: AccountService
 	@MockitoBean(name = "googleMobileTokens") lateinit var decoder: JwtDecoder
@@ -64,6 +67,7 @@ class MobileSessionTests {
 		val token = Jwt.withTokenValue(subject).header("alg", "RS256").subject(subject)
 			.issuedAt(now).expiresAt(now.plusSeconds(300)).build()
 		Mockito.`when`(decoder.decode(subject)).thenReturn(token)
+		Mockito.`when`(logins.create(subject, null)).thenReturn(MobileLogin(UUID.randomUUID(), subject, null, "test-token"))
 		val result = mvc.perform(post("/api/mobile/login").session(old).header("X-CSRF-TOKEN", csrf(old))
 			.contentType(MediaType.APPLICATION_JSON).content("""{"idToken":"$subject"}"""))
 			.andExpect(status().isNoContent).andReturn()
