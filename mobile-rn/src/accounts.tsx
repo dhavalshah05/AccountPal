@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
-import { Pencil, Plus, Search } from 'lucide-react-native';
+import { Pencil, Plus, Search, X } from 'lucide-react-native';
 import { get } from './api';
 import { uses, type Account } from './model';
 import { useWorkspace } from './navigation';
 import { Avatar, content } from './overview';
 import {
+  AccountTabs,
   Blank,
   Button,
   c,
@@ -15,20 +16,30 @@ import {
   Loading,
   row,
   T,
+  Tag,
   useData,
 } from './ui';
 
 export function Accounts() {
-  const nav = useWorkspace(),
-    [term, setTerm] = useState('');
+  const nav = useWorkspace();
+  const [term, setTerm] = useState('');
+  const [selected, setSelected] = useState('Enabled');
   const result = useData(
     () => get<Account[]>('/accounts'),
     String(nav.revision),
   );
-  const rows =
-    result.data?.filter(a =>
-      a.name.toLowerCase().includes(term.trim().toLowerCase()),
-    ) || [];
+  const accounts = result.data || [];
+  const search = term.trim().toLowerCase();
+  const enabled = accounts.filter(account => account.enabled);
+  const disabled = accounts.filter(account => !account.enabled);
+  const current = selected === 'Enabled' ? enabled : disabled;
+  const rows = search
+    ? accounts.filter(account => account.name.toLowerCase().includes(search))
+    : current;
+  let emptyMessage = 'No ' + selected.toLowerCase() + ' accounts.';
+  if (!accounts.length)
+    emptyMessage = 'Create your first account to start a ledger.';
+  if (search) emptyMessage = 'No matching accounts.';
   return (
     <FlatList
       contentContainerStyle={content}
@@ -64,7 +75,24 @@ export function Accounts() {
                 minHeight: 44,
               }}
             />
+            {!!term && (
+              <IconButton
+                label="Clear search"
+                icon={X}
+                onPress={() => setTerm('')}
+              />
+            )}
           </View>
+          {!search && (
+            <AccountTabs
+              tabs={[
+                { label: 'Enabled', count: enabled.length },
+                { label: 'Disabled', count: disabled.length },
+              ]}
+              selected={selected}
+              onSelect={setSelected}
+            />
+          )}
         </View>
       }
       ListEmptyComponent={
@@ -73,13 +101,7 @@ export function Accounts() {
         ) : !result.data ? (
           <Loading />
         ) : (
-          <Blank
-            text={
-              term
-                ? 'No matching accounts.'
-                : 'Create your first account to start a ledger.'
-            }
-          />
+          <Blank text={emptyMessage} />
         )
       }
       renderItem={({ item, index }) => (
@@ -100,10 +122,15 @@ export function Accounts() {
             <View style={{ flex: 1 }}>
               <T bold>{item.name}</T>
               <T color={c.muted} size={13}>
-                {!item.enabled ? 'Disabled · ' : ''}
                 {uses[item.usage]}
               </T>
             </View>
+            {!!search && (
+              <Tag
+                text={item.enabled ? 'Enabled' : 'Disabled'}
+                warm={!item.enabled}
+              />
+            )}
           </Pressable>
           <IconButton
             label={'Edit ' + item.name}

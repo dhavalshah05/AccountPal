@@ -1,12 +1,14 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import { Animated, StyleSheet } from 'react-native';
 import App from '../App';
+import { Entries, StickyDateHeader } from '../src/entries';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from '../src/api';
-import { Button, Chip, DateField, Field, T } from '../src/ui';
+import { AccountTabs, Button, Chip, DateField, Field, T, Tag } from '../src/ui';
 import { PickerProvider, usePickers } from '../src/pickers';
 import BottomSheet, { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import { eligible, money, paisa, type Account } from '../src/model';
+import { eligible, money, month, paisa, type Account } from '../src/model';
 
 jest.mock('@gorhom/bottom-sheet', () => ({
   __esModule: true,
@@ -89,11 +91,11 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
   await act(async () => {
     app = Renderer.create(<App />);
   });
+  expect(app.root.findByType(AccountTabs).props.selected).toBe('Credit');
   expect(
-    app.root
-      .findAllByType(T)
-      .some(item => item.props.children === 'Closing balances'),
-  ).toBe(true);
+    app.root.findAllByProps({ children: 'Closing balances' }),
+  ).toHaveLength(0);
+  expect(app.root.findByProps({ text: 'No credit accounts.' })).toBeDefined();
   const accounts = app.root
     .findAllByProps({ accessibilityLabel: 'Accounts' })
     .find(node => typeof node.props.onPress === 'function');
@@ -115,6 +117,228 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
     enabled: true,
     usage: 'CREDIT_AND_DEBIT',
   });
+  await act(async () => app.unmount());
+});
+
+async function openLedgerApp(data: Record<string, unknown>) {
+  request.mockClear();
+  request.mockImplementation(async (_, path) => {
+    if (path === '/profile')
+      return response({ email: 'demo@example.test', googleId: 'demo' });
+    if (path.startsWith('/balances')) return response(data.balances || []);
+    if (path === '/accounts') return response(data.accounts);
+    if (path === '/transactions') return response(data.entries);
+    if (path.startsWith('/ledger?')) return response(null);
+    throw Error(path);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  return app;
+}
+
+async function pressLabel(app: Renderer.ReactTestRenderer, label: string) {
+  const button = app.root
+    .findAllByProps({ accessibilityLabel: label })
+    .find(node => node.props.onPress);
+  if (!button) throw Error('Missing button ' + label);
+  await act(async () => button.props.onPress());
+}
+
+async function pressRow(app: Renderer.ReactTestRenderer, text: string) {
+  const button = app.root
+    .findAllByProps({ accessibilityRole: 'button' })
+    .find(
+      node =>
+        node.props.onPress &&
+        node.findAllByProps({ children: text }).length > 0,
+    );
+  if (!button) throw Error('Missing row ' + text);
+  await act(async () => button.props.onPress());
+}
+
+function screenText(app: Renderer.ReactTestRenderer) {
+  return app.root.findAllByType(T).map(node => node.props.children);
+}
+
+test('Overview sorts by displayed amounts and opens the selected balance with its date range', async () => {
+  const app = await openLedgerApp({
+    balances: [
+      { name: 'Card', net: '-10000' },
+      { name: 'Loan', net: '-500000' },
+      { name: 'Wallet', net: '10000' },
+      { name: 'Old card', net: '0' },
+    ],
+  });
+  const amounts = () =>
+    screenText(app).filter(
+      value => typeof value === 'string' && value.startsWith('₹'),
+    );
+  expect(amounts()).toEqual(['₹100', '₹5,000']);
+  await pressLabel(app, 'Sort accounts');
+  await pressLabel(app, 'Highest balance');
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+  expect(amounts()).toEqual(['₹5,000', '₹100']);
+  await pressLabel(app, 'Sort accounts');
+  await pressLabel(app, 'Lowest balance');
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+  expect(amounts()).toEqual(['₹100', '₹5,000']);
+  await pressLabel(app, 'Settled, 1');
+  expect(amounts()).toEqual(['₹0']);
+  await pressLabel(app, 'Debit, 1');
+  expect(amounts()).toEqual(['₹100']);
+  await pressLabel(app, 'Credit, 2');
+  await pressRow(app, 'Loan');
+  const { start, end } = month();
+  expect(request.mock.calls.map(call => call[1])).toContain(
+    `/ledger?account=Loan&start=${start}&end=${end}&filterHistory=true`,
+  );
+  await act(async () => app.unmount());
+});
+
+test('Accounts combines search results, shows status and restores Disabled after clearing', async () => {
+  const app = await openLedgerApp({
+    accounts: [
+      wallet,
+      { ...wallet, id: 'old', name: 'Old Wallet', enabled: false },
+    ],
+  });
+  await pressLabel(app, 'Accounts');
+  expect(screenText(app)).toContain('Wallet');
+  expect(screenText(app)).not.toContain('Old Wallet');
+  await pressLabel(app, 'Disabled, 1');
+  expect(screenText(app)).toContain('Old Wallet');
+  expect(screenText(app)).not.toContain('Wallet');
+  const search = (text: string) =>
+    act(async () => {
+      app.root
+        .findByProps({ accessibilityLabel: 'Search accounts' })
+        .props.onChangeText(text);
+    });
+  await search(' WALLET ');
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['Wallet', 'Old Wallet']),
+  );
+  expect(
+    app.root.findAllByProps({ accessibilityLabel: 'Disabled, 1' }),
+  ).toHaveLength(0);
+  expect(app.root.findAllByType(Tag).map(tag => tag.props.text)).toEqual([
+    'Enabled',
+    'Disabled',
+  ]);
+  await search('nothing');
+  expect(screenText(app)).toContain('No matching accounts.');
+  await pressLabel(app, 'Clear search');
+  expect(screenText(app)).toContain('Old Wallet');
+  expect(screenText(app)).not.toContain('Wallet');
+  await pressLabel(app, 'Edit Old Wallet');
+  expect(screenText(app)).toContain('Edit account');
+  await pressLabel(app, 'Back');
+  await pressRow(app, 'Old Wallet');
+  expect(request.mock.calls.map(call => call[1])).toContain(
+    '/ledger?account=Old%20Wallet&filterHistory=false',
+  );
+  await act(async () => app.unmount());
+});
+
+test('date headers flatten at the pin point and round again on the way back', async () => {
+  const scroll = new Animated.Value(0);
+  const onLayout = jest.fn();
+  let header!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    header = Renderer.create(
+      <StickyDateHeader
+        scrollAnimatedValue={scroll}
+        nextHeaderLayoutY={300}
+        onLayout={onLayout}
+        inverted={false}
+        scrollViewHeight={600}
+      />,
+    );
+  });
+  const view = () => header.root.findByType(Animated.View);
+  const style = () => StyleSheet.flatten(view().props.style);
+  await act(async () =>
+    view().props.onLayout({ nativeEvent: { layout: { y: 100, height: 32 } } }),
+  );
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  const timing = jest.spyOn(Animated, 'timing');
+  await act(async () => scroll.setValue(99));
+  expect(style().borderRadius.toJSON()).toBe(9);
+  await act(async () => scroll.setValue(100));
+  await act(async () => scroll.setValue(285));
+  expect(style().transform[0].translateY.toJSON()).toBe(168);
+  await act(async () => scroll.setValue(95));
+  expect(style().transform[0].translateY.toJSON()).toBe(0);
+  const transitions = timing.mock.calls.map(([, config]) => config);
+  timing.mockRestore();
+  expect(transitions).toMatchObject([
+    { toValue: 0, duration: 150, useNativeDriver: true },
+    { toValue: 9, duration: 150, useNativeDriver: true },
+  ]);
+  await act(async () => header.unmount());
+  expect(scroll.hasListeners()).toBe(false);
+});
+
+test('Entries shows one header per date and keeps descriptions and actions', async () => {
+  const description =
+    'Dinner with friends after the show, including the shared taxi home.';
+  const food = { ...wallet, name: 'Food', id: 'food' };
+  const entry = {
+    id: 'one',
+    amountInPaisa: '45000',
+    date: '2026-12-12',
+    description,
+    creditAccountId: wallet.id,
+    creditAccountName: wallet.name,
+    debitAccountId: food.id,
+    debitAccountName: food.name,
+  };
+  const app = await openLedgerApp({
+    accounts: [wallet, food],
+    entries: [
+      entry,
+      { ...entry, id: 'two', amountInPaisa: '8500', description: '' },
+      {
+        ...entry,
+        id: 'three',
+        date: '2026-12-11',
+        amountInPaisa: '60000',
+        description: '',
+      },
+    ],
+  });
+  await pressLabel(app, 'Entries');
+  const rows = app.root
+    .findByType(Entries)
+    .findAllByType(T)
+    .map(node => node.props.children)
+    .filter(
+      value =>
+        typeof value === 'string' &&
+        (value.endsWith('Dec 2026') || value.startsWith('₹')),
+    );
+  expect(rows).toEqual([
+    '12 Dec 2026',
+    '₹450.00',
+    '₹85.00',
+    '11 Dec 2026',
+    '₹600.00',
+  ]);
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['3 entries', '2 entries', '1 entry', description]),
+  );
+  await pressRow(app, description);
+  expect(screenText(app)).toContain('Edit entry');
+  expect(
+    app.root.findByProps({ label: 'Description (optional)' }).props.value,
+  ).toBe(description);
+  await pressLabel(app, 'Back');
+  await pressLabel(app, 'Entry actions');
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['Edit entry', 'Delete entry']),
+  );
   await act(async () => app.unmount());
 });
 

@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Plus,
   SlidersHorizontal,
-  Wallet,
 } from 'lucide-react-native';
 import { get } from './api';
 import {
@@ -24,6 +23,7 @@ import {
 } from './model';
 import { useWorkspace } from './navigation';
 import {
+  AccountTabs,
   BackTitle,
   Blank,
   Button,
@@ -45,12 +45,41 @@ export const content: ViewStyle = {
   paddingBottom: 28,
   gap: 12,
 };
-const orderNames = [
-  'Name A–Z',
-  'Name Z–A',
-  'Highest balance',
-  'Lowest balance',
-];
+function byName(a: Balance, b: Balance) {
+  return a.name.localeCompare(b.name);
+}
+
+function displayedAmount(balance: Balance) {
+  const amount = BigInt(balance.net);
+  return amount < 0n ? -amount : amount;
+}
+
+function compareAmounts(a: Balance, b: Balance) {
+  const first = displayedAmount(a);
+  const second = displayedAmount(b);
+  if (first === second) return 0;
+  return first < second ? -1 : 1;
+}
+
+const balanceOrders: Record<string, (a: Balance, b: Balance) => number> = {
+  'Name A–Z': byName,
+  'Name Z–A': (a, b) => byName(b, a),
+  'Highest balance': (a, b) => compareAmounts(b, a) || byName(a, b),
+  'Lowest balance': (a, b) => compareAmounts(a, b) || byName(a, b),
+};
+const orderNames = Object.keys(balanceOrders);
+
+function groupBalances(balances: Balance[]) {
+  const groups: Record<string, Balance[]> = {
+    Credit: [],
+    Debit: [],
+    Settled: [],
+  };
+  for (const balance of balances) {
+    groups[side(balance.net)].push(balance);
+  }
+  return groups;
+}
 export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
   const colors = [c.pale, '#E6E9F6', c.peach, '#DFEDEF'];
   return (
@@ -76,25 +105,16 @@ export function Overview() {
   const [period, periodSet] = useState('This month'),
     [range, setRange] = useState<Range>(month),
     [order, setOrder] = useState(orderNames[0]);
+  const [selected, setSelected] = useState('Credit');
   const path = query('/balances', { end: range.end });
   const result = useData(() => get<Balance[]>(path), path + nav.revision);
   const balances = result.data || [];
-  const sorted = balances.slice().sort((a, b) => {
-    if (order === orderNames[0]) return a.name.localeCompare(b.name);
-    if (order === orderNames[1]) return b.name.localeCompare(a.name);
-    const delta = BigInt(a.net) - BigInt(b.net);
-    return (
-      (delta < 0n ? -1 : delta > 0n ? 1 : 0) *
-        (order === orderNames[2] ? -1 : 1) || a.name.localeCompare(b.name)
-    );
-  });
-  let debit = 0n,
-    credit = 0n;
-  for (const item of balances) {
-    const n = BigInt(item.net);
-    if (n > 0n) debit += n;
-    else credit -= n;
-  }
+  const groups = groupBalances(balances);
+  const sorted = groups[selected].sort(balanceOrders[order]);
+  const tabs = Object.keys(groups).map(label => ({
+    label,
+    count: groups[label].length,
+  }));
   const header = (
     <View style={{ gap: 18 }}>
       <View style={[row, { justifyContent: 'space-between' }]}>
@@ -131,38 +151,6 @@ export function Overview() {
           />
         ))}
       </View>
-      <View
-        style={{
-          backgroundColor: c.navy,
-          borderRadius: 24,
-          padding: 22,
-          gap: 17,
-        }}
-      >
-        <View style={[row, { justifyContent: 'space-between' }]}>
-          <T color={c.green} bold size={14}>
-            Closing balances
-          </T>
-          <Wallet size={21} color={c.green} />
-        </View>
-        <View>
-          <T color="white" bold size={33} style={{ letterSpacing: -1.3 }}>
-            {result.data ? money(String(debit), true) : '—'}
-          </T>
-          <T color="#D4DDDE" size={14}>
-            Debit balances
-          </T>
-        </View>
-        <View style={{ height: 1, backgroundColor: '#49556A' }} />
-        <View
-          style={[row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}
-        >
-          <T color="#D4DDDE">Credit balances</T>
-          <T bold color="white">
-            {result.data ? money(String(credit), true) : '—'}
-          </T>
-        </View>
-      </View>
       <View>
         <Heading
           title="Account balances"
@@ -189,6 +177,7 @@ export function Overview() {
             : 'All dates'}
         </T>
       </View>
+      <AccountTabs tabs={tabs} selected={selected} onSelect={setSelected} />
     </View>
   );
   return (
@@ -205,6 +194,8 @@ export function Overview() {
             <ErrorBox text={result.error} retry={result.retry} />
           ) : !result.data ? (
             <Loading />
+          ) : balances.length > 0 ? (
+            <Blank text={'No ' + selected.toLowerCase() + ' accounts.'} />
           ) : (
             <Blank
               text="Your ledger has no accounts yet."
@@ -234,14 +225,9 @@ export function Overview() {
             <T bold style={{ flex: 1 }}>
               {item.name}
             </T>
-            <View style={{ alignItems: 'flex-end' }}>
-              <T bold size={17}>
-                {money(item.net, true)}
-              </T>
-              <T size={12} color={c.muted}>
-                {side(item.net)}
-              </T>
-            </View>
+            <T bold size={17}>
+              {money(item.net, true)}
+            </T>
             <ChevronRight size={16} color={c.muted} />
           </Pressable>
         )}

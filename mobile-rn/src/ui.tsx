@@ -276,6 +276,42 @@ export function Loading() {
     />
   );
 }
+export function AccountTabs({
+  tabs,
+  selected,
+  onSelect,
+}: {
+  tabs: { label: string; count: number }[];
+  selected: string;
+  onSelect: (label: string) => void;
+}) {
+  return (
+    <View accessibilityRole="tablist" style={styles.tabs}>
+      {tabs.map(({ label, count }) => {
+        const active = selected === label;
+        return (
+          <Pressable
+            key={label}
+            accessibilityRole="tab"
+            accessibilityLabel={label + ', ' + count}
+            accessibilityState={{ selected: active }}
+            onPress={() => onSelect(label)}
+            style={[styles.tab, active && styles.selectedTab]}
+          >
+            <T bold size={14} color={active ? c.teal : c.muted}>
+              {label}
+            </T>
+            <View style={[styles.count, active && styles.selectedCount]}>
+              <T bold size={12} color={active ? c.white : c.muted}>
+                {count}
+              </T>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 export function Chip({
   text,
   active,
@@ -412,6 +448,26 @@ export function BackTitle({
   );
 }
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row' },
+  tab: {
+    ...row,
+    flex: 1,
+    minHeight: 44,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 5,
+    borderBottomWidth: 2,
+    borderBottomColor: c.line,
+  },
+  selectedTab: { borderBottomColor: c.teal },
+  count: {
+    backgroundColor: c.white,
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  selectedCount: { backgroundColor: c.teal },
   field: {
     minHeight: 48,
     backgroundColor: c.white,

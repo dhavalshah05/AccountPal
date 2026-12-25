@@ -1,8 +1,17 @@
 import { usePickers } from './pickers';
-import React, { useState } from 'react';
-import { Alert, FlatList, Pressable, View } from 'react-native';
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  ArrowLeftRight,
+  Alert,
+  Animated,
+  Easing,
+  Pressable,
+  SectionList,
+  StyleSheet,
+  useAnimatedValue,
+  View,
+  type ScrollViewProps,
+} from 'react-native';
+import {
   CalendarDays,
   MoreHorizontal,
   Plus,
@@ -33,6 +42,91 @@ import {
   T,
   useData,
 } from './ui';
+
+function groupByDate(entries: Entry[]) {
+  const byDate: Record<string, Entry[]> = {};
+  for (const entry of entries) {
+    if (!byDate[entry.date]) byDate[entry.date] = [];
+    byDate[entry.date].push(entry);
+  }
+  return Object.entries(byDate).map(([key, data]) => ({ key, data }));
+}
+
+function entryCount(count: number) {
+  return count === 1 ? '1 entry' : count + ' entries';
+}
+
+const roundedRadius = 9;
+
+function useDateHeaderRadius(scroll: Animated.Value, top: number) {
+  const radius = useAnimatedValue(roundedRadius);
+  const pinned = useRef(false);
+  const offset = useRef(0);
+
+  useEffect(() => {
+    function update(value: number) {
+      offset.current = value;
+      const atTop = value >= top;
+      if (pinned.current === atTop) return;
+      pinned.current = atTop;
+      Animated.timing(radius, {
+        toValue: atTop ? 0 : roundedRadius,
+        duration: 150,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    }
+    update(offset.current);
+    const listener = scroll.addListener(({ value }) => update(value));
+    return () => scroll.removeListener(listener);
+  }, [radius, scroll, top]);
+  return radius;
+}
+
+function stickyOffset(
+  scroll: Animated.Value,
+  top: number,
+  nextTop: number | undefined,
+  height: number,
+) {
+  if (!height) return 0;
+  // The next date pushes this one away once their edges meet.
+  const limit = (nextTop ?? 0) - top - height;
+  const distance = limit > 0 ? limit : 1;
+  return scroll.interpolate({
+    inputRange: [top, top + distance],
+    outputRange: [0, distance],
+    extrapolateLeft: 'clamp',
+    extrapolateRight: limit > 0 ? 'clamp' : 'extend',
+  });
+}
+
+export const StickyDateHeader: NonNullable<
+  ScrollViewProps['StickyHeaderComponent']
+> = ({ children, ref, onLayout, scrollAnimatedValue, nextHeaderLayoutY }) => {
+  const [layout, setLayout] = useState({ y: Infinity, height: 0 });
+  const [nextTop, setNextTop] = useState(nextHeaderLayoutY);
+  useImperativeHandle(ref, () => ({ setNextHeaderY: setNextTop }), []);
+  const borderRadius = useDateHeaderRadius(scrollAnimatedValue, layout.y);
+  const translateY = stickyOffset(
+    scrollAnimatedValue,
+    layout.y,
+    nextTop,
+    layout.height,
+  );
+
+  return (
+    <Animated.View
+      onLayout={event => {
+        setLayout(event.nativeEvent.layout);
+        onLayout(event);
+      }}
+      style={[styles.stickyDate, { borderRadius, transform: [{ translateY }] }]}
+    >
+      {children}
+    </Animated.View>
+  );
+};
 
 export function Entries() {
   const { chooseOption, chooseRange } = usePickers();
@@ -115,9 +209,22 @@ export function Entries() {
   }
   return (
     <>
-      <FlatList
-        contentContainerStyle={content}
-        data={result.data || []}
+      <SectionList
+        contentContainerStyle={styles.list}
+        ListHeaderComponentStyle={styles.header}
+        sections={groupByDate(result.data || [])}
+        stickySectionHeadersEnabled
+        StickyHeaderComponent={StickyDateHeader}
+        renderSectionHeader={({ section }) => (
+          <View accessible accessibilityRole="header" style={styles.dateHeader}>
+            <T bold size={14} color={c.teal}>
+              {dateLabel(section.key)}
+            </T>
+            <T size={13} color={c.teal}>
+              {entryCount(section.data.length)}
+            </T>
+          </View>
+        )}
         keyExtractor={e => e.id}
         onRefresh={result.retry}
         refreshing={false}
@@ -150,8 +257,7 @@ export function Entries() {
               />
               {result.data && (
                 <T color={c.muted} size={13}>
-                  {result.data.length}{' '}
-                  {result.data.length === 1 ? 'entry' : 'entries'}
+                  {entryCount(result.data.length)}
                 </T>
               )}
             </View>
@@ -189,52 +295,67 @@ export function Entries() {
             />
           )
         }
-        renderItem={({ item }) => (
-          <View style={[card, { gap: 11 }]}>
-            <View style={[row, { justifyContent: 'space-between' }]}>
-              <View style={{ flex: 1 }}>
-                <T size={13} color={c.muted}>
-                  {dateLabel(item.date)}
-                </T>
-                <T bold size={24} style={{ letterSpacing: -0.7 }}>
-                  {money(item.amountInPaisa)}
-                </T>
-              </View>
-              <IconButton
-                label="Entry actions"
-                icon={MoreHorizontal}
-                onPress={() => showActions(item)}
-              />
-            </View>
+        renderItem={({ item, index }) => (
+          <View style={[styles.entry, index > 0 && styles.divider]}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={'Edit entry ' + money(item.amountInPaisa)}
-              onPress={() => {
-                if (!busy) nav.open({ kind: 'entry', entry: item });
-              }}
-              style={[
-                row,
-                { backgroundColor: c.paper, borderRadius: 12, padding: 12 },
-              ]}
+              accessibilityHint="Edit entry"
+              disabled={busy}
+              onPress={() => nav.open({ kind: 'entry', entry: item })}
+              style={styles.details}
             >
-              <View style={{ flex: 1 }}>
-                <T color={c.amber} bold size={12}>
-                  Credit
+              <T bold size={18}>
+                {money(item.amountInPaisa)}
+              </T>
+              <View style={styles.accounts}>
+                <T size={14}>
+                  <T color={c.amber} bold size={12}>
+                    Credit{' '}
+                  </T>
+                  {item.creditAccountName}
                 </T>
-                <T>{item.creditAccountName}</T>
-              </View>
-              <ArrowLeftRight size={16} color={c.muted} />
-              <View style={{ flex: 1 }}>
-                <T bold size={12} color={c.teal}>
-                  Debit
+                <T size={14}>
+                  <T color={c.teal} bold size={12}>
+                    Debit{' '}
+                  </T>
+                  {item.debitAccountName}
                 </T>
-                <T>{item.debitAccountName}</T>
               </View>
+              {!!item.description && (
+                <T color={c.muted} size={14}>
+                  {item.description}
+                </T>
+              )}
             </Pressable>
-            {!!item.description && <T color={c.muted}>{item.description}</T>}
+            <IconButton
+              label="Entry actions"
+              icon={MoreHorizontal}
+              onPress={() => showActions(item)}
+            />
           </View>
         )}
       />
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { ...content, gap: 0 },
+  header: { marginBottom: 12 },
+  stickyDate: { backgroundColor: c.pale, zIndex: 10 },
+  dateHeader: {
+    ...row,
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    flexWrap: 'wrap',
+  },
+  entry: {
+    ...row,
+    alignItems: 'flex-start',
+    paddingVertical: 7,
+  },
+  divider: { borderTopWidth: 1, borderColor: c.line },
+  details: { flex: 1, gap: 2 },
+  accounts: { ...row, flexWrap: 'wrap', rowGap: 2, columnGap: 16 },
+});
