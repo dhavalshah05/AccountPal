@@ -154,9 +154,9 @@ Sign in with Google once after upgrading. The mobile backend returns a session c
 
 In **Entries**, open an entry’s **⋯** menu and choose **Share to Splitwise**. On first use, tap **Open settings**, enable **Splitwise autofill** under Accessibility, then return to AccountPal and share again. You can disable the service in the same settings.
 
-AccountPal opens Splitwise’s Add Expense screen and fills the amount and optional description. Check the currency (AccountPal uses INR), date, payer and participants before tapping **Save** in Splitwise. Sharing again opens another draft. Changes in either app do not sync.
+AccountPal opens Splitwise’s Add Expense screen and selects INR and the entry date, then fills the amount and optional description. Review the details, payer and participants before tapping **Save** in Splitwise. Sharing again opens another draft. Changes in either app do not sync.
 
-The service listens for Splitwise events only. It keeps the selected values in memory for up to six seconds and skips the form if either field already has a value. It never taps Save. Splitwise updates can change the screen or field IDs. If autofill fails, enter the details manually.
+The service listens for Splitwise events only. It keeps the selected values in memory for up to 15 seconds and skips the form if the amount or description already has a value. It never taps Save. Splitwise updates can change the screen or field IDs. If autofill fails, enter the details manually.
 
 ### Test the React Native Android app
 

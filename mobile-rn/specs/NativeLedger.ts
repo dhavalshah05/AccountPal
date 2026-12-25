@@ -14,6 +14,10 @@ export interface Spec extends TurboModule {
     csrf: string,
   ): Promise<{ status: number; text: string }>;
   pickDate(initial: string): Promise<string>;
-  shareToSplitwise(description: string, amount: string): Promise<boolean>;
+  shareToSplitwise(
+    description: string,
+    amount: string,
+    date: string,
+  ): Promise<boolean>;
 }
 export default TurboModuleRegistry.getEnforcing<Spec>('Ledger');

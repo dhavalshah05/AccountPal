@@ -466,6 +466,7 @@ test('Entries shows one header per date and keeps descriptions and actions', asy
   expect(NativeLedger.shareToSplitwise).toHaveBeenCalledWith(
     description,
     '450.00',
+    entry.date,
   );
   await act(async () => app.unmount());
 });
@@ -495,7 +496,7 @@ test('Splitwise setup asks before opening settings and handles an unavailable ap
     await pressLabel(app, 'Entry actions');
     await pressLabel(app, 'Share to Splitwise');
     await act(async () => app.root.findByType(BottomSheet).props.onClose());
-    expect(share).toHaveBeenCalledWith('', '1.05');
+    expect(share).toHaveBeenCalledWith('', '1.05', '2026-12-12');
     expect(settings).not.toHaveBeenCalled();
     const buttons = alert.mock.calls[0][2]!;
     expect(buttons[0].style).toBe('cancel');

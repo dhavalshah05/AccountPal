@@ -78,12 +78,12 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
         }
     }
 
-    override fun shareToSplitwise(description: String, amount: String, promise: Promise) {
+    override fun shareToSplitwise(description: String, amount: String, date: String, promise: Promise) {
         main.launch {
             val activity = context.currentActivity
                 ?: return@launch promise.reject("SCREEN", "Return to AccountPal and try again.")
             try {
-                promise.resolve(SplitwiseAutofillService.share(activity, description, amount))
+                promise.resolve(SplitwiseAutofillService.share(activity, description, amount, date))
             } catch (error: Exception) {
                 promise.reject("SPLITWISE", "Install or update Splitwise and try again.", error)
             }

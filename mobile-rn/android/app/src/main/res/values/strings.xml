@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">AccountPal Dev</string>
     <string name="splitwise_autofill">Splitwise autofill</string>
-    <string name="splitwise_autofill_description">After you choose Share to Splitwise in AccountPal, read the Splitwise expense form and fill its blank amount and description. You review and save the expense yourself.</string>
+    <string name="splitwise_autofill_description">After you choose Share to Splitwise in AccountPal, read the blank Splitwise form, select INR and the entry date, and fill the amount and description. You review and save the expense yourself.</string>
 </resources>

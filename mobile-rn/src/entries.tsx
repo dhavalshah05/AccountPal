@@ -37,7 +37,7 @@ import {
 function explainSplitwiseAccess() {
   Alert.alert(
     'Allow Splitwise autofill?',
-    'When you tap Share to Splitwise, AccountPal uses Android Accessibility to read the Splitwise expense form and fill the blank amount and description from this entry. This happens on your phone. You choose who to split with and tap Save in Splitwise.\n\nEnable Splitwise autofill under Installed apps or Downloaded apps, then return here and share again.',
+    'When you tap Share to Splitwise, AccountPal uses Android Accessibility to read the blank Splitwise form, select INR and the entry date, and fill the amount and description. This happens on your phone. You choose who to split with and tap Save in Splitwise.\n\nEnable Splitwise autofill under Installed apps or Downloaded apps, then return here and share again.',
     [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -56,6 +56,7 @@ async function shareToSplitwise(entry: Entry) {
     const opened = await NativeLedger.shareToSplitwise(
       entry.description,
       decimal(entry.amountInPaisa),
+      entry.date,
     );
     if (!opened) explainSplitwiseAccess();
   } catch (error) {
