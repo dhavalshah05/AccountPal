@@ -24,6 +24,12 @@ class LedgerModule(private val context: ReactApplicationContext) : NativeLedgerS
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     override fun getName() = "Ledger"
 
+    override fun getThemePreference() = AppTheme(context).preference()
+
+    override fun setThemePreference(preference: String) {
+        UiThreadUtil.runOnUiThread { AppTheme(context).save(preference) }
+    }
+
     override fun googleToken(promise: Promise) {
         if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) {
             return promise.reject("CONFIG", "Google sign-in is not configured for this build.")

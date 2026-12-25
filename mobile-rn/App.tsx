@@ -1,4 +1,5 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { brand, ThemeProvider, themeOptions, useTheme } from './src/theme';
 import { PickerProvider } from './src/pickers';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -8,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  StyleSheet,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -31,12 +33,12 @@ import { LearningScreen } from './src/learning';
 import { Entries } from './src/entries';
 import { AccountForm, EntryForm } from './src/forms';
 import { WorkspaceContext } from './src/navigation';
-import { content, LedgerScreen, Overview } from './src/overview';
+import { LedgerScreen, Overview } from './src/overview';
 import {
   Brand,
   Button,
-  c,
-  card,
+  Chip,
+  content,
   ErrorBox,
   errorMessage,
   Heading,
@@ -53,7 +55,7 @@ function LedgerArt() {
       style={{
         borderRadius: 24,
         overflow: 'hidden',
-        backgroundColor: c.navy,
+        backgroundColor: brand.navy,
         aspectRatio: 1.65,
         maxHeight: 242,
       }}
@@ -78,11 +80,11 @@ function LedgerArt() {
           />
           <Path d="M153 0h23v37l-12-7-11 7z" fill="#588D6A" />
         </G>
-        <Circle cx="259" cy="151" r="23" fill={c.green} />
+        <Circle cx="259" cy="151" r="23" fill={brand.green} />
         <Path
           d="m249 151 7 7 14-16"
           fill="none"
-          stroke={c.ink}
+          stroke={brand.onGreen}
           strokeWidth="4"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -100,6 +102,7 @@ function Welcome({
   error: string;
   signIn: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <ScrollView
       contentContainerStyle={{
@@ -116,7 +119,7 @@ function Welcome({
           <T bold size={37} style={{ letterSpacing: -1.6 }}>
             Sign in to your ledger
           </T>
-          <T size={16} color={c.muted}>
+          <T size={16} color={colors.muted}>
             Use the Google account you use for AccountPal.
           </T>
         </View>
@@ -146,6 +149,7 @@ function Workspace({
   profile: Profile;
   logout: () => Promise<void>;
 }) {
+  const { colors, card, preference, selectTheme } = useTheme();
   const [tab, setTab] = useState<Tab>('Overview'),
     [visited, setVisited] = useState<Tab[]>(['Overview']),
     [pages, setPages] = useState<Page[]>([]);
@@ -216,27 +220,42 @@ function Workspace({
             width: 58,
             height: 58,
             borderRadius: 19,
-            backgroundColor: c.pale,
+            backgroundColor: colors.pale,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <UserRound color={c.teal} size={28} />
+          <UserRound color={colors.teal} size={28} />
         </View>
         <View>
-          <T size={13} color={c.muted}>
+          <T size={13} color={colors.muted}>
             Google account
           </T>
           <T selectable bold size={19}>
             {profile.email}
           </T>
         </View>
-        <View style={{ height: 1, backgroundColor: c.line }} />
+        <View style={{ height: 1, backgroundColor: colors.line }} />
         <View>
-          <T color={c.muted} size={13}>
+          <T color={colors.muted} size={13}>
             Google user ID
           </T>
           <T selectable>{profile.googleId}</T>
+        </View>
+      </View>
+      <View style={[card, styles.appearance]}>
+        <T bold size={18}>
+          Appearance
+        </T>
+        <View style={styles.themeChoices}>
+          {themeOptions.map(option => (
+            <Chip
+              key={option}
+              text={option}
+              active={preference === option}
+              onPress={() => selectTheme(option)}
+            />
+          ))}
         </View>
       </View>
       {!!logoutError && <ErrorBox text={logoutError} />}
@@ -309,11 +328,11 @@ function Workspace({
                   height: 44,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: c.pale,
+                  backgroundColor: colors.pale,
                   borderRadius: 22,
                 }}
               >
-                <T color={c.teal} bold>
+                <T color={colors.teal} bold>
                   {profile.email?.slice(0, 1).toUpperCase() || 'P'}
                 </T>
               </Pressable>
@@ -344,11 +363,11 @@ function Workspace({
                 marginBottom: 6,
                 padding: 12,
                 borderRadius: 14,
-                backgroundColor: c.pale,
+                backgroundColor: colors.pale,
               },
             ]}
           >
-            <Check color={c.teal} size={17} />
+            <Check color={colors.teal} size={17} />
             <T style={{ flex: 1 }}>{notice}</T>
             <Pressable
               accessibilityRole="button"
@@ -356,7 +375,7 @@ function Workspace({
               hitSlop={8}
               onPress={() => setNotice('')}
             >
-              <X size={17} color={c.muted} />
+              <X size={17} color={colors.muted} />
             </Pressable>
           </View>
         )}
@@ -365,9 +384,9 @@ function Workspace({
             accessibilityRole="tablist"
             style={{
               flexDirection: 'row',
-              backgroundColor: c.white,
+              backgroundColor: colors.surface,
               borderTopWidth: 1,
-              borderColor: c.line,
+              borderColor: colors.line,
               paddingTop: 7,
               paddingBottom: 5,
             }}
@@ -390,16 +409,20 @@ function Workspace({
                   style={{
                     paddingHorizontal: 15,
                     paddingVertical: 4,
-                    backgroundColor: name === tab ? c.green : c.white,
+                    backgroundColor:
+                      name === tab ? brand.green : colors.surface,
                     borderRadius: 12,
                   }}
                 >
-                  <Icon size={21} color={name === tab ? c.ink : c.muted} />
+                  <Icon
+                    size={21}
+                    color={name === tab ? brand.onGreen : colors.muted}
+                  />
                 </View>
                 <T
                   size={12}
                   bold={name === tab}
-                  color={name === tab ? c.ink : c.muted}
+                  color={name === tab ? colors.ink : colors.muted}
                 >
                   {name}
                 </T>
@@ -413,6 +436,15 @@ function Workspace({
 }
 
 export default function App() {
+  return (
+    <ThemeProvider>
+      <AccountPal />
+    </ThemeProvider>
+  );
+}
+
+function AccountPal() {
+  const { colors, isDark } = useTheme();
   const [profile, setProfile] = useState<Profile | null>(null),
     [boot, setBoot] = useState(true),
     [busy, setBusy] = useState(false),
@@ -462,8 +494,8 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <PickerProvider key={profile ? 'workspace' : 'welcome'}>
-          <StatusBar barStyle="dark-content" />
-          <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }}>
+          <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+          <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
             {boot ? (
               <Loading />
             ) : profile ? (
@@ -482,3 +514,8 @@ export default function App() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  appearance: { gap: 12 },
+  themeChoices: { ...row, flexWrap: 'wrap' },
+});

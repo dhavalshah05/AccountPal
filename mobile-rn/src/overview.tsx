@@ -1,13 +1,9 @@
+import { useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useState } from 'react';
-import { FlatList, Pressable, View, type ViewStyle } from 'react-native';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronRight,
-  Plus,
-  SlidersHorizontal,
-} from 'lucide-react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ChevronRight, Plus, SlidersHorizontal } from 'lucide-react-native';
+import { DatedList } from './DatedList';
 import { get } from './api';
 import {
   dateLabel,
@@ -27,9 +23,8 @@ import {
   BackTitle,
   Blank,
   Button,
-  c,
-  card,
   Chip,
+  content,
   ErrorBox,
   Heading,
   IconButton,
@@ -40,11 +35,6 @@ import {
   useData,
 } from './ui';
 
-export const content: ViewStyle = {
-  paddingHorizontal: 20,
-  paddingBottom: 28,
-  gap: 12,
-};
 function byName(a: Balance, b: Balance) {
   return a.name.localeCompare(b.name);
 }
@@ -81,14 +71,15 @@ function groupBalances(balances: Balance[]) {
   return groups;
 }
 export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
-  const colors = [c.pale, '#E6E9F6', c.peach, '#DFEDEF'];
+  const { colors } = useTheme();
+  const backgrounds = [colors.pale, colors.lavender, colors.peach, colors.aqua];
   return (
     <View
       style={{
         width: 42,
         height: 42,
         borderRadius: 14,
-        backgroundColor: colors[index % 4],
+        backgroundColor: backgrounds[index % backgrounds.length],
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -100,6 +91,7 @@ export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
   );
 }
 export function Overview() {
+  const { colors, card } = useTheme();
   const { chooseOption, chooseRange } = usePickers();
   const nav = useWorkspace();
   const [period, periodSet] = useState('This month'),
@@ -169,7 +161,7 @@ export function Overview() {
             />
           }
         />
-        <T size={13} color={c.muted}>
+        <T size={13} color={colors.muted}>
           {period === 'Custom'
             ? rangeLabel(range)
             : range.end
@@ -228,7 +220,7 @@ export function Overview() {
             <T bold size={17}>
               {money(item.net, true)}
             </T>
-            <ChevronRight size={16} color={c.muted} />
+            <ChevronRight size={16} color={colors.muted} />
           </Pressable>
         )}
       />
@@ -240,6 +232,7 @@ export function LedgerScreen({
 }: {
   page: Extract<Page, { kind: 'ledger' }>;
 }) {
+  const { colors, card } = useTheme();
   const nav = useWorkspace();
   const { chooseRange } = usePickers();
   const range = page.fromDashboard ? page.range : nav.totalsRange;
@@ -265,24 +258,28 @@ export function LedgerScreen({
         ]
     : [];
   return (
-    <>
-      <FlatList
-        data={ledger?.entries || []}
-        keyExtractor={r => r.id}
-        contentContainerStyle={content}
-        onRefresh={result.retry}
-        refreshing={false}
-        ListHeaderComponent={
-          <View style={{ gap: 16 }}>
-            <BackTitle title={page.name} back={nav.back} />
-            {ledger && (
-              <Tag
-                text={
-                  ledger.account.enabled ? 'Active account' : 'Disabled account'
-                }
-              />
-            )}
-            <T color={c.muted}>{rangeLabel(range)}</T>
+    <DatedList
+      entries={ledger?.entries || []}
+      onRefresh={result.retry}
+      header={
+        <View style={styles.header}>
+          <BackTitle title={page.name} back={nav.back} />
+          <View style={styles.summaryRow}>
+            <View style={styles.period}>
+              {ledger && (
+                <Tag
+                  text={
+                    ledger.account.enabled
+                      ? 'Active account'
+                      : 'Disabled account'
+                  }
+                  warm={!ledger.account.enabled}
+                />
+              )}
+              <T size={13} color={colors.muted}>
+                {rangeLabel(range)}
+              </T>
+            </View>
             {!page.fromDashboard && (
               <Button
                 label="Filter totals"
@@ -290,61 +287,88 @@ export function LedgerScreen({
                 onPress={() => chooseRange(range, nav.setTotalsRange)}
               />
             )}
-            {ledger && (
-              <View style={[card, { gap: 12 }]}>
-                {totals.map(([label, value]) => (
-                  <View
-                    key={label}
-                    style={[
-                      row,
-                      { justifyContent: 'space-between', flexWrap: 'wrap' },
-                    ]}
-                  >
-                    <T color={c.muted}>{label}</T>
-                    <T bold>
-                      {money(value)}
-                      {label.toLowerCase().includes('balance') && value !== '0'
-                        ? ' ' + side(value)
-                        : ''}
-                    </T>
-                  </View>
-                ))}
-              </View>
-            )}
-            <Heading title="Transaction history" />
           </View>
-        }
-        ListEmptyComponent={
-          result.error ? (
-            <ErrorBox text={result.error} retry={result.retry} />
-          ) : !ledger ? (
-            <Loading />
-          ) : (
-            <Blank text="No entries in this ledger view." />
-          )
-        }
-        renderItem={({ item }) => (
-          <View style={[card, { gap: 8 }]}>
-            <T bold>{item.otherAccount}</T>
-            <T color={c.muted} size={13}>
-              {dateLabel(item.date)}
+          {ledger && (
+            <View style={[card, styles.totals]}>
+              {totals.map(([label, value]) => (
+                <View key={label} style={styles.summaryRow}>
+                  <T color={colors.muted}>{label}</T>
+                  <T bold>
+                    {money(value)}
+                    {label.toLowerCase().includes('balance') && value !== '0'
+                      ? ' ' + side(value)
+                      : ''}
+                  </T>
+                </View>
+              ))}
+            </View>
+          )}
+          <Heading title="Transaction history" />
+        </View>
+      }
+      empty={
+        result.error ? (
+          <ErrorBox text={result.error} retry={result.retry} />
+        ) : !ledger ? (
+          <Loading />
+        ) : (
+          <Blank text="No entries in this ledger view." />
+        )
+      }
+      renderEntry={item => (
+        <View style={styles.posting}>
+          {item.debitInPaisa != null && (
+            <LedgerAmount amount={item.debitInPaisa} direction="Debit" />
+          )}
+          {item.creditInPaisa != null && (
+            <LedgerAmount amount={item.creditInPaisa} direction="Credit" />
+          )}
+          <T size={14}>{item.otherAccount}</T>
+          {!!item.description && (
+            <T size={14} color={colors.muted}>
+              {item.description}
             </T>
-            {item.debitInPaisa != null && (
-              <View style={row}>
-                <ArrowDownLeft size={16} color={c.teal} />
-                <T>Debit · {money(item.debitInPaisa)}</T>
-              </View>
-            )}
-            {item.creditInPaisa != null && (
-              <View style={row}>
-                <ArrowUpRight size={16} color={c.amber} />
-                <T>Credit · {money(item.creditInPaisa)}</T>
-              </View>
-            )}
-            {!!item.description && <T color={c.muted}>{item.description}</T>}
-          </View>
-        )}
-      />
-    </>
+          )}
+        </View>
+      )}
+    />
   );
 }
+
+function LedgerAmount({
+  amount,
+  direction,
+}: {
+  amount: string;
+  direction: 'Credit' | 'Debit';
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.amount}>
+      <T bold size={18}>
+        {money(amount)}
+      </T>
+      <T
+        bold
+        size={12}
+        color={direction === 'Debit' ? colors.teal : colors.amber}
+      >
+        {direction}
+      </T>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { gap: 12 },
+  summaryRow: {
+    ...row,
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    rowGap: 4,
+  },
+  period: { flexGrow: 1, flexBasis: 150, gap: 4 },
+  totals: { gap: 6, paddingVertical: 12 },
+  posting: { flex: 1, gap: 2 },
+  amount: { ...row, flexWrap: 'wrap', rowGap: 2 },
+});

@@ -1,3 +1,4 @@
+import { brand, useTheme } from './theme';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,37 +20,21 @@ import {
 import { pickDate } from './api';
 import { dateLabel, today } from './model';
 
-export const c = {
-  paper: '#F8F8F2',
-  white: '#FFFFFF',
-  ink: '#19233D',
-  navy: '#202C47',
-  muted: '#536271',
-  line: '#DDE1DB',
-  green: '#C4EEA0',
-  teal: '#246850',
-  pale: '#E5F0E5',
-  amber: '#86501F',
-  peach: '#F8EAD9',
-  red: '#9F3035',
+export const content: ViewStyle = {
+  paddingHorizontal: 20,
+  paddingBottom: 28,
+  gap: 12,
 };
 export const row: ViewStyle = {
   flexDirection: 'row',
   alignItems: 'center',
   gap: 10,
 };
-export const card: ViewStyle = {
-  backgroundColor: c.white,
-  borderWidth: 1,
-  borderColor: c.line,
-  borderRadius: 20,
-  padding: 16,
-};
 export function T({
   children,
   size = 15,
   bold = false,
-  color = c.ink,
+  color,
   style,
   selectable = false,
 }: {
@@ -60,11 +45,16 @@ export function T({
   style?: TextStyle;
   selectable?: boolean;
 }) {
+  const { colors } = useTheme();
   return (
     <Text
       selectable={selectable}
       style={[
-        { fontFamily: bold ? 'DMSans_bold' : 'DMSans', fontSize: size, color },
+        {
+          fontFamily: bold ? 'DMSans_bold' : 'DMSans',
+          fontSize: size,
+          color: color ?? colors.ink,
+        },
         style,
       ]}
     >
@@ -83,6 +73,7 @@ export function IconButton({
   onPress: () => void;
   dark?: boolean;
 }) {
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityLabel={label}
@@ -91,13 +82,13 @@ export function IconButton({
       style={({ pressed }) => ({
         padding: 11,
         borderRadius: 16,
-        backgroundColor: dark ? c.navy : c.white,
+        backgroundColor: dark ? colors.primary : colors.surface,
         borderWidth: 1,
-        borderColor: dark ? c.navy : c.line,
+        borderColor: dark ? colors.primary : colors.line,
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Icon color={dark ? c.white : c.ink} size={20} />
+      <Icon color={dark ? colors.onAccent : colors.ink} size={20} />
     </Pressable>
   );
 }
@@ -114,10 +105,13 @@ export function Button({
   tone?: 'dark' | 'light' | 'green' | 'danger';
   busy?: boolean;
 }) {
-  const bg = { dark: c.navy, light: c.white, green: c.green, danger: c.red }[
-    tone
-  ];
-  const color = tone === 'dark' || tone === 'danger' ? c.white : c.ink;
+  const { colors } = useTheme();
+  const [backgroundColor, color] = {
+    dark: [colors.primary, colors.onAccent],
+    light: [colors.surface, colors.ink],
+    green: [brand.green, brand.onGreen],
+    danger: [colors.red, colors.onAccent],
+  }[tone];
   return (
     <Pressable
       accessibilityRole="button"
@@ -129,9 +123,9 @@ export function Button({
         paddingHorizontal: 16,
         minHeight: 47,
         borderRadius: 15,
-        backgroundColor: bg,
+        backgroundColor,
         borderWidth: tone === 'light' ? 1 : 0,
-        borderColor: c.line,
+        borderColor: colors.line,
         opacity: pressed || busy ? 0.7 : 1,
       })}
     >
@@ -169,13 +163,13 @@ export function Brand() {
         style={{
           height: 33,
           width: 33,
-          backgroundColor: c.navy,
+          backgroundColor: brand.navy,
           borderRadius: 10,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <BookOpen color={c.green} size={20} />
+        <BookOpen color={brand.green} size={20} />
       </View>
       <T size={20} bold style={{ letterSpacing: -0.8 }}>
         AccountPal
@@ -184,17 +178,18 @@ export function Brand() {
   );
 }
 export function Tag({ text, warm = false }: { text: string; warm?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{
         alignSelf: 'flex-start',
-        backgroundColor: warm ? c.peach : c.pale,
+        backgroundColor: warm ? colors.peach : colors.pale,
         paddingHorizontal: 9,
         paddingVertical: 4,
         borderRadius: 9,
       }}
     >
-      <T size={12} bold color={warm ? c.amber : c.teal}>
+      <T size={12} bold color={warm ? colors.amber : colors.teal}>
         {text}
       </T>
     </View>
@@ -207,10 +202,11 @@ export function Blank({
   text: string;
   action?: React.ReactNode;
 }) {
+  const { colors, card } = useTheme();
   return (
     <View style={[card, { alignItems: 'center', gap: 14, padding: 22 }]}>
-      <BookOpen size={24} color={c.muted} />
-      <T color={c.muted}>{text}</T>
+      <BookOpen size={24} color={colors.muted} />
+      <T color={colors.muted}>{text}</T>
       {action}
     </View>
   );
@@ -222,17 +218,18 @@ export function ErrorBox({
   text: string;
   retry?: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <View
       accessibilityLiveRegion="polite"
       style={{
         padding: 14,
         borderRadius: 12,
-        backgroundColor: '#FAE9E7',
+        backgroundColor: colors.errorSurface,
         gap: 10,
       }}
     >
-      <T color={c.red}>{text}</T>
+      <T color={colors.red}>{text}</T>
       {retry && <Button label="Try again" tone="light" onPress={retry} />}
     </View>
   );
@@ -268,10 +265,11 @@ export function useData<T>(load: () => Promise<T>, key: string) {
   };
 }
 export function Loading() {
+  const { colors } = useTheme();
   return (
     <ActivityIndicator
       accessibilityLabel="Loading ledger"
-      color={c.teal}
+      color={colors.teal}
       style={{ margin: 28 }}
     />
   );
@@ -285,6 +283,7 @@ export function AccountTabs({
   selected: string;
   onSelect: (label: string) => void;
 }) {
+  const { colors } = useTheme();
   return (
     <View accessibilityRole="tablist" style={styles.tabs}>
       {tabs.map(({ label, count }) => {
@@ -296,13 +295,21 @@ export function AccountTabs({
             accessibilityLabel={label + ', ' + count}
             accessibilityState={{ selected: active }}
             onPress={() => onSelect(label)}
-            style={[styles.tab, active && styles.selectedTab]}
+            style={[
+              styles.tab,
+              { borderBottomColor: active ? colors.teal : colors.line },
+            ]}
           >
-            <T bold size={14} color={active ? c.teal : c.muted}>
+            <T bold size={14} color={active ? colors.teal : colors.muted}>
               {label}
             </T>
-            <View style={[styles.count, active && styles.selectedCount]}>
-              <T bold size={12} color={active ? c.white : c.muted}>
+            <View
+              style={[
+                styles.count,
+                { backgroundColor: active ? colors.teal : colors.surface },
+              ]}
+            >
+              <T bold size={12} color={active ? colors.onAccent : colors.muted}>
                 {count}
               </T>
             </View>
@@ -321,6 +328,7 @@ export function Chip({
   active: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -331,12 +339,12 @@ export function Chip({
         justifyContent: 'center',
         paddingHorizontal: 13,
         borderRadius: 14,
-        backgroundColor: active ? c.navy : c.white,
-        borderColor: active ? c.navy : c.line,
+        backgroundColor: active ? colors.primary : colors.surface,
+        borderColor: active ? colors.primary : colors.line,
         borderWidth: 1,
       }}
     >
-      <T size={13} bold color={active ? c.white : c.muted}>
+      <T size={13} bold color={active ? colors.onAccent : colors.muted}>
         {text}
       </T>
     </Pressable>
@@ -359,6 +367,7 @@ export function Field({
   multiline?: boolean;
   disabled?: boolean;
 }) {
+  const { colors, fieldColors } = useTheme();
   return (
     <View style={{ gap: 7 }}>
       <T bold size={14}>
@@ -370,11 +379,12 @@ export function Field({
         editable={!disabled}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor={c.muted}
+        placeholderTextColor={colors.muted}
         keyboardType={decimal ? 'decimal-pad' : 'default'}
         multiline={multiline}
         style={[
           styles.field,
+          fieldColors,
           { minHeight: multiline ? 76 : 48, opacity: disabled ? 0.7 : 1 },
         ]}
       />
@@ -392,6 +402,7 @@ export function SelectField({
   onPress: () => void;
   icon?: LucideIcon;
 }) {
+  const { colors, fieldColors } = useTheme();
   return (
     <View style={{ gap: 7 }}>
       <T bold size={14}>
@@ -401,10 +412,15 @@ export function SelectField({
         accessibilityRole="button"
         accessibilityLabel={label + ', ' + value}
         onPress={onPress}
-        style={[styles.field, row, { justifyContent: 'space-between' }]}
+        style={[
+          styles.field,
+          fieldColors,
+          row,
+          { justifyContent: 'space-between' },
+        ]}
       >
         <T style={{ flex: 1 }}>{value}</T>
-        <Icon size={18} color={c.muted} />
+        <Icon size={18} color={colors.muted} />
       </Pressable>
     </View>
   );
@@ -458,25 +474,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 5,
     borderBottomWidth: 2,
-    borderBottomColor: c.line,
   },
-  selectedTab: { borderBottomColor: c.teal },
   count: {
-    backgroundColor: c.white,
     borderRadius: 10,
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  selectedCount: { backgroundColor: c.teal },
   field: {
     minHeight: 48,
-    backgroundColor: c.white,
-    borderColor: c.line,
     borderWidth: 1,
     borderRadius: 13,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    color: c.ink,
     fontFamily: 'DMSans',
     fontSize: 16,
   },

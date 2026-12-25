@@ -21,6 +21,7 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    AppTheme(this).applyPreference()
     loadReactNative(this)
   }
 }

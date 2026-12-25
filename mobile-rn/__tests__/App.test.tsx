@@ -1,8 +1,17 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
-import { Animated, StyleSheet } from 'react-native';
+import {
+  Animated,
+  useColorScheme,
+  StatusBar,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import App from '../App';
-import { Entries, StickyDateHeader } from '../src/entries';
+import { Entries } from '../src/entries';
+import { StickyDateHeader } from '../src/DatedList';
+import { LedgerScreen } from '../src/overview';
+import { ThemeProvider } from '../src/theme';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from '../src/api';
 import { AccountTabs, Button, Chip, DateField, Field, T, Tag } from '../src/ui';
@@ -20,6 +29,8 @@ jest.mock('react-native-gesture-handler', () => ({
 jest.mock('../specs/NativeLedger', () => ({
   __esModule: true,
   default: {
+    getThemePreference: jest.fn(() => 'System'),
+    setThemePreference: jest.fn(),
     request: jest.fn(),
     googleToken: jest.fn(),
     learning: jest.fn(),
@@ -128,7 +139,7 @@ async function openLedgerApp(data: Record<string, unknown>) {
     if (path.startsWith('/balances')) return response(data.balances || []);
     if (path === '/accounts') return response(data.accounts);
     if (path === '/transactions') return response(data.entries);
-    if (path.startsWith('/ledger?')) return response(null);
+    if (path.startsWith('/ledger?')) return response(data.ledger);
     throw Error(path);
   });
   let app!: Renderer.ReactTestRenderer;
@@ -161,6 +172,108 @@ async function pressRow(app: Renderer.ReactTestRenderer, text: string) {
 function screenText(app: Renderer.ReactTestRenderer) {
   return app.root.findAllByType(T).map(node => node.props.children);
 }
+
+test('Profile follows the phone, saves overrides and restores the saved theme on launch', async () => {
+  const scheme = jest.mocked(useColorScheme).mockReturnValue('dark');
+  const app = await openLedgerApp({});
+  const statusBar = () => app.root.findByType(StatusBar).props.barStyle;
+  const headingColor = () =>
+    StyleSheet.flatten(
+      app.root
+        .findAllByType(Text)
+        .find(node => node.props.children === 'Account balances')!.props.style,
+    ).color;
+  expect(statusBar()).toBe('light-content');
+  const darkText = headingColor();
+  await pressLabel(app, 'Profile');
+  expect(app.root.findByProps({ text: 'System' }).props.active).toBe(true);
+  await pressRow(app, 'Light');
+  expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('Light');
+  expect(statusBar()).toBe('dark-content');
+  expect(headingColor()).not.toBe(darkText);
+  await pressRow(app, 'System');
+  expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('System');
+  expect(headingColor()).toBe(darkText);
+  scheme.mockReturnValue('light');
+  await act(async () => app.update(<App />));
+  expect(statusBar()).toBe('dark-content');
+  await pressRow(app, 'Dark');
+  expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('Dark');
+  expect(headingColor()).toBe(darkText);
+  await act(async () => app.unmount());
+
+  jest.mocked(NativeLedger.getThemePreference).mockReturnValueOnce('Dark');
+  const reopened = await openLedgerApp({});
+  expect(reopened.root.findByType(StatusBar).props.barStyle).toBe(
+    'light-content',
+  );
+  await pressLabel(reopened, 'Profile');
+  expect(reopened.root.findByProps({ text: 'Dark' }).props.active).toBe(true);
+  await act(async () => reopened.unmount());
+});
+
+test('account history groups both sides by date and keeps full descriptions and totals', async () => {
+  const description =
+    'Dinner with friends after the show, including the shared taxi home.';
+  const credit = {
+    id: 'one',
+    date: '2026-12-12',
+    otherAccount: 'Food',
+    description,
+    creditInPaisa: '45000',
+    debitInPaisa: null,
+  };
+  const app = await openLedgerApp({
+    accounts: [wallet],
+    ledger: {
+      account: wallet,
+      debit: '8500',
+      credit: '46000',
+      net: '-37500',
+      entries: [
+        credit,
+        {
+          ...credit,
+          id: 'two',
+          otherAccount: 'Bank',
+          description: '',
+          creditInPaisa: null,
+          debitInPaisa: '8500',
+        },
+        {
+          ...credit,
+          id: 'three',
+          date: '2026-12-11',
+          description: '',
+          creditInPaisa: '1000',
+        },
+      ],
+    },
+  });
+  await pressLabel(app, 'Accounts');
+  await pressRow(app, 'Wallet');
+  const ledger = app.root.findByType(LedgerScreen);
+  expect(ledger.findByProps({ label: 'Filter totals' })).toBeDefined();
+  const text = ledger.findAllByType(T).map(node => node.props.children);
+  expect(text).toContain('Net balance');
+  expect(text.slice(text.indexOf('Transaction history') + 1)).toEqual([
+    '12 Dec 2026',
+    '2 entries',
+    '₹450.00',
+    'Credit',
+    'Food',
+    description,
+    '₹85.00',
+    'Debit',
+    'Bank',
+    '11 Dec 2026',
+    '1 entry',
+    '₹10.00',
+    'Credit',
+    'Food',
+  ]);
+  await act(async () => app.unmount());
+});
 
 test('Overview sorts by displayed amounts and opens the selected balance with its date range', async () => {
   const app = await openLedgerApp({
@@ -248,13 +361,15 @@ test('date headers flatten at the pin point and round again on the way back', as
   let header!: Renderer.ReactTestRenderer;
   await act(async () => {
     header = Renderer.create(
-      <StickyDateHeader
-        scrollAnimatedValue={scroll}
-        nextHeaderLayoutY={300}
-        onLayout={onLayout}
-        inverted={false}
-        scrollViewHeight={600}
-      />,
+      <ThemeProvider>
+        <StickyDateHeader
+          scrollAnimatedValue={scroll}
+          nextHeaderLayoutY={300}
+          onLayout={onLayout}
+          inverted={false}
+          scrollViewHeight={600}
+        />
+      </ThemeProvider>,
     );
   });
   const view = () => header.root.findByType(Animated.View);
@@ -380,9 +495,11 @@ test('Account search selects the filtered account and a swipe cancels the date d
   let screen!: Renderer.ReactTestRenderer;
   await act(async () => {
     screen = Renderer.create(
-      <PickerProvider>
-        <PickerControls select={select} apply={apply} />
-      </PickerProvider>,
+      <ThemeProvider>
+        <PickerProvider>
+          <PickerControls select={select} apply={apply} />
+        </PickerProvider>
+      </ThemeProvider>,
     );
   });
   const press = async (label: string) =>

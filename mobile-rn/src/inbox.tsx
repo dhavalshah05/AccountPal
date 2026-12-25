@@ -1,3 +1,4 @@
+import { useTheme } from './theme';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import {
@@ -10,12 +11,10 @@ import NativeLedger from '../specs/NativeLedger';
 import { get, save } from './api';
 import { dateLabel, eligible, money, type Account, type Draft } from './model';
 import { useWorkspace } from './navigation';
-import { content } from './overview';
 import { usePickers } from './pickers';
 import {
   Button,
-  c,
-  card,
+  content,
   Chip,
   ErrorBox,
   errorMessage,
@@ -42,6 +41,7 @@ function confirm(title: string, label: string, action: () => void) {
 }
 
 export function Inbox() {
+  const { colors, card } = useTheme();
   const nav = useWorkspace();
   const { chooseOption } = usePickers();
   const [showMappings, setShowMappings] = useState(false);
@@ -128,15 +128,15 @@ export function Inbox() {
       <View key={draft.id} style={[card, { gap: 14 }]}>
         <View style={row}>
           {ready ? (
-            <ScanLine color={c.teal} size={22} />
+            <ScanLine color={colors.teal} size={22} />
           ) : (
-            <Clock3 color={c.muted} size={22} />
+            <Clock3 color={colors.muted} size={22} />
           )}
           <View style={{ flex: 1, gap: 4 }}>
             <T bold size={17}>
               {draft.merchant || 'Bank alert'}
             </T>
-            <T color={c.muted} size={13}>
+            <T color={colors.muted} size={13}>
               {[draft.source, dateLabel(draft.date)]
                 .filter(Boolean)
                 .join(' · ')}
@@ -149,13 +149,13 @@ export function Inbox() {
           )}
         </View>
         {draft.duplicate && (
-          <T color={c.red}>Possible duplicate · same date and amount</T>
+          <T color={colors.red}>Possible duplicate · same date and amount</T>
         )}
         {ready && !draft.amountInPaisa && (
-          <T color={c.muted}>Enter the amount during review.</T>
+          <T color={colors.muted}>Enter the amount during review.</T>
         )}
         {!ready && (
-          <T color={c.muted}>
+          <T color={colors.muted}>
             {draft.retrying
               ? 'Waiting for AI · retries automatically'
               : 'Queued for extraction…'}
@@ -227,9 +227,9 @@ export function Inbox() {
         />
       </View>
       {waiting > 0 && (
-        <T color={c.teal}>{waiting} on device · will sync automatically</T>
+        <T color={colors.teal}>{waiting} on device · will sync automatically</T>
       )}
-      {!!notice && <T color={c.teal}>{notice}</T>}
+      {!!notice && <T color={colors.teal}>{notice}</T>}
       {!!error && <ErrorBox text={error} retry={refresh} />}
       {!data && !error && <Loading />}
       {data &&
@@ -245,11 +245,11 @@ export function Inbox() {
               { alignItems: 'center', gap: 10, paddingVertical: 28 },
             ]}
           >
-            <CheckCheck color={c.teal} size={28} />
+            <CheckCheck color={colors.teal} size={28} />
             <T bold size={17}>
               {showMappings ? 'No saved mappings' : 'All caught up'}
             </T>
-            <T color={c.muted} style={{ textAlign: 'center' }}>
+            <T color={colors.muted} style={{ textAlign: 'center' }}>
               {showMappings
                 ? 'Choose Remember when approving an expense to reuse your account selections.'
                 : 'Share an expense SMS with AccountPal. It syncs when you’re online and waits here for your approval.'}

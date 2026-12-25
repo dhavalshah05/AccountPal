@@ -1,3 +1,4 @@
+import { useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -22,12 +23,10 @@ import {
   type Usage,
 } from './model';
 import { useWorkspace } from './navigation';
-import { content } from './overview';
 import {
   BackTitle,
   Button,
-  c,
-  card,
+  content,
   DateField,
   ErrorBox,
   errorMessage,
@@ -117,6 +116,7 @@ function Form({
   );
 }
 export function AccountForm({ account }: { account?: Account }) {
+  const { colors, card } = useTheme();
   const { chooseOption } = usePickers();
   const [name, setName] = useState(account?.name || ''),
     [usage, setUsage] = useState<Usage>(account?.usage || 'CREDIT_AND_DEBIT'),
@@ -162,7 +162,7 @@ export function AccountForm({ account }: { account?: Account }) {
       <View style={[card, row]}>
         <View style={{ flex: 1 }}>
           <T bold>Enabled</T>
-          <T color={c.muted} size={13}>
+          <T color={colors.muted} size={13}>
             Available for new entries
           </T>
         </View>
@@ -170,13 +170,14 @@ export function AccountForm({ account }: { account?: Account }) {
           accessibilityLabel="Account enabled"
           value={enabled}
           onValueChange={setEnabled}
-          trackColor={{ true: c.teal }}
+          trackColor={{ true: colors.teal }}
         />
       </View>
     </Form>
   );
 }
 export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
+  const { colors, card } = useTheme();
   const [remember, setRemember] = useState(true);
   const [confirmed, setConfirmed] = useState(false);
   const [duplicate, setDuplicate] = useState(!!draft?.duplicate);
@@ -258,11 +259,11 @@ export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
       {draft && (
         <View style={[card, { gap: 6 }]}>
           <T bold>{draft.merchant || 'Bank alert'}</T>
-          <T color={c.muted}>
+          <T color={colors.muted}>
             {draft.source || 'Check the payment account'} · AI suggestion
           </T>
           {duplicate && (
-            <T color={c.red}>
+            <T color={colors.red}>
               Possible duplicate. Check the date and amount against your
               entries.
             </T>
@@ -294,7 +295,7 @@ export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
             onPress={() => chooseAccount('Debit')}
           />
           {!accounts.length && (
-            <T color={c.muted}>
+            <T color={colors.muted}>
               Create an enabled account in Accounts before saving an entry.
             </T>
           )}
@@ -311,7 +312,7 @@ export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
         <View style={[row, card]}>
           <View style={{ flex: 1, gap: 5 }}>
             <T bold>Remember choices</T>
-            <T color={c.muted} size={13}>
+            <T color={colors.muted} size={13}>
               {[
                 draft.source && draft.source + ' → ' + name(credit),
                 draft.merchant && draft.merchant + ' → ' + name(debit),

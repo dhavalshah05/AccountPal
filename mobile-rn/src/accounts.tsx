@@ -1,16 +1,16 @@
+import { useTheme } from './theme';
 import React, { useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { Pencil, Plus, Search, X } from 'lucide-react-native';
 import { get } from './api';
 import { uses, type Account } from './model';
 import { useWorkspace } from './navigation';
-import { Avatar, content } from './overview';
+import { Avatar } from './overview';
 import {
   AccountTabs,
   Blank,
   Button,
-  c,
-  card,
+  content,
   ErrorBox,
   IconButton,
   Loading,
@@ -21,6 +21,7 @@ import {
 } from './ui';
 
 export function Accounts() {
+  const { colors, card } = useTheme();
   const nav = useWorkspace();
   const [term, setTerm] = useState('');
   const [selected, setSelected] = useState('Enabled');
@@ -61,16 +62,16 @@ export function Accounts() {
             />
           </View>
           <View style={[card, row, { paddingVertical: 5 }]}>
-            <Search size={18} color={c.muted} />
+            <Search size={18} color={colors.muted} />
             <TextInput
               accessibilityLabel="Search accounts"
               placeholder="Search accounts"
-              placeholderTextColor={c.muted}
+              placeholderTextColor={colors.muted}
               value={term}
               onChangeText={setTerm}
               style={{
                 flex: 1,
-                color: c.ink,
+                color: colors.ink,
                 fontFamily: 'DMSans',
                 minHeight: 44,
               }}
@@ -121,7 +122,7 @@ export function Accounts() {
             <Avatar name={item.name} index={index} />
             <View style={{ flex: 1 }}>
               <T bold>{item.name}</T>
-              <T color={c.muted} size={13}>
+              <T color={colors.muted} size={13}>
                 {uses[item.usage]}
               </T>
             </View>
