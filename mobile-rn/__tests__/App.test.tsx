@@ -1,7 +1,9 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import {
+  Alert,
   Animated,
+  Linking,
   useColorScheme,
   StatusBar,
   StyleSheet,
@@ -35,6 +37,7 @@ jest.mock('../specs/NativeLedger', () => ({
     googleToken: jest.fn(),
     learning: jest.fn(),
     pickDate: jest.fn(),
+    shareToSplitwise: jest.fn().mockResolvedValue(true),
     inboxState: jest.fn().mockResolvedValue({ waiting: 0, notice: '' }),
   },
 }));
@@ -452,9 +455,71 @@ test('Entries shows one header per date and keeps descriptions and actions', asy
   await pressLabel(app, 'Back');
   await pressLabel(app, 'Entry actions');
   expect(screenText(app)).toEqual(
-    expect.arrayContaining(['Edit entry', 'Delete entry']),
+    expect.arrayContaining([
+      'Edit entry',
+      'Share to Splitwise',
+      'Delete entry',
+    ]),
+  );
+  await pressLabel(app, 'Share to Splitwise');
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+  expect(NativeLedger.shareToSplitwise).toHaveBeenCalledWith(
+    description,
+    '450.00',
   );
   await act(async () => app.unmount());
+});
+
+test('Splitwise setup asks before opening settings and handles an unavailable app', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const settings = jest
+    .spyOn(Linking, 'sendIntent')
+    .mockResolvedValue(undefined);
+  const share = jest.mocked(NativeLedger.shareToSplitwise);
+  share.mockClear();
+  share.mockResolvedValueOnce(false);
+  const app = await openLedgerApp({
+    entries: [
+      {
+        id: 'one',
+        date: '2026-12-12',
+        amountInPaisa: '105',
+        description: '',
+        creditAccountName: 'Wallet',
+        debitAccountName: 'Food',
+      },
+    ],
+  });
+  try {
+    await pressLabel(app, 'Entries');
+    await pressLabel(app, 'Entry actions');
+    await pressLabel(app, 'Share to Splitwise');
+    await act(async () => app.root.findByType(BottomSheet).props.onClose());
+    expect(share).toHaveBeenCalledWith('', '1.05');
+    expect(settings).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons[0].style).toBe('cancel');
+    buttons[1].onPress!();
+    expect(settings).toHaveBeenCalledWith(
+      'android.settings.ACCESSIBILITY_SETTINGS',
+    );
+    expect(share).toHaveBeenCalledTimes(1);
+    const unavailable = 'Install or update Splitwise and try again.';
+    share.mockRejectedValueOnce(new Error(unavailable));
+    await pressLabel(app, 'Entry actions');
+    await pressLabel(app, 'Share to Splitwise');
+    await act(async () => app.root.findByType(BottomSheet).props.onClose());
+    expect(alert).toHaveBeenLastCalledWith(
+      'Could not open Splitwise',
+      unavailable,
+    );
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls.every(([method]) => method === 'GET')).toBe(true);
+  } finally {
+    alert.mockRestore();
+    settings.mockRestore();
+    await act(async () => app.unmount());
+  }
 });
 
 function PickerControls({

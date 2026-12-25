@@ -150,6 +150,14 @@ For release, set `ORG_GRADLE_PROJECT_productionGoogleWebClientId` to the product
 
 Sign in with Google once after upgrading. The mobile backend returns a session cookie and a separate random credential for this installation. Android encrypts both with a Keystore key. The server stores the credential hash, Google subject and email in the environment's database. When the Spring session expires, the app or SMS worker can exchange the credential once for a new session and a rotated credential. Each exchange starts a new 90-day window. Signing out revokes that installation's renewal and clears the local login. Browser login is unchanged.
 
+### Share an entry to Splitwise on Android
+
+In **Entries**, open an entry’s **⋯** menu and choose **Share to Splitwise**. On first use, tap **Open settings**, enable **Splitwise autofill** under Accessibility, then return to AccountPal and share again. You can disable the service in the same settings.
+
+AccountPal opens Splitwise’s Add Expense screen and fills the amount and optional description. Check the currency (AccountPal uses INR), date, payer and participants before tapping **Save** in Splitwise. Sharing again opens another draft. Changes in either app do not sync.
+
+The service listens for Splitwise events only. It keeps the selected values in memory for up to six seconds and skips the form if either field already has a value. It never taps Save. Splitwise updates can change the screen or field IDs. If autofill fails, enter the details manually.
+
 ### Test the React Native Android app
 
 The separate **AccountPal Dev** app uses React Native 0.88, Fabric, Hermes and a code-generated Android TurboModule. Spring manages login sessions and provides the mobile ledger API. The installable trial APK includes its JavaScript bundle, so the phone only needs the connection to the HTTPS development backend.
