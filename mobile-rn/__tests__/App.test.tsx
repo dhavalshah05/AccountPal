@@ -1,6 +1,7 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
 import {
+  Alert,
   Animated,
   useColorScheme,
   StatusBar,
@@ -9,6 +10,7 @@ import {
 } from 'react-native';
 import App from '../App';
 import { Entries } from '../src/entries';
+import { Inbox } from '../src/inbox';
 import { StickyDateHeader } from '../src/DatedList';
 import { LedgerScreen } from '../src/overview';
 import { ThemeProvider } from '../src/theme';
@@ -536,6 +538,90 @@ test('Account search selects the filtered account and a swipe cancels the date d
   await dismiss();
   expect(apply).toHaveBeenCalledWith({});
   await act(async () => screen.unmount());
+});
+
+test('Inbox separates debit and credit mappings and keeps edit and forget actions', async () => {
+  const accounts = [
+    wallet,
+    { ...wallet, id: 'food', name: 'Dining', usage: 'DEBIT_ONLY' },
+    { ...wallet, id: 'bank', name: 'Bank', usage: 'CREDIT_ONLY' },
+  ];
+  const source = {
+    id: 's',
+    label: 'Card 1234',
+    kind: 'SOURCE',
+    accountId: 'bank',
+  };
+  const merchant = {
+    id: 'm',
+    label: 'Cafe',
+    kind: 'MERCHANT',
+    accountId: 'food',
+  };
+  const app = await openLedgerApp({ accounts });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let mappings = [source, merchant];
+  const writes: string[] = [];
+  request.mockImplementation(async (method, path, body) => {
+    if (path === '/accounts') return response(accounts);
+    if (path === '/inbox') return response({ drafts: [], mappings });
+    if (path === '/csrf') return response({ token: 'token' });
+    if (method === 'POST') {
+      writes.push(path + ' ' + body);
+      return response(null, 204);
+    }
+    throw Error(path);
+  });
+  try {
+    await pressLabel(app, 'Inbox');
+    await pressRow(app, 'Mappings');
+    const mappingTabs = () =>
+      app.root.findByType(Inbox).findByType(AccountTabs).props;
+    expect(mappingTabs().tabs).toEqual([
+      { label: 'Debit', count: 1 },
+      { label: 'Credit', count: 1 },
+    ]);
+    expect(mappingTabs().selected).toBe('Debit');
+    expect(screenText(app)).toContain('Cafe');
+    expect(screenText(app)).not.toContain('Card 1234');
+    await pressLabel(app, 'Change mapping for Cafe, Dining');
+    const choices = () =>
+      app.root
+        .findAllByProps({ accessibilityRole: 'radio' })
+        .filter(node => node.props.onPress)
+        .map(node => node.props.accessibilityLabel);
+    expect(choices()).toContain('Dining');
+    expect(choices()).not.toContain('Bank');
+    await pressLabel(app, 'Wallet');
+    mappings = [source, { ...merchant, accountId: 'wallet' }];
+    await act(async () => app.root.findByType(BottomSheet).props.onClose());
+    expect(writes).toEqual(['/mappings/m {"accountId":"wallet"}']);
+    await pressLabel(app, 'Credit, 1');
+    expect(screenText(app)).not.toContain('Cafe');
+    await pressLabel(app, 'Change mapping for Card 1234, Bank');
+    expect(choices()).toContain('Bank');
+    expect(choices()).not.toContain('Dining');
+    await act(async () => app.root.findByType(BottomSheet).props.onClose());
+    await pressLabel(app, 'Forget mapping for Card 1234');
+    expect(writes).toHaveLength(1);
+    mappings = [{ ...merchant, accountId: 'wallet' }];
+    const confirm = alert.mock.calls[0][2]!.find(
+      button => button.text === 'Forget',
+    )!;
+    await act(async () => confirm.onPress!());
+    expect(writes[1]).toBe('/mappings/s {"accountId":null}');
+    expect(mappingTabs().tabs[1].count).toBe(0);
+    expect(screenText(app)).toContain('No credit mappings');
+    await pressLabel(app, 'Debit, 1');
+    expect(
+      app.root.findAllByProps({
+        accessibilityLabel: 'Change mapping for Cafe, Wallet',
+      }).length,
+    ).toBeGreaterThan(0);
+  } finally {
+    alert.mockRestore();
+    await act(async () => app.unmount());
+  }
 });
 
 test('a queued share stays visible while the inbox is offline', async () => {
