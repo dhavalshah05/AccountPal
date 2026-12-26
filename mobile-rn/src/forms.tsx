@@ -1,3 +1,4 @@
+import { useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -9,8 +10,11 @@ import {
   View,
 } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { get, save } from './api';
+import { AccountConflict, get, save } from './api';
+import { TypeField } from './setup';
 import {
+  accountTypes,
+  type AccountType,
   decimal,
   eligible,
   paisa,
@@ -22,12 +26,10 @@ import {
   type Usage,
 } from './model';
 import { useWorkspace } from './navigation';
-import { content } from './overview';
 import {
   BackTitle,
   Button,
-  c,
-  card,
+  content,
   DateField,
   ErrorBox,
   errorMessage,
@@ -44,12 +46,14 @@ function Form({
   dirty,
   label,
   submit,
+  confirmation,
   children,
 }: {
   title: string;
   dirty: boolean;
   label: string;
   submit: () => Promise<void>;
+  confirmation?: string;
   children: React.ReactNode;
 }) {
   const nav = useWorkspace();
@@ -79,6 +83,13 @@ function Form({
       nav.beforeBack.current = null;
     };
   });
+  function review() {
+    if (!confirmation) return send();
+    Alert.alert('Change account type?', confirmation, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Confirm change', onPress: send },
+    ]);
+  }
   async function send() {
     if (lock.current) return;
     lock.current = true;
@@ -110,33 +121,54 @@ function Form({
           label={busy ? 'Saving…' : label}
           busy={busy}
           icon={Check}
-          onPress={send}
+          onPress={review}
         />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 export function AccountForm({ account }: { account?: Account }) {
+  const { colors, card } = useTheme();
   const { chooseOption } = usePickers();
+  const nav = useWorkspace();
+  const [accountType, setAccountType] = useState<AccountType | undefined>(
+    account?.accountType,
+  );
+  const changed = account && accountType && accountType !== account.accountType;
+  const confirmation = changed
+    ? `Change ${account.name} from ${accountTypes[account.accountType]} to ${
+        accountTypes[accountType]
+      }? This will recalculate past reports. Your transactions will stay unchanged.`
+    : undefined;
   const [name, setName] = useState(account?.name || ''),
     [usage, setUsage] = useState<Usage>(account?.usage || 'CREDIT_AND_DEBIT'),
     [enabled, setEnabled] = useState(account?.enabled ?? true);
   async function send() {
     if (!name.trim()) throw Error('Enter an account name.');
-    await save(account ? '/accounts/' + account.id : '/accounts', {
-      enabled,
-      usage,
-      ...(!account && { name: name.trim() }),
-    });
+    if (!accountType) throw Error('Choose an account type.');
+    try {
+      await save(account ? '/accounts/' + account.id : '/accounts', {
+        enabled,
+        usage,
+        accountType,
+        previousType: account?.accountType,
+        ...(!account && { name: name.trim() }),
+      });
+    } catch (error) {
+      if (error instanceof AccountConflict) nav.refresh();
+      throw error;
+    }
   }
   return (
     <Form
       title={account ? 'Edit account' : 'New account'}
       dirty={
+        accountType !== account?.accountType ||
         name !== (account?.name || '') ||
         usage !== (account?.usage || 'CREDIT_AND_DEBIT') ||
         enabled !== (account?.enabled ?? true)
       }
+      confirmation={confirmation}
       label="Save account"
       submit={send}
     >
@@ -146,6 +178,11 @@ export function AccountForm({ account }: { account?: Account }) {
         onChange={setName}
         disabled={!!account}
         placeholder="e.g. Wallet"
+      />
+      <TypeField
+        label="Account type"
+        value={accountType}
+        select={setAccountType}
       />
       <SelectField
         label="Allowed for"
@@ -162,7 +199,7 @@ export function AccountForm({ account }: { account?: Account }) {
       <View style={[card, row]}>
         <View style={{ flex: 1 }}>
           <T bold>Enabled</T>
-          <T color={c.muted} size={13}>
+          <T color={colors.muted} size={13}>
             Available for new entries
           </T>
         </View>
@@ -170,13 +207,14 @@ export function AccountForm({ account }: { account?: Account }) {
           accessibilityLabel="Account enabled"
           value={enabled}
           onValueChange={setEnabled}
-          trackColor={{ true: c.teal }}
+          trackColor={{ true: colors.teal }}
         />
       </View>
     </Form>
   );
 }
 export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
+  const { colors, card } = useTheme();
   const [remember, setRemember] = useState(true);
   const [confirmed, setConfirmed] = useState(false);
   const [duplicate, setDuplicate] = useState(!!draft?.duplicate);
@@ -258,11 +296,11 @@ export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
       {draft && (
         <View style={[card, { gap: 6 }]}>
           <T bold>{draft.merchant || 'Bank alert'}</T>
-          <T color={c.muted}>
+          <T color={colors.muted}>
             {draft.source || 'Check the payment account'} · AI suggestion
           </T>
           {duplicate && (
-            <T color={c.red}>
+            <T color={colors.red}>
               Possible duplicate. Check the date and amount against your
               entries.
             </T>
@@ -294,7 +332,7 @@ export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
             onPress={() => chooseAccount('Debit')}
           />
           {!accounts.length && (
-            <T color={c.muted}>
+            <T color={colors.muted}>
               Create an enabled account in Accounts before saving an entry.
             </T>
           )}
@@ -311,7 +349,7 @@ export function EntryForm({ entry, draft }: { entry?: Entry; draft?: Draft }) {
         <View style={[row, card]}>
           <View style={{ flex: 1, gap: 5 }}>
             <T bold>Remember choices</T>
-            <T color={c.muted} size={13}>
+            <T color={colors.muted} size={13}>
               {[
                 draft.source && draft.source + ' → ' + name(credit),
                 draft.merchant && draft.merchant + ' → ' + name(debit),

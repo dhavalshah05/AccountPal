@@ -1,8 +1,17 @@
+import { useTheme } from './theme';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {
   BrainCircuit,
   CheckCheck,
+  ChevronDown,
   Clock3,
   ScanLine,
 } from 'lucide-react-native';
@@ -10,19 +19,17 @@ import NativeLedger from '../specs/NativeLedger';
 import { get, save } from './api';
 import { dateLabel, eligible, money, type Account, type Draft } from './model';
 import { useWorkspace } from './navigation';
-import { content } from './overview';
 import { usePickers } from './pickers';
 import {
+  AccountTabs,
   Button,
-  c,
-  card,
+  content,
   Chip,
   ErrorBox,
   errorMessage,
   Heading,
   Loading,
   row,
-  SelectField,
   T,
 } from './ui';
 
@@ -42,9 +49,11 @@ function confirm(title: string, label: string, action: () => void) {
 }
 
 export function Inbox() {
+  const { colors, card } = useTheme();
   const nav = useWorkspace();
   const { chooseOption } = usePickers();
   const [showMappings, setShowMappings] = useState(false);
+  const [mappingTab, setMappingTab] = useState('Debit');
   const [data, setData] = useState<Contents>();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [error, setError] = useState('');
@@ -84,40 +93,92 @@ export function Inbox() {
       setError(errorMessage(e));
     }
   }
-  function mappingCard(mapping: Mapping) {
+  function mappingRow(mapping: Mapping, index: number) {
     const choices = eligible(accounts, mapping.kind === 'SOURCE');
+    const accountName =
+      choices.find(account => account.id === mapping.accountId)?.name ||
+      'Choose an account';
     const path = '/mappings/' + mapping.id;
+
+    function chooseAccount() {
+      chooseOption(
+        'Change mapping',
+        choices.map(account => ({ id: account.id, label: account.name })),
+        accountId => change(path, { accountId }),
+        mapping.accountId,
+        true,
+      );
+    }
+
+    function forget() {
+      confirm('Forget this mapping?', 'Forget', () =>
+        change(path, { accountId: null }),
+      );
+    }
+
     return (
-      <View key={mapping.id} style={[card, { gap: 12 }]}>
-        <T bold>{mapping.label}</T>
-        <SelectField
-          label={mapping.kind === 'SOURCE' ? 'Credit account' : 'Debit account'}
-          value={
-            choices.find(a => a.id === mapping.accountId)?.name ||
-            'Choose an account'
+      <View
+        key={mapping.id}
+        style={[row, index > 0 && styles.divider, { borderColor: colors.line }]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            'Change mapping for ' + mapping.label + ', ' + accountName
           }
-          onPress={() =>
-            chooseOption(
-              'Change mapping',
-              choices.map(a => ({ id: a.id, label: a.name })),
-              accountId => change(path, { accountId }),
-              mapping.accountId,
-              true,
-            )
-          }
-        />
-        <Button
-          tone="light"
-          label="Forget"
-          onPress={() =>
-            confirm('Forget this mapping?', 'Forget', () =>
-              change(path, { accountId: null }),
-            )
-          }
-        />
+          onPress={chooseAccount}
+          style={styles.mapping}
+          android_ripple={{ color: colors.pale }}
+        >
+          <T bold>{mapping.label}</T>
+          <View style={styles.account}>
+            <T size={14} color={colors.teal} style={styles.accountName}>
+              {accountName}
+            </T>
+            <ChevronDown size={15} color={colors.teal} />
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={'Forget mapping for ' + mapping.label}
+          onPress={forget}
+          style={styles.forget}
+          android_ripple={{ color: colors.errorSurface }}
+        >
+          <T size={13} color={colors.red}>
+            Forget
+          </T>
+        </Pressable>
       </View>
     );
   }
+
+  function mappingList(mappings: Mapping[]) {
+    const debit = mappings.filter(mapping => mapping.kind === 'MERCHANT');
+    const credit = mappings.filter(mapping => mapping.kind === 'SOURCE');
+    const visible = mappingTab === 'Debit' ? debit : credit;
+    return (
+      <>
+        <AccountTabs
+          tabs={[
+            { label: 'Debit', count: debit.length },
+            { label: 'Credit', count: credit.length },
+          ]}
+          selected={mappingTab}
+          onSelect={setMappingTab}
+        />
+        {visible.length > 0 && (
+          <View style={[card, styles.mappings]}>{visible.map(mappingRow)}</View>
+        )}
+        {mappings.length > 0 && !visible.length && (
+          <T size={14} color={colors.muted}>
+            {'No ' + mappingTab.toLowerCase() + ' mappings'}
+          </T>
+        )}
+      </>
+    );
+  }
+
   function readyForReview(draft: Draft) {
     return draft.readyForReview ?? !!draft.amountInPaisa;
   }
@@ -128,15 +189,15 @@ export function Inbox() {
       <View key={draft.id} style={[card, { gap: 14 }]}>
         <View style={row}>
           {ready ? (
-            <ScanLine color={c.teal} size={22} />
+            <ScanLine color={colors.teal} size={22} />
           ) : (
-            <Clock3 color={c.muted} size={22} />
+            <Clock3 color={colors.muted} size={22} />
           )}
           <View style={{ flex: 1, gap: 4 }}>
             <T bold size={17}>
               {draft.merchant || 'Bank alert'}
             </T>
-            <T color={c.muted} size={13}>
+            <T color={colors.muted} size={13}>
               {[draft.source, dateLabel(draft.date)]
                 .filter(Boolean)
                 .join(' · ')}
@@ -149,13 +210,13 @@ export function Inbox() {
           )}
         </View>
         {draft.duplicate && (
-          <T color={c.red}>Possible duplicate · same date and amount</T>
+          <T color={colors.red}>Possible duplicate · same date and amount</T>
         )}
         {ready && !draft.amountInPaisa && (
-          <T color={c.muted}>Enter the amount during review.</T>
+          <T color={colors.muted}>Enter the amount during review.</T>
         )}
         {!ready && (
-          <T color={c.muted}>
+          <T color={colors.muted}>
             {draft.retrying
               ? 'Waiting for AI · retries automatically'
               : 'Queued for extraction…'}
@@ -227,29 +288,30 @@ export function Inbox() {
         />
       </View>
       {waiting > 0 && (
-        <T color={c.teal}>{waiting} on device · will sync automatically</T>
+        <T color={colors.teal}>{waiting} on device · will sync automatically</T>
       )}
-      {!!notice && <T color={c.teal}>{notice}</T>}
+      {!!notice && <T color={colors.teal}>{notice}</T>}
       {!!error && <ErrorBox text={error} retry={refresh} />}
       {!data && !error && <Loading />}
       {data &&
         (showMappings
-          ? data.mappings.map(mappingCard)
+          ? mappingList(data.mappings)
           : data.drafts.map(draftCard))}
       {data &&
-        !waiting &&
-        !(showMappings ? data.mappings : data.drafts).length && (
+        (showMappings
+          ? !data.mappings.length
+          : !waiting && !data.drafts.length) && (
           <View
             style={[
               card,
               { alignItems: 'center', gap: 10, paddingVertical: 28 },
             ]}
           >
-            <CheckCheck color={c.teal} size={28} />
+            <CheckCheck color={colors.teal} size={28} />
             <T bold size={17}>
               {showMappings ? 'No saved mappings' : 'All caught up'}
             </T>
-            <T color={c.muted} style={{ textAlign: 'center' }}>
+            <T color={colors.muted} style={{ textAlign: 'center' }}>
               {showMappings
                 ? 'Choose Remember when approving an expense to reuse your account selections.'
                 : 'Share an expense SMS with AccountPal. It syncs when you’re online and waits here for your approval.'}
@@ -259,3 +321,18 @@ export function Inbox() {
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  mappings: { padding: 0, overflow: 'hidden' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
+  mapping: {
+    flex: 1,
+    paddingLeft: 14,
+    paddingVertical: 9,
+    gap: 2,
+    minHeight: 48,
+  },
+  account: { ...row, gap: 4 },
+  accountName: { flexShrink: 1 },
+  forget: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+});

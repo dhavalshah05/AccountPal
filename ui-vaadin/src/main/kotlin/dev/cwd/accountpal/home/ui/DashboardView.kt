@@ -27,6 +27,7 @@ import dev.cwd.accountpal.transactions.ui.TRANSACTION_DATE_PATTERN
 import dev.cwd.accountpal.transactions.ui.transactionDateFormat
 import jakarta.annotation.security.PermitAll
 import java.util.Locale
+import org.springframework.dao.DataAccessException
 
 private enum class BalanceOrder(val label: String, val order: Comparator<AccountBalance>) {
 	NAME_ASC("Name A–Z", compareBy(String.CASE_INSENSITIVE_ORDER, AccountBalance::name)),
@@ -57,6 +58,7 @@ class DashboardView(private val accountService: AccountService) : Main(), Before
 		addClassName("dashboard-date")
 		element.setAttribute("aria-live", "polite")
 	}
+	private val summary = Div()
 	private val cards = Div().apply { addClassName("balance-cards") }
 	private val sort = Select<BalanceOrder>().apply {
 		setItems(BalanceOrder.entries)
@@ -76,7 +78,7 @@ class DashboardView(private val accountService: AccountService) : Main(), Before
 		}
 		val heading = Div(Div(H1("Dashboard"), asOf), periods).apply { addClassNames("page-heading", "dashboard-heading") }
 		val accounts = Div(H2("Accounts"), sort).apply { addClassName("dashboard-accounts-heading") }
-		add(heading, customFields, accounts, cards)
+		add(heading, customFields, summary, accounts, cards)
 	}
 
 	override fun beforeEnter(event: BeforeEnterEvent) {
@@ -89,19 +91,25 @@ class DashboardView(private val accountService: AccountService) : Main(), Before
 		periodButtons.forEach { (period, button) ->
 			button.element.setAttribute("aria-pressed", (period == applied.period).toString())
 		}
-		asOf.text = balanceCaption(applied)
-		balances = accountService.closingBalances(applied.range.end)
-		sort.isVisible = balances.size > 1
-		renderCards()
+		loadReport()
 	}
 
-	private fun balanceCaption(selection: DashboardSelection): String {
-		val endDate = selection.range.end ?: return "Closing balances across all dates"
-		val caption = "Closing balances as of ${transactionDateFormat.format(endDate)}"
-		return if (selection.period == DashboardPeriod.CUSTOM) {
-			"$caption · From ${transactionDateFormat.format(selection.range.start)}"
-		} else {
-			caption
+	private fun loadReport() {
+		val range = applied.range
+		asOf.text = range.end?.let { "Closing balances as of ${transactionDateFormat.format(it)}" }
+			?: "Closing balances across all dates"
+		summary.removeAll()
+		cards.removeAll()
+		try {
+			val report = accountService.summary(range)
+			summary.add(FinancialSummaryPanel(report, range))
+			balances = report.balances
+			sort.isVisible = balances.size > 1
+			renderCards()
+		} catch (error: DataAccessException) {
+			balances = emptyList()
+			sort.isVisible = false
+			summary.add(Paragraph("Could not load the report."), Button("Try again") { loadReport() })
 		}
 	}
 

@@ -1,8 +1,9 @@
+import { useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useState } from 'react';
-import { Alert, FlatList, Pressable, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { DatedList, entryCount } from './DatedList';
 import {
-  ArrowLeftRight,
   CalendarDays,
   MoreHorizontal,
   Plus,
@@ -19,12 +20,9 @@ import {
   type Range,
 } from './model';
 import { useWorkspace } from './navigation';
-import { content } from './overview';
 import {
   Blank,
   Button,
-  c,
-  card,
   ErrorBox,
   errorMessage,
   IconButton,
@@ -35,6 +33,7 @@ import {
 } from './ui';
 
 export function Entries() {
+  const { colors, card } = useTheme();
   const { chooseOption, chooseRange } = usePickers();
   const nav = useWorkspace();
   const [range, setRange] = useState<Range>({});
@@ -114,127 +113,98 @@ export function Entries() {
     }
   }
   return (
-    <>
-      <FlatList
-        contentContainerStyle={content}
-        data={result.data || []}
-        keyExtractor={e => e.id}
-        onRefresh={result.retry}
-        refreshing={false}
-        ListHeaderComponent={
-          <View style={{ gap: 14 }}>
-            <View style={[row, { justifyContent: 'space-between' }]}>
-              <T bold size={32}>
-                Entries
+    <DatedList
+      entries={result.data || []}
+      onRefresh={result.retry}
+      header={
+        <View style={{ gap: 14 }}>
+          <View style={[row, { justifyContent: 'space-between' }]}>
+            <T bold size={32}>
+              Entries
+            </T>
+            <Button
+              label="New entry"
+              icon={Plus}
+              busy={busy}
+              onPress={() => nav.open({ kind: 'entry' })}
+            />
+          </View>
+          <View
+            style={[row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}
+          >
+            <Button
+              label={range.start || range.end ? rangeLabel(range) : 'All dates'}
+              icon={CalendarDays}
+              tone="light"
+              onPress={() => chooseRange(range, setRange)}
+            />
+            {result.data && (
+              <T color={colors.muted} size={13}>
+                {entryCount(result.data.length)}
               </T>
-              <Button
-                label="New entry"
-                icon={Plus}
-                busy={busy}
-                onPress={() => nav.open({ kind: 'entry' })}
-              />
-            </View>
-            <View
-              style={[
-                row,
-                { justifyContent: 'space-between', flexWrap: 'wrap' },
-              ]}
-            >
-              <Button
-                label={
-                  range.start || range.end ? rangeLabel(range) : 'All dates'
-                }
-                icon={CalendarDays}
-                tone="light"
-                onPress={() => chooseRange(range, setRange)}
-              />
-              {result.data && (
-                <T color={c.muted} size={13}>
-                  {result.data.length}{' '}
-                  {result.data.length === 1 ? 'entry' : 'entries'}
-                </T>
-              )}
-            </View>
-            {!!error && <ErrorBox text={error} />}
-            {deleted && (
-              <View style={[card, row, { flexWrap: 'wrap' }]}>
-                <T style={{ flex: 1 }}>Entry deleted</T>
-                <Button
-                  label="Undo"
-                  busy={busy}
-                  icon={Undo2}
-                  onPress={restore}
-                />
-                <IconButton
-                  label="Dismiss undo"
-                  icon={X}
-                  onPress={() => setDeleted(null)}
-                />
-              </View>
             )}
           </View>
-        }
-        ListEmptyComponent={
-          result.error ? (
-            <ErrorBox text={result.error} retry={result.retry} />
-          ) : !result.data ? (
-            <Loading />
-          ) : (
-            <Blank
-              text={
-                range.start || range.end
-                  ? 'No entries in this period.'
-                  : 'No entries yet.'
-              }
-            />
-          )
-        }
-        renderItem={({ item }) => (
-          <View style={[card, { gap: 11 }]}>
-            <View style={[row, { justifyContent: 'space-between' }]}>
-              <View style={{ flex: 1 }}>
-                <T size={13} color={c.muted}>
-                  {dateLabel(item.date)}
-                </T>
-                <T bold size={24} style={{ letterSpacing: -0.7 }}>
-                  {money(item.amountInPaisa)}
-                </T>
-              </View>
+          {!!error && <ErrorBox text={error} />}
+          {deleted && (
+            <View style={[card, row, { flexWrap: 'wrap' }]}>
+              <T style={{ flex: 1 }}>Entry deleted</T>
+              <Button label="Undo" busy={busy} icon={Undo2} onPress={restore} />
               <IconButton
-                label="Entry actions"
-                icon={MoreHorizontal}
-                onPress={() => showActions(item)}
+                label="Dismiss undo"
+                icon={X}
+                onPress={() => setDeleted(null)}
               />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={'Edit entry ' + money(item.amountInPaisa)}
-              onPress={() => {
-                if (!busy) nav.open({ kind: 'entry', entry: item });
-              }}
-              style={[
-                row,
-                { backgroundColor: c.paper, borderRadius: 12, padding: 12 },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <T color={c.amber} bold size={12}>
-                  Credit
-                </T>
-                <T>{item.creditAccountName}</T>
-              </View>
-              <ArrowLeftRight size={16} color={c.muted} />
-              <View style={{ flex: 1 }}>
-                <T bold size={12} color={c.teal}>
-                  Debit
-                </T>
-                <T>{item.debitAccountName}</T>
-              </View>
-            </Pressable>
-            {!!item.description && <T color={c.muted}>{item.description}</T>}
-          </View>
-        )}
-      />
-    </>
+          )}
+        </View>
+      }
+      empty={
+        result.error ? (
+          <ErrorBox text={result.error} retry={result.retry} />
+        ) : !result.data ? (
+          <Loading />
+        ) : (
+          <Blank
+            text={
+              range.start || range.end
+                ? 'No entries in this period.'
+                : 'No entries yet.'
+            }
+          />
+        )
+      }
+      renderEntry={item => (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Edit entry"
+            disabled={busy}
+            onPress={() => nav.open({ kind: 'entry', entry: item })}
+            style={styles.details}
+          >
+            <T bold size={18}>
+              {money(item.amountInPaisa)}
+            </T>
+            <T size={14}>
+              {item.creditAccountName + ' → ' + item.debitAccountName}
+            </T>
+            {!!item.description && (
+              <T color={colors.muted} size={14}>
+                {item.description}
+              </T>
+            )}
+          </Pressable>
+          <IconButton
+            label="Entry actions"
+            icon={MoreHorizontal}
+            onPress={() => showActions(item)}
+          />
+        </>
+      )}
+    />
   );
 }
+
+const styles = StyleSheet.create({
+  details: { flex: 1, gap: 2 },
+});

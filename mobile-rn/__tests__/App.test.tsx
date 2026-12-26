@@ -1,12 +1,25 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
+import {
+  Alert,
+  Animated,
+  useColorScheme,
+  StatusBar,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import App from '../App';
+import { Entries } from '../src/entries';
+import { Inbox } from '../src/inbox';
+import { StickyDateHeader } from '../src/DatedList';
+import { LedgerScreen } from '../src/overview';
+import { ThemeProvider } from '../src/theme';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from '../src/api';
-import { Button, Chip, DateField, Field, T } from '../src/ui';
+import { AccountTabs, Button, Chip, DateField, Field, T, Tag } from '../src/ui';
 import { PickerProvider, usePickers } from '../src/pickers';
 import BottomSheet, { BottomSheetTextInput } from '@gorhom/bottom-sheet';
-import { eligible, money, paisa, type Account } from '../src/model';
+import { eligible, money, month, paisa, type Account } from '../src/model';
 
 jest.mock('@gorhom/bottom-sheet', () => ({
   __esModule: true,
@@ -18,6 +31,8 @@ jest.mock('react-native-gesture-handler', () => ({
 jest.mock('../specs/NativeLedger', () => ({
   __esModule: true,
   default: {
+    getThemePreference: jest.fn(() => 'System'),
+    setThemePreference: jest.fn(),
     request: jest.fn(),
     googleToken: jest.fn(),
     learning: jest.fn(),
@@ -39,8 +54,40 @@ const wallet: Account = {
   id: 'wallet',
   name: 'Wallet',
   enabled: true,
+  accountType: 'ASSET',
   usage: 'CREDIT_AND_DEBIT',
 };
+
+const summary = {
+  income: '0',
+  expenses: '-60000',
+  savings: '60000',
+  assets: '12500',
+  liabilities: '0',
+  netWorth: '12500',
+  balances: [{ name: 'Wallet', net: '12500' }],
+  breakdown: [{ id: 'goa', name: 'Goa', amount: '-60000' }],
+};
+
+async function selectType(
+  app: Renderer.ReactTestRenderer,
+  field: string,
+  type: string,
+) {
+  await act(async () =>
+    app.root
+      .findAllByProps({ label: field })
+      .find(n => n.props.onPress)!
+      .props.onPress(),
+  );
+  await act(async () =>
+    app.root
+      .findAllByProps({ accessibilityLabel: type })
+      .find(n => n.props.onPress)!
+      .props.onPress(),
+  );
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+}
 
 test('paisa and closing balances remain exact through the API', async () => {
   expect(paisa('92233720368547758.07')).toBe('9223372036854775807');
@@ -79,8 +126,7 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
     }
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
-    if (path.startsWith('/balances'))
-      return response([{ name: 'Wallet', net: '12500' }]);
+    if (path.startsWith('/summary')) return response(summary);
     if (path === '/accounts') return response([wallet]);
     if (path === '/csrf') return response({ token: 'token' });
     throw Error(path);
@@ -89,11 +135,14 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
   await act(async () => {
     app = Renderer.create(<App />);
   });
+  expect(app.root.findByType(AccountTabs).props.selected).toBe('Credit');
   expect(
-    app.root
-      .findAllByType(T)
-      .some(item => item.props.children === 'Closing balances'),
-  ).toBe(true);
+    app.root.findAllByProps({ children: 'Closing balances' }),
+  ).toHaveLength(0);
+  expect(app.root.findByProps({ text: 'No credit accounts.' })).toBeDefined();
+  expect(
+    app.root.findAllByType(T).filter(item => item.props.children === '−₹600'),
+  ).toHaveLength(2);
   const accounts = app.root
     .findAllByProps({ accessibilityLabel: 'Accounts' })
     .find(node => typeof node.props.onPress === 'function');
@@ -105,6 +154,7 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
       .props.onPress(),
   );
   await act(async () => app.root.findByType(Field).props.onChange('Bank'));
+  await selectType(app, 'Account type', 'Asset');
   await act(async () =>
     app.root
       .findByProps({ label: 'Save account', busy: false })
@@ -113,8 +163,343 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
   expect(writes.map(s => JSON.parse(s))).toContainEqual({
     name: 'Bank',
     enabled: true,
+    accountType: 'ASSET',
     usage: 'CREDIT_AND_DEBIT',
   });
+  await act(async () => app.unmount());
+});
+
+async function openLedgerApp(data: Record<string, unknown>) {
+  request.mockClear();
+  request.mockImplementation(async (_, path) => {
+    if (path === '/profile')
+      return response({ email: 'demo@example.test', googleId: 'demo' });
+    if (path.startsWith('/summary'))
+      return response({ ...summary, balances: data.balances || [] });
+    if (path === '/accounts') return response(data.accounts);
+    if (path === '/transactions') return response(data.entries);
+    if (path.startsWith('/ledger?')) return response(data.ledger);
+    throw Error(path);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  return app;
+}
+
+async function pressLabel(app: Renderer.ReactTestRenderer, label: string) {
+  const button = app.root
+    .findAllByProps({ accessibilityLabel: label })
+    .find(node => node.props.onPress);
+  if (!button) throw Error('Missing button ' + label);
+  await act(async () => button.props.onPress());
+}
+
+async function pressRow(app: Renderer.ReactTestRenderer, text: string) {
+  const button = app.root
+    .findAllByProps({ accessibilityRole: 'button' })
+    .find(
+      node =>
+        node.props.onPress &&
+        node.findAllByProps({ children: text }).length > 0,
+    );
+  if (!button) throw Error('Missing row ' + text);
+  await act(async () => button.props.onPress());
+}
+
+function screenText(app: Renderer.ReactTestRenderer) {
+  return app.root.findAllByType(T).map(node => node.props.children);
+}
+
+test('Profile follows the phone, saves overrides and restores the saved theme on launch', async () => {
+  const scheme = jest.mocked(useColorScheme).mockReturnValue('dark');
+  const app = await openLedgerApp({});
+  const statusBar = () => app.root.findByType(StatusBar).props.barStyle;
+  const headingColor = () =>
+    StyleSheet.flatten(
+      app.root
+        .findAllByType(Text)
+        .find(node => node.props.children === 'Account balances')!.props.style,
+    ).color;
+  expect(statusBar()).toBe('light-content');
+  const darkText = headingColor();
+  await pressLabel(app, 'Profile');
+  expect(app.root.findByProps({ text: 'System' }).props.active).toBe(true);
+  await pressRow(app, 'Light');
+  expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('Light');
+  expect(statusBar()).toBe('dark-content');
+  expect(headingColor()).not.toBe(darkText);
+  await pressRow(app, 'System');
+  expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('System');
+  expect(headingColor()).toBe(darkText);
+  scheme.mockReturnValue('light');
+  await act(async () => app.update(<App />));
+  expect(statusBar()).toBe('dark-content');
+  await pressRow(app, 'Dark');
+  expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('Dark');
+  expect(headingColor()).toBe(darkText);
+  await act(async () => app.unmount());
+
+  jest.mocked(NativeLedger.getThemePreference).mockReturnValueOnce('Dark');
+  const reopened = await openLedgerApp({});
+  expect(reopened.root.findByType(StatusBar).props.barStyle).toBe(
+    'light-content',
+  );
+  await pressLabel(reopened, 'Profile');
+  expect(reopened.root.findByProps({ text: 'Dark' }).props.active).toBe(true);
+  await act(async () => reopened.unmount());
+});
+
+test('account history groups both sides by date and keeps full descriptions and totals', async () => {
+  const description =
+    'Dinner with friends after the show, including the shared taxi home.';
+  const credit = {
+    id: 'one',
+    date: '2026-12-12',
+    otherAccount: 'Food',
+    description,
+    creditInPaisa: '45000',
+    debitInPaisa: null,
+  };
+  const app = await openLedgerApp({
+    accounts: [wallet],
+    ledger: {
+      account: wallet,
+      debit: '8500',
+      credit: '46000',
+      net: '-37500',
+      entries: [
+        credit,
+        {
+          ...credit,
+          id: 'two',
+          otherAccount: 'Bank',
+          description: '',
+          creditInPaisa: null,
+          debitInPaisa: '8500',
+        },
+        {
+          ...credit,
+          id: 'three',
+          date: '2026-12-11',
+          description: '',
+          creditInPaisa: '1000',
+        },
+      ],
+    },
+  });
+  await pressLabel(app, 'Accounts');
+  await pressRow(app, 'Wallet');
+  const ledger = app.root.findByType(LedgerScreen);
+  expect(ledger.findByProps({ label: 'Filter totals' })).toBeDefined();
+  const text = ledger.findAllByType(T).map(node => node.props.children);
+  expect(text).toContain('Net balance');
+  expect(text.slice(text.indexOf('Transaction history') + 1)).toEqual([
+    '12 Dec 2026',
+    '2 entries',
+    '₹450.00',
+    'Credit',
+    'Food',
+    description,
+    '₹85.00',
+    'Debit',
+    'Bank',
+    '11 Dec 2026',
+    '1 entry',
+    '₹10.00',
+    'Credit',
+    'Food',
+  ]);
+  await act(async () => app.unmount());
+});
+
+test('Overview sorts by displayed amounts and opens the selected balance with its date range', async () => {
+  const app = await openLedgerApp({
+    balances: [
+      { name: 'Card', net: '-10000' },
+      { name: 'Loan', net: '-500000' },
+      { name: 'Wallet', net: '10000' },
+      { name: 'Old card', net: '0' },
+    ],
+  });
+  const amounts = () => {
+    const labels = screenText(app);
+    return labels
+      .slice(labels.indexOf('Account balances') + 1)
+      .filter(value => typeof value === 'string' && value.startsWith('₹'));
+  };
+  expect(amounts()).toEqual(['₹100', '₹5,000']);
+  await pressLabel(app, 'Sort accounts');
+  await pressLabel(app, 'Highest balance');
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+  expect(amounts()).toEqual(['₹5,000', '₹100']);
+  await pressLabel(app, 'Sort accounts');
+  await pressLabel(app, 'Lowest balance');
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+  expect(amounts()).toEqual(['₹100', '₹5,000']);
+  await pressLabel(app, 'Settled, 1');
+  expect(amounts()).toEqual(['₹0']);
+  await pressLabel(app, 'Debit, 1');
+  expect(amounts()).toEqual(['₹100']);
+  await pressLabel(app, 'Credit, 2');
+  await pressRow(app, 'Loan');
+  const { start, end } = month();
+  expect(request.mock.calls.map(call => call[1])).toContain(
+    `/ledger?account=Loan&start=${start}&end=${end}&filterHistory=true`,
+  );
+  await act(async () => app.unmount());
+});
+
+test('Accounts combines search results, shows status and restores Disabled after clearing', async () => {
+  const app = await openLedgerApp({
+    accounts: [
+      wallet,
+      { ...wallet, id: 'old', name: 'Old Wallet', enabled: false },
+    ],
+  });
+  await pressLabel(app, 'Accounts');
+  expect(screenText(app)).toContain('Wallet');
+  expect(screenText(app)).not.toContain('Old Wallet');
+  await pressLabel(app, 'Disabled, 1');
+  expect(screenText(app)).toContain('Old Wallet');
+  expect(screenText(app)).not.toContain('Wallet');
+  const search = (text: string) =>
+    act(async () => {
+      app.root
+        .findByProps({ accessibilityLabel: 'Search accounts' })
+        .props.onChangeText(text);
+    });
+  await search(' WALLET ');
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['Wallet', 'Old Wallet']),
+  );
+  expect(
+    app.root.findAllByProps({ accessibilityLabel: 'Disabled, 1' }),
+  ).toHaveLength(0);
+  expect(app.root.findAllByType(Tag).map(tag => tag.props.text)).toEqual([
+    'Enabled',
+    'Disabled',
+  ]);
+  await search('nothing');
+  expect(screenText(app)).toContain('No matching accounts.');
+  await pressLabel(app, 'Clear search');
+  expect(screenText(app)).toContain('Old Wallet');
+  expect(screenText(app)).not.toContain('Wallet');
+  await pressLabel(app, 'Edit Old Wallet');
+  expect(screenText(app)).toContain('Edit account');
+  await pressLabel(app, 'Back');
+  await pressRow(app, 'Old Wallet');
+  expect(request.mock.calls.map(call => call[1])).toContain(
+    '/ledger?account=Old%20Wallet&filterHistory=false',
+  );
+  await act(async () => app.unmount());
+});
+
+test('date headers flatten at the pin point and round again on the way back', async () => {
+  const scroll = new Animated.Value(0);
+  const onLayout = jest.fn();
+  let header!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    header = Renderer.create(
+      <ThemeProvider>
+        <StickyDateHeader
+          scrollAnimatedValue={scroll}
+          nextHeaderLayoutY={300}
+          onLayout={onLayout}
+          inverted={false}
+          scrollViewHeight={600}
+        />
+      </ThemeProvider>,
+    );
+  });
+  const view = () => header.root.findByType(Animated.View);
+  const style = () => StyleSheet.flatten(view().props.style);
+  await act(async () =>
+    view().props.onLayout({ nativeEvent: { layout: { y: 100, height: 32 } } }),
+  );
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  const timing = jest.spyOn(Animated, 'timing');
+  await act(async () => scroll.setValue(99));
+  expect(style().borderRadius.toJSON()).toBe(9);
+  await act(async () => scroll.setValue(100));
+  await act(async () => scroll.setValue(285));
+  expect(style().transform[0].translateY.toJSON()).toBe(168);
+  await act(async () => scroll.setValue(95));
+  expect(style().transform[0].translateY.toJSON()).toBe(0);
+  const transitions = timing.mock.calls.map(([, config]) => config);
+  timing.mockRestore();
+  expect(transitions).toMatchObject([
+    { toValue: 0, duration: 150, useNativeDriver: true },
+    { toValue: 9, duration: 150, useNativeDriver: true },
+  ]);
+  await act(async () => header.unmount());
+  expect(scroll.hasListeners()).toBe(false);
+});
+
+test('Entries groups by date and shows credit → debit with descriptions and actions', async () => {
+  const description =
+    'Dinner with friends after the show, including the shared taxi home.';
+  const food = { ...wallet, name: 'Food', id: 'food' };
+  const entry = {
+    id: 'one',
+    amountInPaisa: '45000',
+    date: '2026-12-12',
+    description,
+    creditAccountId: wallet.id,
+    creditAccountName: wallet.name,
+    debitAccountId: food.id,
+    debitAccountName: food.name,
+  };
+  const app = await openLedgerApp({
+    accounts: [wallet, food],
+    entries: [
+      entry,
+      { ...entry, id: 'two', amountInPaisa: '8500', description: '' },
+      {
+        ...entry,
+        id: 'three',
+        date: '2026-12-11',
+        amountInPaisa: '60000',
+        description: '',
+      },
+    ],
+  });
+  await pressLabel(app, 'Entries');
+  const rows = app.root
+    .findByType(Entries)
+    .findAllByType(T)
+    .map(node => node.props.children)
+    .filter(
+      value =>
+        typeof value === 'string' &&
+        (value.endsWith('Dec 2026') ||
+          value.startsWith('₹') ||
+          value.includes('→')),
+    );
+  expect(rows).toEqual([
+    '12 Dec 2026',
+    '₹450.00',
+    'Wallet → Food',
+    '₹85.00',
+    'Wallet → Food',
+    '11 Dec 2026',
+    '₹600.00',
+    'Wallet → Food',
+  ]);
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['3 entries', '2 entries', '1 entry', description]),
+  );
+  await pressRow(app, description);
+  expect(screenText(app)).toContain('Edit entry');
+  expect(
+    app.root.findByProps({ label: 'Description (optional)' }).props.value,
+  ).toBe(description);
+  await pressLabel(app, 'Back');
+  await pressLabel(app, 'Entry actions');
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['Edit entry', 'Delete entry']),
+  );
   await act(async () => app.unmount());
 });
 
@@ -156,9 +541,11 @@ test('Account search selects the filtered account and a swipe cancels the date d
   let screen!: Renderer.ReactTestRenderer;
   await act(async () => {
     screen = Renderer.create(
-      <PickerProvider>
-        <PickerControls select={select} apply={apply} />
-      </PickerProvider>,
+      <ThemeProvider>
+        <PickerProvider>
+          <PickerControls select={select} apply={apply} />
+        </PickerProvider>
+      </ThemeProvider>,
     );
   });
   const press = async (label: string) =>
@@ -192,6 +579,90 @@ test('Account search selects the filtered account and a swipe cancels the date d
   await act(async () => screen.unmount());
 });
 
+test('Inbox separates debit and credit mappings and keeps edit and forget actions', async () => {
+  const accounts = [
+    wallet,
+    { ...wallet, id: 'food', name: 'Dining', usage: 'DEBIT_ONLY' },
+    { ...wallet, id: 'bank', name: 'Bank', usage: 'CREDIT_ONLY' },
+  ];
+  const source = {
+    id: 's',
+    label: 'Card 1234',
+    kind: 'SOURCE',
+    accountId: 'bank',
+  };
+  const merchant = {
+    id: 'm',
+    label: 'Cafe',
+    kind: 'MERCHANT',
+    accountId: 'food',
+  };
+  const app = await openLedgerApp({ accounts });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let mappings = [source, merchant];
+  const writes: string[] = [];
+  request.mockImplementation(async (method, path, body) => {
+    if (path === '/accounts') return response(accounts);
+    if (path === '/inbox') return response({ drafts: [], mappings });
+    if (path === '/csrf') return response({ token: 'token' });
+    if (method === 'POST') {
+      writes.push(path + ' ' + body);
+      return response(null, 204);
+    }
+    throw Error(path);
+  });
+  try {
+    await pressLabel(app, 'Inbox');
+    await pressRow(app, 'Mappings');
+    const mappingTabs = () =>
+      app.root.findByType(Inbox).findByType(AccountTabs).props;
+    expect(mappingTabs().tabs).toEqual([
+      { label: 'Debit', count: 1 },
+      { label: 'Credit', count: 1 },
+    ]);
+    expect(mappingTabs().selected).toBe('Debit');
+    expect(screenText(app)).toContain('Cafe');
+    expect(screenText(app)).not.toContain('Card 1234');
+    await pressLabel(app, 'Change mapping for Cafe, Dining');
+    const choices = () =>
+      app.root
+        .findAllByProps({ accessibilityRole: 'radio' })
+        .filter(node => node.props.onPress)
+        .map(node => node.props.accessibilityLabel);
+    expect(choices()).toContain('Dining');
+    expect(choices()).not.toContain('Bank');
+    await pressLabel(app, 'Wallet');
+    mappings = [source, { ...merchant, accountId: 'wallet' }];
+    await act(async () => app.root.findByType(BottomSheet).props.onClose());
+    expect(writes).toEqual(['/mappings/m {"accountId":"wallet"}']);
+    await pressLabel(app, 'Credit, 1');
+    expect(screenText(app)).not.toContain('Cafe');
+    await pressLabel(app, 'Change mapping for Card 1234, Bank');
+    expect(choices()).toContain('Bank');
+    expect(choices()).not.toContain('Dining');
+    await act(async () => app.root.findByType(BottomSheet).props.onClose());
+    await pressLabel(app, 'Forget mapping for Card 1234');
+    expect(writes).toHaveLength(1);
+    mappings = [{ ...merchant, accountId: 'wallet' }];
+    const confirm = alert.mock.calls[0][2]!.find(
+      button => button.text === 'Forget',
+    )!;
+    await act(async () => confirm.onPress!());
+    expect(writes[1]).toBe('/mappings/s {"accountId":null}');
+    expect(mappingTabs().tabs[1].count).toBe(0);
+    expect(screenText(app)).toContain('No credit mappings');
+    await pressLabel(app, 'Debit, 1');
+    expect(
+      app.root.findAllByProps({
+        accessibilityLabel: 'Change mapping for Cafe, Wallet',
+      }).length,
+    ).toBeGreaterThan(0);
+  } finally {
+    alert.mockRestore();
+    await act(async () => app.unmount());
+  }
+});
+
 test('a queued share stays visible while the inbox is offline', async () => {
   request.mockClear();
   const inbox = jest.mocked(NativeLedger.inboxState);
@@ -201,6 +672,7 @@ test('a queued share stays visible while the inbox is offline', async () => {
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
     if (path === '/inbox') throw Error('Offline');
+    if (path.startsWith('/summary')) return response(summary);
     return response([]);
   });
   let app!: Renderer.ReactTestRenderer;
@@ -257,7 +729,7 @@ test.each([12550, null])(
         return response([wallet, { ...wallet, id: 'dining', name: 'Dining' }]);
       if (path === '/profile')
         return response({ email: 'test@example.test', googleId: 'test' });
-      if (path.startsWith('/balances')) return response([]);
+      if (path.startsWith('/summary')) return response(summary);
       if (path === '/csrf') return response({ token: 'csrf' });
       throw Error(path);
     });
@@ -290,6 +762,7 @@ test('AI learning shows scores, trains and corrects locally without a ledger wri
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
     if (path === '/inbox') return response({ drafts: [], mappings: [] });
+    if (path.startsWith('/summary')) return response(summary);
     return response([]);
   });
   const example = {
@@ -383,4 +856,116 @@ test('AI learning shows scores, trains and corrects locally without a ledger wri
   } finally {
     await act(async () => app.unmount());
   }
+});
+
+test('setup blocks navigation, saves partial progress and unlocks after the disabled account', async () => {
+  const pending = [
+    { ...wallet, accountType: null },
+    { id: 'goa', name: 'Goa', enabled: false, accountType: null },
+  ];
+  const writes: unknown[] = [];
+  request.mockClear();
+  request.mockImplementation(async (method, path, body) => {
+    if (path === '/profile')
+      return response({
+        googleId: 'user',
+        email: 'test@example.test',
+        setupRequired: pending.length > 0,
+      });
+    if (path === '/csrf') return response({ token: 'csrf' });
+    if (path === '/account-setup') {
+      if (method === 'POST') {
+        writes.push(JSON.parse(body));
+        pending.shift();
+      }
+      return response({ total: 2, remaining: [...pending] });
+    }
+    if (path.startsWith('/summary')) return response(summary);
+    throw Error(path);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  const saveProgress = async () =>
+    act(async () =>
+      app.root.findByProps({ label: 'Save progress' }).props.onPress(),
+    );
+  await selectType(app, 'Wallet', 'Asset');
+  await saveProgress();
+  expect(
+    request.mock.calls.some(([, path]) => path.startsWith('/summary')),
+  ).toBe(false);
+  await act(async () => app.unmount());
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  await selectType(app, 'Goa (disabled)', 'Expense');
+  await saveProgress();
+  expect(writes).toEqual([
+    [{ id: 'wallet', accountType: 'ASSET' }],
+    [{ id: 'goa', accountType: 'EXPENSE' }],
+  ]);
+  expect(
+    request.mock.calls.some(
+      ([, path]) =>
+        path.startsWith('/summary?start=') && path.includes('&end='),
+    ),
+  ).toBe(true);
+  await act(async () => app.unmount());
+});
+
+test('a type correction requires confirmation and sends the previous type', async () => {
+  const writes: unknown[] = [];
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  request.mockImplementation(async (method, path, body) => {
+    if (method === 'POST') {
+      writes.push(JSON.parse(body));
+      return response(null, 204);
+    }
+    if (path === '/profile')
+      return response({ googleId: 'user', email: 'test@example.test' });
+    if (path === '/csrf') return response({ token: 'csrf' });
+    if (path === '/accounts') return response([wallet]);
+    if (path.startsWith('/summary')) return response(summary);
+    throw Error(path);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  const press = async (label: string) =>
+    act(async () =>
+      app.root
+        .findAllByProps({ accessibilityLabel: label })
+        .find(n => n.props.onPress)!
+        .props.onPress(),
+    );
+  await press('Accounts');
+  await press('Edit Wallet');
+  await selectType(app, 'Account type', 'Expense');
+  const review = async () =>
+    act(async () =>
+      app.root
+        .findByProps({ label: 'Save account', busy: false })
+        .props.onPress(),
+    );
+  await review();
+  expect(dialog.mock.calls[0][1]).toContain('Wallet from Asset to Expense');
+  expect(dialog.mock.calls[0][2]?.[0].text).toBe('Cancel');
+  expect(writes).toHaveLength(0);
+  await review();
+  await act(async () => {
+    dialog.mock.calls[1][2]?.[1].onPress?.();
+  });
+  expect(writes).toEqual([
+    {
+      enabled: true,
+      usage: 'CREDIT_AND_DEBIT',
+      accountType: 'EXPENSE',
+      previousType: 'ASSET',
+    },
+  ]);
+  dialog.mockRestore();
+  await act(async () => app.unmount());
 });

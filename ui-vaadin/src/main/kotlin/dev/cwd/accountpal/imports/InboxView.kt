@@ -6,6 +6,8 @@ import com.vaadin.flow.component.combobox.ComboBox
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog
 import com.vaadin.flow.component.html.*
 import com.vaadin.flow.component.notification.Notification
+import com.vaadin.flow.router.BeforeEnterEvent
+import com.vaadin.flow.router.BeforeEnterObserver
 import com.vaadin.flow.router.PageTitle
 import com.vaadin.flow.router.Route
 import dev.cwd.accountpal.accounts.Account
@@ -24,13 +26,14 @@ class InboxView(
 	private val inbox: Inbox,
 	private val accounts: AccountService,
 	private val transactions: TransactionService,
-) : Main() {
+) : Main(), BeforeEnterObserver {
 	private val format = RupeeFormatter()
 
 	init {
 		addClassNames("page-content", "sms-inbox")
-		refresh()
 	}
+
+	override fun beforeEnter(event: BeforeEnterEvent) = refresh()
 
 	private fun refresh() {
 		val contents = inbox.list()

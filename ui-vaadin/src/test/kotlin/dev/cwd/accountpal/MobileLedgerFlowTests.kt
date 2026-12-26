@@ -89,7 +89,7 @@ class MobileLedgerFlowTests {
 	@Test
 	fun `React Native round trips exact integer strings for amounts and transaction snapshots`() {
 		val client = login("native-integer-test")
-		client.post("accounts", mapOf("name" to "Cash", "enabled" to true, "usage" to "CREDIT_AND_DEBIT"), 201)
+		client.post("accounts", mapOf("name" to "Cash", "enabled" to true, "usage" to "CREDIT_AND_DEBIT", "accountType" to "ASSET"), 201)
 		val accountId = client.get("accounts")[0]["id"].asString()
 		val amount = Long.MAX_VALUE.toString()
 		val changes = mapOf("date" to "2026-12-01", "amountInPaisa" to amount, "creditAccountId" to accountId,
@@ -108,7 +108,7 @@ class MobileLedgerFlowTests {
 		val owner = login("owner")
 		val other = login("other")
 		assertEquals("owner", owner.get("profile")["googleId"].asString())
-		val settings = mapOf("enabled" to true, "usage" to "CREDIT_AND_DEBIT")
+		val settings = mapOf("enabled" to true, "usage" to "CREDIT_AND_DEBIT", "accountType" to "ASSET")
 		for (name in listOf("Bank","Wallet")) owner.post("accounts", settings + ("name" to name), 201)
 		owner.post("accounts",settings + ("name" to "Bank"),400)
 		val accounts = owner.get("accounts")
@@ -122,7 +122,7 @@ class MobileLedgerFlowTests {
 		assertEquals("2026-12-01",original["date"].asString())
 		val path = "transactions/$id"
 		val edits = mapOf("original" to original,"changes" to entry + ("amountInPaisa" to 23456))
-		owner.post("accounts/$bank", settings + ("enabled" to false),204)
+		owner.post("accounts/$bank", settings - "accountType" + ("enabled" to false),204)
 		owner.post("transactions",entry,400)
 		owner.post("$path/edit",edits,204)
 		owner.post("$path/edit",edits,400)
@@ -158,14 +158,19 @@ class MobileLedgerFlowTests {
 		val owner = login("sms-owner")
 		val other = login("sms-other")
 		for (name in listOf("Bank", "Dining")) {
-			owner.post("accounts", mapOf("name" to name, "enabled" to true, "usage" to "CREDIT_AND_DEBIT"), 201)
+			owner.post("accounts", mapOf("name" to name, "enabled" to true, "usage" to "CREDIT_AND_DEBIT", "accountType" to "ASSET"), 201)
 		}
 		val alert = "Example credit card XX1234 used at Cafe for ₹125.50 Ref 123456789012 Avl limit Rs.999.00 Due ₹245 foo@bank"
 		fun sms(text: String) = mapOf("owner" to "sms-owner", "text" to text, "received" to "2026-12-01")
 		fun submit(text: String) = json.readTree(owner.post("inbox", sms(text), 200))["accepted"].asBoolean()
 		fun drafts() = owner.get("inbox")["drafts"]
 		other.post("inbox", sms(alert), 400)
+		db.sql("UPDATE accountpal.accounts SET account_type = NULL WHERE user_id = 'sms-owner' AND name = 'Dining'").update()
 		assertTrue(submit(alert))
+		val dining = owner.get("account-setup")["remaining"][0]["id"].asString()
+		owner.send(owner.request("inbox").GET().build(), 409)
+		owner.post("inbox/00000000-0000-0000-0000-000000000000/approve", emptyMap<String,String>(), 409)
+		owner.post("account-setup", listOf(mapOf("id" to dining, "accountType" to "EXPENSE")), 200)
 		assertFalse(submit(alert))
 		assertFalse(submit("Bank: $alert"))
 		assertEquals(0, other.get("inbox")["drafts"].size())
@@ -189,6 +194,7 @@ class MobileLedgerFlowTests {
 		owner.post("inbox/$id/approve", approval, 200)
 		owner.post("inbox/$id/approve", approval, 400)
 		assertEquals(1, owner.get("transactions").size())
+		assertEquals("12550", owner.get("summary")["expenses"].asString())
 		assertEquals(0, drafts().size())
 		assertEquals(0, other.get("inbox")["mappings"].size())
 		assertTrue(submit(alert.replace("123456789012", "234567890123")))
@@ -265,7 +271,7 @@ class MobileLedgerFlowTests {
 		assertEquals("renew-user", fresh.get("profile")["googleId"].asString())
 		assertEquals("renew-user@example.test", fresh.get("profile")["email"].asString())
 		Client().refresh(original, 401)
-		fresh.post("accounts", mapOf("name" to "Renewed", "enabled" to true, "usage" to "CREDIT_AND_DEBIT"), 201)
+		fresh.post("accounts", mapOf("name" to "Renewed", "enabled" to true, "usage" to "CREDIT_AND_DEBIT", "accountType" to "ASSET"), 201)
 		assertEquals("Renewed", tablet.get("accounts")[0]["name"].asString())
 		fresh.post("logout", emptyMap<String,String>(), 204)
 		Client().refresh(fresh.refreshToken, 401)
@@ -281,5 +287,102 @@ class MobileLedgerFlowTests {
 		fresh.refresh(phone.refreshToken, 401)
 		fresh.refresh("a".repeat(64), 401)
 		fresh.send(fresh.request("profile").GET().build(), 401)
+	}
+
+	@Test
+	fun `setup is mandatory owner scoped resumable and atomic across devices`() {
+		val client = login("setup")
+		val second = login("setup")
+		val other = login("setup-other")
+		assertFalse(client.get("profile")["setupRequired"].asBoolean())
+		val legacy = mapOf("name" to "Bank", "enabled" to true, "usage" to "CREDIT_AND_DEBIT")
+		client.post("accounts", legacy, 400)
+		db.sql("""
+			INSERT INTO accountpal.accounts(user_id, name, enabled) VALUES
+			('setup', 'Bank', true), ('setup', 'Goa', false), ('setup-other', 'Other', true)
+		""".trimIndent()).update()
+		val pending = client.get("account-setup")["remaining"]
+		assertEquals(2, pending.size())
+		val bank = mapOf("id" to pending[0]["id"].asString(), "accountType" to "ASSET")
+		val goa = mapOf("id" to pending[1]["id"].asString(), "accountType" to "EXPENSE")
+		val foreign = other.get("account-setup")["remaining"][0]["id"].asString()
+		client.post("account-setup", listOf(bank, bank), 400)
+		client.post("account-setup", listOf(bank, goa + ("id" to foreign)), 409)
+		assertEquals(2, client.get("account-setup")["remaining"].size())
+		client.post("account-setup", listOf(bank), 200)
+		assertTrue(second.get("profile")["setupRequired"].asBoolean())
+		second.post("account-setup", listOf(bank + ("accountType" to "EQUITY")), 409)
+		assertEquals(1, second.get("account-setup")["remaining"].size())
+		for (path in listOf("summary", "accounts", "transactions", "balances", "ledger?account=Bank", "inbox")) {
+			val error = client.send(client.request(path).GET().build(), 409)
+			assertEquals("SETUP_REQUIRED", json.readTree(error)["code"].asString())
+		}
+		client.post("transactions", emptyMap<String,String>(), 409)
+		other.post("logout", emptyMap<String,String>(), 204)
+		second.post("account-setup", listOf(goa), 200)
+		assertFalse(client.get("profile")["setupRequired"].asBoolean())
+		client.post("accounts/${bank["id"]}", legacy, 204)
+		assertEquals("ASSET", client.get("accounts")[0]["accountType"].asString())
+	}
+
+	@Test
+	fun `summary separates activity from balances and applies corrections to past periods`() {
+		val client = login("report")
+		val settings = mapOf("enabled" to true, "usage" to "CREDIT_AND_DEBIT")
+		val types = mapOf("ICICI" to "ASSET", "Opening" to "EQUITY", "Card" to "LIABILITY",
+			"Salary" to "INCOME", "Movies" to "EXPENSE", "Goa" to "ASSET", "Food" to "EXPENSE")
+		for ((name, type) in types) {
+			client.post("accounts", settings + mapOf("name" to name, "accountType" to type), 201)
+		}
+		val ids = client.get("accounts").associate { it["name"].asString() to it["id"].asString() }
+		fun post(date: String, from: String, to: String, amount: Long) {
+			client.post("transactions", mapOf("date" to date, "amountInPaisa" to amount.toString(),
+				"creditAccountId" to ids.getValue(from), "debitAccountId" to ids.getValue(to), "description" to from), 201)
+		}
+		post("2026-11-30", "Opening", "ICICI", 5000000)
+		post("2026-12-01", "Salary", "ICICI", 1000000)
+		post("2026-12-31", "Card", "Movies", 80000)
+		post("2027-01-01", "ICICI", "Card", 80000)
+		val december = "summary?start=2026-12-01&end=2026-12-31"
+		val report = client.get(december)
+		assertEquals("1000000", report["income"].asString())
+		assertEquals("80000", report["expenses"].asString())
+		assertEquals("920000", report["savings"].asString())
+		assertEquals("6000000", report["assets"].asString())
+		assertEquals("80000", report["liabilities"].asString())
+		assertEquals("5920000", report["netWorth"].asString())
+		val lastDay = client.get("summary?start=2026-12-31&end=2026-12-31")
+		assertEquals("-80000", lastDay["savings"].asString())
+		assertEquals(report["netWorth"], lastDay["netWorth"])
+		client.send(client.request("summary?start=2027-01-02&end=2027-01-01").GET().build(), 400)
+		val january = "summary?start=2027-01-01&end=2027-01-31"
+		assertEquals("0", client.get(january)["expenses"].asString())
+		assertEquals(report["netWorth"], client.get(january)["netWorth"])
+		post("2026-12-02", "ICICI", "Goa", 100000)
+		post("2027-01-02", "Goa", "ICICI", 60000)
+		post("2026-12-03", "Movies", "Food", 1001)
+		post("2026-12-03", "Food", "Food", 5000)
+		val before = client.get("transactions")
+		val balances = client.get("balances")
+		assertEquals("80000", client.get(december)["expenses"].asString())
+		val change = settings + mapOf("accountType" to "EXPENSE", "previousType" to "ASSET", "enabled" to false)
+		val path = "accounts/${ids.getValue("Goa")}"
+		client.post(path, change, 204)
+		client.post(path, change + ("accountType" to "INCOME"), 409)
+		assertEquals(before, client.get("transactions"))
+		assertEquals(balances, client.get("balances"))
+		assertEquals("180000", client.get(december)["expenses"].asString())
+		assertEquals("-60000", client.get(january)["expenses"].asString())
+		assertEquals("120000", client.get("summary")["expenses"].asString())
+		val refund = before.single { it["description"].asString() == "Goa" }
+		val refundPath = "transactions/${refund["id"].asString()}"
+		val deletion = json.readTree(client.post("$refundPath/delete", refund, 200))
+		assertEquals("180000", client.get("summary")["expenses"].asString())
+		client.post("$refundPath/restore", deletion, 204)
+		assertEquals("120000", client.get("summary")["expenses"].asString())
+		assertEquals(180000L, client.get(december)["breakdown"].sumOf { it["amount"].asString().toLong() })
+		assertEquals("0", login("empty-report").get("summary")["expenses"].asString())
+		post("2027-02-01", "ICICI", "Food", Long.MAX_VALUE)
+		assertEquals((Long.MAX_VALUE.toBigInteger() + 120000.toBigInteger()).toString(), client.get("summary")["expenses"].asString())
 	}
 }

@@ -1,3 +1,4 @@
+import { useTheme } from './theme';
 import React, {
   createContext,
   useContext,
@@ -24,16 +25,7 @@ import BottomSheet, {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { Check, Search, X } from 'lucide-react-native';
-import {
-  Button,
-  c,
-  DateField,
-  ErrorBox,
-  Heading,
-  IconButton,
-  row,
-  T,
-} from './ui';
+import { Button, DateField, ErrorBox, Heading, IconButton, row, T } from './ui';
 import type { Range } from './model';
 
 type Option<T extends string = string> = { id: T; label: string };
@@ -132,6 +124,7 @@ function PickerSheet({
   request: Options | Dates;
   closed: () => void;
 }) {
+  const { colors } = useTheme();
   const sheet = useRef<BottomSheet>(null);
   const pending = useRef<(() => void) | null>(null);
   const { height, fontScale } = useWindowDimensions();
@@ -179,8 +172,8 @@ function PickerSheet({
       enablePanDownToClose
       enableOverDrag={false}
       backdropComponent={backdrop}
-      backgroundStyle={styles.surface}
-      handleIndicatorStyle={styles.handle}
+      backgroundStyle={{ backgroundColor: colors.paper }}
+      handleIndicatorStyle={[styles.handle, { backgroundColor: colors.muted }]}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"
@@ -218,6 +211,7 @@ function OptionList({
   finish: Finish;
   bottom: number;
 }) {
+  const { colors } = useTheme();
   const [search, setSearch] = useState('');
   const matches = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -228,13 +222,18 @@ function OptionList({
   return (
     <>
       {request.searchable && (
-        <View style={styles.search}>
-          <Search size={18} color={c.muted} />
+        <View
+          style={[
+            styles.search,
+            { backgroundColor: colors.surface, borderColor: colors.line },
+          ]}
+        >
+          <Search size={18} color={colors.muted} />
           <BottomSheetTextInput
-            style={styles.input}
+            style={[styles.input, { color: colors.ink }]}
             placeholder="Find an account"
             accessibilityLabel="Find an account"
-            placeholderTextColor={c.muted}
+            placeholderTextColor={colors.muted}
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
@@ -249,7 +248,7 @@ function OptionList({
           paddingHorizontal: 20,
           paddingBottom: bottom + 12,
         }}
-        ListEmptyComponent={<T color={c.muted}>No matching accounts.</T>}
+        ListEmptyComponent={<T color={colors.muted}>No matching accounts.</T>}
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole={
@@ -259,12 +258,14 @@ function OptionList({
             }
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.id === request.current }}
-            android_ripple={{ color: c.pale }}
-            style={styles.option}
+            android_ripple={{ color: colors.pale }}
+            style={[styles.option, { borderColor: colors.line }]}
             onPress={() => finish(() => request.select(item.index))}
           >
             <T style={styles.fill}>{item.label}</T>
-            {item.id === request.current && <Check color={c.teal} size={19} />}
+            {item.id === request.current && (
+              <Check color={colors.teal} size={19} />
+            )}
           </Pressable>
         )}
       />
@@ -326,8 +327,7 @@ function RangeForm({
 }
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  surface: { backgroundColor: c.paper },
-  handle: { backgroundColor: c.muted, width: 36 },
+  handle: { width: 36 },
   header: { paddingHorizontal: 20, paddingBottom: 8 },
   search: {
     ...row,
@@ -335,16 +335,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: c.white,
-    borderColor: c.line,
     borderWidth: 1,
   },
-  input: { flex: 1, minHeight: 46, color: c.ink, fontSize: 16 },
+  input: { flex: 1, minHeight: 46, fontSize: 16 },
   option: {
     ...row,
     minHeight: 54,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: c.line,
     paddingVertical: 10,
   },
 });

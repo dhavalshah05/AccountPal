@@ -4,14 +4,37 @@ export const uses: Record<Usage, string> = {
   CREDIT_ONLY: 'Credit only',
   DEBIT_ONLY: 'Debit only',
 };
+export const accountTypes = {
+  ASSET: 'Asset',
+  LIABILITY: 'Liability',
+  INCOME: 'Income',
+  EXPENSE: 'Expense',
+  EQUITY: 'Equity',
+};
+export type AccountType = keyof typeof accountTypes;
 export type Account = {
+  accountType: AccountType;
   id: string;
   name: string;
   usage: Usage;
   enabled: boolean;
 };
 export type Balance = { name: string; net: string };
-export type Profile = { email: string; googleId: string };
+export type Profile = {
+  email: string;
+  googleId: string;
+  setupRequired: boolean;
+};
+export type Summary = {
+  income: string;
+  expenses: string;
+  savings: string;
+  assets: string;
+  liabilities: string;
+  netWorth: string;
+  breakdown: { id: string; name: string; amount: string }[];
+  balances: Balance[];
+};
 export type Entry = {
   id: string;
   date: string;
@@ -107,6 +130,9 @@ export function money(minorUnits: string, compact = false) {
     whole.replace(/(\d)(?=(\d\d)*\d{3}$)/g, '$1,') +
     (compact && cents === '00' ? '' : '.' + cents)
   );
+}
+export function signedMoney(value: string) {
+  return (value.startsWith('-') ? '−' : '') + money(value, true);
 }
 export function side(value: string) {
   return BigInt(value) < 0n

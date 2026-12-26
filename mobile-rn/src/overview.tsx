@@ -1,14 +1,9 @@
+import { brand, useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useState } from 'react';
-import { FlatList, Pressable, View, type ViewStyle } from 'react-native';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronRight,
-  Plus,
-  SlidersHorizontal,
-  Wallet,
-} from 'lucide-react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ChevronRight, Plus, SlidersHorizontal } from 'lucide-react-native';
+import { DatedList } from './DatedList';
 import { get } from './api';
 import {
   dateLabel,
@@ -18,18 +13,20 @@ import {
   rangeLabel,
   side,
   type Balance,
+  type Summary,
+  signedMoney,
   type Ledger,
   type Page,
   type Range,
 } from './model';
 import { useWorkspace } from './navigation';
 import {
+  AccountTabs,
   BackTitle,
   Blank,
   Button,
-  c,
-  card,
   Chip,
+  content,
   ErrorBox,
   Heading,
   IconButton,
@@ -40,26 +37,51 @@ import {
   useData,
 } from './ui';
 
-export const content: ViewStyle = {
-  paddingHorizontal: 20,
-  paddingBottom: 28,
-  gap: 12,
+function byName(a: Balance, b: Balance) {
+  return a.name.localeCompare(b.name);
+}
+
+function displayedAmount(balance: Balance) {
+  const amount = BigInt(balance.net);
+  return amount < 0n ? -amount : amount;
+}
+
+function compareAmounts(a: Balance, b: Balance) {
+  const first = displayedAmount(a);
+  const second = displayedAmount(b);
+  if (first === second) return 0;
+  return first < second ? -1 : 1;
+}
+
+const balanceOrders: Record<string, (a: Balance, b: Balance) => number> = {
+  'Name A–Z': byName,
+  'Name Z–A': (a, b) => byName(b, a),
+  'Highest balance': (a, b) => compareAmounts(b, a) || byName(a, b),
+  'Lowest balance': (a, b) => compareAmounts(a, b) || byName(a, b),
 };
-const orderNames = [
-  'Name A–Z',
-  'Name Z–A',
-  'Highest balance',
-  'Lowest balance',
-];
+const orderNames = Object.keys(balanceOrders);
+
+function groupBalances(balances: Balance[]) {
+  const groups: Record<string, Balance[]> = {
+    Credit: [],
+    Debit: [],
+    Settled: [],
+  };
+  for (const balance of balances) {
+    groups[side(balance.net)].push(balance);
+  }
+  return groups;
+}
 export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
-  const colors = [c.pale, '#E6E9F6', c.peach, '#DFEDEF'];
+  const { colors } = useTheme();
+  const backgrounds = [colors.pale, colors.lavender, colors.peach, colors.aqua];
   return (
     <View
       style={{
         width: 42,
         height: 42,
         borderRadius: 14,
-        backgroundColor: colors[index % 4],
+        backgroundColor: backgrounds[index % backgrounds.length],
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -70,31 +92,107 @@ export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
     </View>
   );
 }
+function ReportRow({
+  label,
+  amount,
+  dark = false,
+}: {
+  label: string;
+  amount: string;
+  dark?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[row, reportStyles.line]}>
+      <T color={dark ? '#D4DDDE' : colors.muted} style={reportStyles.label}>
+        {label}
+      </T>
+      <T bold color={dark ? brand.onNavy : colors.ink}>
+        {signedMoney(amount)}
+      </T>
+    </View>
+  );
+}
+
+function Report({ summary, range }: { summary: Summary; range: Range }) {
+  const { colors, card } = useTheme();
+  return (
+    <View style={reportStyles.report}>
+      <View style={reportStyles.activity}>
+        <T color={brand.green} bold size={14}>
+          {rangeLabel(range)}
+        </T>
+        <T color="white" bold size={32}>
+          {signedMoney(summary.savings)}
+        </T>
+        <T color="#D4DDDE">Savings</T>
+        <View style={reportStyles.divider} />
+        <ReportRow label="Income" amount={summary.income} dark />
+        <ReportRow label="Expenses" amount={summary.expenses} dark />
+      </View>
+      <View style={[card, reportStyles.section]}>
+        <T bold size={18}>
+          Financial position
+        </T>
+        <T size={13} color={colors.muted}>
+          {range.end ? 'As of ' + dateLabel(range.end) : 'All dates'}
+        </T>
+        <ReportRow label="Assets" amount={summary.assets} />
+        <ReportRow label="Liabilities" amount={summary.liabilities} />
+        <View
+          style={[reportStyles.divider, { backgroundColor: colors.line }]}
+        />
+        <ReportRow label="Net worth" amount={summary.netWorth} />
+      </View>
+      <View style={[card, reportStyles.section]}>
+        <T bold size={18}>
+          Expenses by account
+        </T>
+        <T size={13} color={colors.muted}>
+          {rangeLabel(range)}
+        </T>
+        {summary.breakdown.length === 0 && (
+          <T color={colors.muted}>No expense accounts yet.</T>
+        )}
+        {summary.breakdown.map(item => (
+          <ReportRow key={item.id} label={item.name} amount={item.amount} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const reportStyles = StyleSheet.create({
+  line: { justifyContent: 'space-between', flexWrap: 'wrap' },
+  label: { flexShrink: 1 },
+  report: { gap: 14 },
+  activity: {
+    backgroundColor: brand.navy,
+    borderRadius: 24,
+    padding: 20,
+    gap: 12,
+  },
+  divider: { height: 1, backgroundColor: '#49556A' },
+  section: { gap: 12 },
+});
+
 export function Overview() {
+  const { colors, card } = useTheme();
   const { chooseOption, chooseRange } = usePickers();
   const nav = useWorkspace();
   const [period, periodSet] = useState('This month'),
     [range, setRange] = useState<Range>(month),
     [order, setOrder] = useState(orderNames[0]);
-  const path = query('/balances', { end: range.end });
-  const result = useData(() => get<Balance[]>(path), path + nav.revision);
-  const balances = result.data || [];
-  const sorted = balances.slice().sort((a, b) => {
-    if (order === orderNames[0]) return a.name.localeCompare(b.name);
-    if (order === orderNames[1]) return b.name.localeCompare(a.name);
-    const delta = BigInt(a.net) - BigInt(b.net);
-    return (
-      (delta < 0n ? -1 : delta > 0n ? 1 : 0) *
-        (order === orderNames[2] ? -1 : 1) || a.name.localeCompare(b.name)
-    );
-  });
-  let debit = 0n,
-    credit = 0n;
-  for (const item of balances) {
-    const n = BigInt(item.net);
-    if (n > 0n) debit += n;
-    else credit -= n;
-  }
+  const [selected, setSelected] = useState('Credit');
+  const path = query('/summary', { start: range.start, end: range.end });
+  const result = useData(() => get<Summary>(path), path + '#' + nav.revision);
+  const balances = result.data?.balances || [];
+  const groups = groupBalances(balances);
+  const sorted = groups[selected].sort(balanceOrders[order]);
+  const tabs = Object.keys(groups).map(label => ({
+    label,
+    count: groups[label].length,
+  }));
   const header = (
     <View style={{ gap: 18 }}>
       <View style={[row, { justifyContent: 'space-between' }]}>
@@ -131,38 +229,7 @@ export function Overview() {
           />
         ))}
       </View>
-      <View
-        style={{
-          backgroundColor: c.navy,
-          borderRadius: 24,
-          padding: 22,
-          gap: 17,
-        }}
-      >
-        <View style={[row, { justifyContent: 'space-between' }]}>
-          <T color={c.green} bold size={14}>
-            Closing balances
-          </T>
-          <Wallet size={21} color={c.green} />
-        </View>
-        <View>
-          <T color="white" bold size={33} style={{ letterSpacing: -1.3 }}>
-            {result.data ? money(String(debit), true) : '—'}
-          </T>
-          <T color="#D4DDDE" size={14}>
-            Debit balances
-          </T>
-        </View>
-        <View style={{ height: 1, backgroundColor: '#49556A' }} />
-        <View
-          style={[row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}
-        >
-          <T color="#D4DDDE">Credit balances</T>
-          <T bold color="white">
-            {result.data ? money(String(credit), true) : '—'}
-          </T>
-        </View>
-      </View>
+      {result.data && <Report summary={result.data} range={range} />}
       <View>
         <Heading
           title="Account balances"
@@ -181,14 +248,11 @@ export function Overview() {
             />
           }
         />
-        <T size={13} color={c.muted}>
-          {period === 'Custom'
-            ? rangeLabel(range)
-            : range.end
-            ? 'As of ' + dateLabel(range.end)
-            : 'All dates'}
+        <T size={13} color={colors.muted}>
+          {range.end ? 'As of ' + dateLabel(range.end) : 'All dates'}
         </T>
       </View>
+      <AccountTabs tabs={tabs} selected={selected} onSelect={setSelected} />
     </View>
   );
   return (
@@ -205,6 +269,8 @@ export function Overview() {
             <ErrorBox text={result.error} retry={result.retry} />
           ) : !result.data ? (
             <Loading />
+          ) : balances.length > 0 ? (
+            <Blank text={'No ' + selected.toLowerCase() + ' accounts.'} />
           ) : (
             <Blank
               text="Your ledger has no accounts yet."
@@ -234,15 +300,10 @@ export function Overview() {
             <T bold style={{ flex: 1 }}>
               {item.name}
             </T>
-            <View style={{ alignItems: 'flex-end' }}>
-              <T bold size={17}>
-                {money(item.net, true)}
-              </T>
-              <T size={12} color={c.muted}>
-                {side(item.net)}
-              </T>
-            </View>
-            <ChevronRight size={16} color={c.muted} />
+            <T bold size={17}>
+              {money(item.net, true)}
+            </T>
+            <ChevronRight size={16} color={colors.muted} />
           </Pressable>
         )}
       />
@@ -254,6 +315,7 @@ export function LedgerScreen({
 }: {
   page: Extract<Page, { kind: 'ledger' }>;
 }) {
+  const { colors, card } = useTheme();
   const nav = useWorkspace();
   const { chooseRange } = usePickers();
   const range = page.fromDashboard ? page.range : nav.totalsRange;
@@ -279,24 +341,28 @@ export function LedgerScreen({
         ]
     : [];
   return (
-    <>
-      <FlatList
-        data={ledger?.entries || []}
-        keyExtractor={r => r.id}
-        contentContainerStyle={content}
-        onRefresh={result.retry}
-        refreshing={false}
-        ListHeaderComponent={
-          <View style={{ gap: 16 }}>
-            <BackTitle title={page.name} back={nav.back} />
-            {ledger && (
-              <Tag
-                text={
-                  ledger.account.enabled ? 'Active account' : 'Disabled account'
-                }
-              />
-            )}
-            <T color={c.muted}>{rangeLabel(range)}</T>
+    <DatedList
+      entries={ledger?.entries || []}
+      onRefresh={result.retry}
+      header={
+        <View style={styles.header}>
+          <BackTitle title={page.name} back={nav.back} />
+          <View style={styles.summaryRow}>
+            <View style={styles.period}>
+              {ledger && (
+                <Tag
+                  text={
+                    ledger.account.enabled
+                      ? 'Active account'
+                      : 'Disabled account'
+                  }
+                  warm={!ledger.account.enabled}
+                />
+              )}
+              <T size={13} color={colors.muted}>
+                {rangeLabel(range)}
+              </T>
+            </View>
             {!page.fromDashboard && (
               <Button
                 label="Filter totals"
@@ -304,61 +370,88 @@ export function LedgerScreen({
                 onPress={() => chooseRange(range, nav.setTotalsRange)}
               />
             )}
-            {ledger && (
-              <View style={[card, { gap: 12 }]}>
-                {totals.map(([label, value]) => (
-                  <View
-                    key={label}
-                    style={[
-                      row,
-                      { justifyContent: 'space-between', flexWrap: 'wrap' },
-                    ]}
-                  >
-                    <T color={c.muted}>{label}</T>
-                    <T bold>
-                      {money(value)}
-                      {label.toLowerCase().includes('balance') && value !== '0'
-                        ? ' ' + side(value)
-                        : ''}
-                    </T>
-                  </View>
-                ))}
-              </View>
-            )}
-            <Heading title="Transaction history" />
           </View>
-        }
-        ListEmptyComponent={
-          result.error ? (
-            <ErrorBox text={result.error} retry={result.retry} />
-          ) : !ledger ? (
-            <Loading />
-          ) : (
-            <Blank text="No entries in this ledger view." />
-          )
-        }
-        renderItem={({ item }) => (
-          <View style={[card, { gap: 8 }]}>
-            <T bold>{item.otherAccount}</T>
-            <T color={c.muted} size={13}>
-              {dateLabel(item.date)}
+          {ledger && (
+            <View style={[card, styles.totals]}>
+              {totals.map(([label, value]) => (
+                <View key={label} style={styles.summaryRow}>
+                  <T color={colors.muted}>{label}</T>
+                  <T bold>
+                    {money(value)}
+                    {label.toLowerCase().includes('balance') && value !== '0'
+                      ? ' ' + side(value)
+                      : ''}
+                  </T>
+                </View>
+              ))}
+            </View>
+          )}
+          <Heading title="Transaction history" />
+        </View>
+      }
+      empty={
+        result.error ? (
+          <ErrorBox text={result.error} retry={result.retry} />
+        ) : !ledger ? (
+          <Loading />
+        ) : (
+          <Blank text="No entries in this ledger view." />
+        )
+      }
+      renderEntry={item => (
+        <View style={styles.posting}>
+          {item.debitInPaisa != null && (
+            <LedgerAmount amount={item.debitInPaisa} direction="Debit" />
+          )}
+          {item.creditInPaisa != null && (
+            <LedgerAmount amount={item.creditInPaisa} direction="Credit" />
+          )}
+          <T size={14}>{item.otherAccount}</T>
+          {!!item.description && (
+            <T size={14} color={colors.muted}>
+              {item.description}
             </T>
-            {item.debitInPaisa != null && (
-              <View style={row}>
-                <ArrowDownLeft size={16} color={c.teal} />
-                <T>Debit · {money(item.debitInPaisa)}</T>
-              </View>
-            )}
-            {item.creditInPaisa != null && (
-              <View style={row}>
-                <ArrowUpRight size={16} color={c.amber} />
-                <T>Credit · {money(item.creditInPaisa)}</T>
-              </View>
-            )}
-            {!!item.description && <T color={c.muted}>{item.description}</T>}
-          </View>
-        )}
-      />
-    </>
+          )}
+        </View>
+      )}
+    />
   );
 }
+
+function LedgerAmount({
+  amount,
+  direction,
+}: {
+  amount: string;
+  direction: 'Credit' | 'Debit';
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.amount}>
+      <T bold size={18}>
+        {money(amount)}
+      </T>
+      <T
+        bold
+        size={12}
+        color={direction === 'Debit' ? colors.teal : colors.amber}
+      >
+        {direction}
+      </T>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { gap: 12 },
+  summaryRow: {
+    ...row,
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    rowGap: 4,
+  },
+  period: { flexGrow: 1, flexBasis: 150, gap: 4 },
+  totals: { gap: 6, paddingVertical: 12 },
+  posting: { flex: 1, gap: 2 },
+  amount: { ...row, flexWrap: 'wrap', rowGap: 2 },
+});

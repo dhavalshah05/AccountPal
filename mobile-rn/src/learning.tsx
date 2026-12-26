@@ -1,14 +1,13 @@
+import { brand, useTheme } from './theme';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { BrainCircuit, Pause, Play, RotateCcw } from 'lucide-react-native';
 import NativeLedger from '../specs/NativeLedger';
 import { useWorkspace } from './navigation';
-import { content } from './overview';
 import {
   BackTitle,
   Button,
-  c,
-  card,
+  content,
   Chip,
   ErrorBox,
   Loading,
@@ -80,12 +79,13 @@ const missed = (example: Example) =>
   example.firstScore >= 0.5 !== example.expense;
 
 function Stat({ label, value }: { label: string; value: string | number }) {
+  const { colors } = useTheme();
   return (
     <View style={styles.flex}>
       <T size={22} bold>
         {value}
       </T>
-      <T color={c.muted} size={12}>
+      <T color={colors.muted} size={12}>
         {label}
       </T>
     </View>
@@ -104,24 +104,25 @@ function Performance({ metrics }: { metrics: Metrics }) {
 }
 
 function Progress({ data }: { data: Summary }) {
+  const { colors, card } = useTheme();
   const latest = data.examples[0];
   const expenses = data.examples.filter(item => item.expense);
   const recognized = expenses.filter(item => item.firstScore >= 0.5).length;
   return (
     <>
       {latest && (
-        <View style={styles.panel}>
+        <View style={[card, styles.panel]}>
           <T bold>Latest share · {version(latest.version)}</T>
-          <T color={c.muted}>{latest.pattern}</T>
+          <T color={colors.muted}>{latest.pattern}</T>
           <T bold size={17}>
             {judgment(latest.score)}
           </T>
-          <T size={13} color={c.muted}>
+          <T size={13} color={colors.muted}>
             Scored before learning · {date(latest.time)}
           </T>
         </View>
       )}
-      <View style={styles.panel}>
+      <View style={[card, styles.panel]}>
         <T bold size={17}>
           Your messages
         </T>
@@ -133,7 +134,7 @@ function Progress({ data }: { data: Summary }) {
             value={data.examples.length - expenses.length}
           />
         </View>
-        <T color={c.muted}>
+        <T color={colors.muted}>
           {expenses.length
             ? 'Recognized ' +
               recognized +
@@ -142,22 +143,22 @@ function Progress({ data }: { data: Summary }) {
               ' expense formats the first time they appeared.'
             : 'Share an expense to record the first prediction.'}
         </T>
-        <T size={13} color={c.muted}>
+        <T size={13} color={colors.muted}>
           Each new format starts as an expense. Correct a label in Review.
           Repeated formats count once for training.
         </T>
       </View>
-      <View style={styles.panel}>
+      <View style={[card, styles.panel]}>
         <T bold size={17}>
           Synthetic test messages
         </T>
         <Performance metrics={data.test} />
-        <T color={c.muted} size={13}>
+        <T color={colors.muted} size={13}>
           {data.test.found + data.test.missed} expenses · {data.test.other}{' '}
           other messages. These results measure the active model on held-out
           examples, not your inbox.
         </T>
-        <T color={c.muted} size={13}>
+        <T color={colors.muted} size={13}>
           Starter training set · {data.seedExpenses} expenses and{' '}
           {data.seedOthers} other messages.
         </T>
@@ -173,6 +174,7 @@ function Review({
   data: Summary;
   correct: (example: Example) => void;
 }) {
+  const { colors, card } = useTheme();
   const [mistakes, setMistakes] = useState(true);
   const [limit, setLimit] = useState(10);
   const items = mistakes ? data.examples.filter(missed) : data.examples;
@@ -190,24 +192,26 @@ function Review({
           onPress={() => setMistakes(false)}
         />
       </View>
-      <T color={c.muted}>
+      <T color={colors.muted}>
         Corrections apply to every message with the same masked format. They
         only affect local training.
       </T>
       {!items.length && <T>No formats to review here.</T>}
       {items.slice(0, limit).map(item => (
-        <View key={item.id} style={styles.panel}>
+        <View key={item.id} style={[card, styles.panel]}>
           <View style={row}>
             <Tag
               warm={!item.expense}
               text={item.expense ? 'Expense' : 'Other'}
             />
-            <T color={c.muted} size={13}>
+            <T color={colors.muted} size={13}>
               {item.count} shared{item.pending ? ' · Pending' : ''}
             </T>
           </View>
           <T bold>{item.pattern}</T>
-          <T color={c.muted}>First prediction · {judgment(item.firstScore)}</T>
+          <T color={colors.muted}>
+            First prediction · {judgment(item.firstScore)}
+          </T>
           <Button
             label={item.expense ? 'Mark as other' : 'Mark as expense'}
             tone="light"
@@ -227,9 +231,10 @@ function Review({
 }
 
 function History({ data }: { data: Summary }) {
+  const { colors, card } = useTheme();
   return (
     <>
-      <T color={c.muted}>
+      <T color={colors.muted}>
         Each run compares both models on the same synthetic validation set. More
         errors or more OTPs marked as expenses disqualify a candidate.
       </T>
@@ -238,7 +243,7 @@ function History({ data }: { data: Summary }) {
         .slice()
         .reverse()
         .map(run => (
-          <View key={run.version} style={styles.panel}>
+          <View key={run.version} style={[card, styles.panel]}>
             <View style={row}>
               <T bold size={18}>
                 {version(run.version)}
@@ -253,11 +258,11 @@ function History({ data }: { data: Summary }) {
                 }
                 warm={!run.accepted}
               />
-              <T color={c.muted} size={13}>
+              <T color={colors.muted} size={13}>
                 {run.formats} formats
               </T>
             </View>
-            <T color={c.muted} size={13}>
+            <T color={colors.muted} size={13}>
               {date(run.time)}
             </T>
             <Performance metrics={run.metrics} />
@@ -268,6 +273,7 @@ function History({ data }: { data: Summary }) {
 }
 
 export function LearningScreen() {
+  const { colors, card } = useTheme();
   const { back, profile } = useWorkspace();
   const [data, setData] = useState<Summary>();
   const [tab, setTab] = useState<Tab>('Progress');
@@ -328,12 +334,12 @@ export function LearningScreen() {
         <>
           <View style={styles.hero}>
             <View style={row}>
-              <BrainCircuit size={24} color={c.green} />
-              <T color={c.white} bold size={18} style={styles.flex}>
+              <BrainCircuit size={24} color={brand.green} />
+              <T color={brand.onNavy} bold size={18} style={styles.flex}>
                 {version(data.active)} · {data.paused ? 'Paused' : 'Learning'}
               </T>
             </View>
-            <T color={c.white}>
+            <T color={brand.onNavy}>
               On-device logistic regression. Predictions never block or send
               messages.
             </T>
@@ -350,11 +356,11 @@ export function LearningScreen() {
                 ]}
               />
             </View>
-            <T color={c.green} bold>
+            <T color={brand.green} bold>
               {data.pending} / {data.batchSize} formats toward the next run
             </T>
             {last && (
-              <T color={c.white} size={13}>
+              <T color={brand.onNavy} size={13}>
                 Last run · {date(last.time)}
                 {last.accepted ? '' : ' · Rejected'}
               </T>
@@ -382,7 +388,7 @@ export function LearningScreen() {
             </View>
           </View>
           {data.captureFailed && (
-            <T color={c.red}>
+            <T color={colors.red}>
               A share could not be saved for learning. The upload queue is
               separate.
             </T>
@@ -410,15 +416,15 @@ export function LearningScreen() {
             />
           )}
           {tab === 'Test SMS' && (
-            <View style={styles.panel}>
+            <View style={[card, styles.panel]}>
               <T bold>Test the active model</T>
-              <T color={c.muted}>
+              <T color={colors.muted}>
                 This test stays on your phone and doesn’t train the model.
               </T>
               <TextInput
                 accessibilityLabel="SMS to test"
                 placeholder="Paste an SMS"
-                placeholderTextColor={c.muted}
+                placeholderTextColor={colors.muted}
                 multiline
                 editable={!busy}
                 value={text}
@@ -429,7 +435,10 @@ export function LearningScreen() {
                 autoCorrect={false}
                 autoComplete="off"
                 importantForAutofill="noExcludeDescendants"
-                style={styles.input}
+                style={[
+                  styles.input,
+                  { borderColor: colors.line, color: colors.ink },
+                ]}
               />
               {!!text.trim() && (
                 <Button
@@ -439,7 +448,7 @@ export function LearningScreen() {
                 />
               )}
               {prediction !== undefined && (
-                <T bold color={c.teal}>
+                <T bold color={colors.teal}>
                   {judgment(prediction)}
                 </T>
               )}
@@ -461,8 +470,8 @@ export function LearningScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: c.navy, borderRadius: 22, padding: 20, gap: 14 },
-  panel: { ...card, gap: 12 },
+  hero: { backgroundColor: brand.navy, borderRadius: 22, padding: 20, gap: 14 },
+  panel: { gap: 12 },
   flex: { flex: 1 },
   track: {
     height: 7,
@@ -470,15 +479,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     overflow: 'hidden',
   },
-  fill: { backgroundColor: c.green, height: 7, borderRadius: 6 },
+  fill: { backgroundColor: brand.green, height: 7, borderRadius: 6 },
   input: {
     minHeight: 100,
     padding: 12,
     borderRadius: 12,
-    borderColor: c.line,
     borderWidth: 1,
     textAlignVertical: 'top',
-    color: c.ink,
     fontSize: 16,
   },
 });
