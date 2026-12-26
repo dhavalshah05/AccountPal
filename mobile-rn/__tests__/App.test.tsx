@@ -12,6 +12,7 @@ import App from '../App';
 import { Entries } from '../src/entries';
 import { Inbox } from '../src/inbox';
 import { StickyDateHeader } from '../src/DatedList';
+import { BreakdownScreen } from '../src/breakdown';
 import { LedgerScreen } from '../src/overview';
 import { ThemeProvider } from '../src/theme';
 import NativeLedger from '../specs/NativeLedger';
@@ -175,9 +176,11 @@ async function openLedgerApp(data: Record<string, unknown>) {
     if (path === '/profile')
       return response({ email: 'demo@example.test', googleId: 'demo' });
     if (path.startsWith('/summary'))
-      return response({ ...summary, balances: data.balances || [] });
+      return response(
+        data.summary || { ...summary, balances: data.balances || [] },
+      );
     if (path === '/accounts') return response(data.accounts);
-    if (path === '/transactions') return response(data.entries);
+    if (path.startsWith('/transactions')) return response(data.entries);
     if (path.startsWith('/ledger?')) return response(data.ledger);
     throw Error(path);
   });
@@ -967,5 +970,206 @@ test('a type correction requires confirmation and sends the previous type', asyn
     },
   ]);
   dialog.mockRestore();
+  await act(async () => app.unmount());
+});
+
+const reportAccounts = [
+  wallet,
+  {
+    ...wallet,
+    id: 'family',
+    name: 'Family',
+    accountType: 'EXPENSE',
+    enabled: false,
+  },
+  { ...wallet, id: 'salary', name: 'Salary', accountType: 'INCOME' },
+  { ...wallet, id: 'card', name: 'Card', accountType: 'LIABILITY' },
+  { ...wallet, id: 'opening', name: 'Opening', accountType: 'EQUITY' },
+];
+
+const reportFixture = {
+  accounts: reportAccounts,
+  summary: {
+    ...summary,
+    income: '100000',
+    expenses: '37550',
+    assets: '250000',
+    liabilities: '42550',
+    netWorth: '207450',
+    savings: '62450',
+    balances: [
+      { name: 'Wallet', net: '250000' },
+      { name: 'Card', net: '-42550' },
+      { name: 'Family', net: '37550' },
+      { name: 'Opening', net: '-145000' },
+      { name: 'Salary', net: '-100000' },
+    ],
+    breakdown: [{ id: 'family', name: 'Family', amount: '37550' }],
+  },
+  entries: [
+    {
+      creditAccountId: 'salary',
+      debitAccountId: 'wallet',
+      amountInPaisa: '110000',
+    },
+    {
+      creditAccountId: 'wallet',
+      debitAccountId: 'salary',
+      amountInPaisa: '10000',
+    },
+    {
+      creditAccountId: 'card',
+      debitAccountId: 'family',
+      amountInPaisa: '42550',
+    },
+    {
+      creditAccountId: 'family',
+      debitAccountId: 'wallet',
+      amountInPaisa: '5000',
+    },
+  ],
+};
+
+function visibleBreakdown(app: Renderer.ReactTestRenderer) {
+  return app.root
+    .findByType(BreakdownScreen)
+    .findAllByType(T)
+    .map(node => node.props.children);
+}
+
+test('income and expenses explain both directions and drill into the selected period', async () => {
+  const app = await openLedgerApp(reportFixture);
+  const { start, end } = month();
+  await pressRow(app, 'Income');
+  expect(visibleBreakdown(app)).toEqual(
+    expect.arrayContaining([
+      'Salary',
+      '₹1,000',
+      '₹1,100 credited − ₹100 debited',
+    ]),
+  );
+  expect(visibleBreakdown(app)).not.toContain('Family');
+  await pressLabel(app, 'Back');
+  await pressRow(app, 'Expenses');
+  expect(visibleBreakdown(app)).toEqual(
+    expect.arrayContaining([
+      'Family',
+      '₹375.50',
+      '₹425.50 debited − ₹50 credited',
+    ]),
+  );
+  await pressRow(app, 'Family');
+  expect(request.mock.calls.map(call => call[1])).toEqual(
+    expect.arrayContaining([
+      '/transactions?start=' + start + '&end=' + end,
+      '/ledger?account=Family&start=' +
+        start +
+        '&end=' +
+        end +
+        '&filterHistory=true',
+    ]),
+  );
+  await pressLabel(app, 'Back');
+  expect(visibleBreakdown(app)).toContain('Family');
+  await pressLabel(app, 'Back');
+  expect(app.root.findAllByType(BreakdownScreen)).toHaveLength(0);
+  expect(request.mock.calls.every(call => call[0] === 'GET')).toBe(true);
+  await act(async () => app.unmount());
+});
+
+test('asset, liability and net worth screens use closing balances through the end date', async () => {
+  const app = await openLedgerApp(reportFixture);
+  await pressRow(app, 'Assets');
+  expect(visibleBreakdown(app)).toEqual(
+    expect.arrayContaining(['Wallet', '₹2,500']),
+  );
+  expect(visibleBreakdown(app)).not.toContain('Card');
+  await pressLabel(app, 'Back');
+  await pressRow(app, 'Liabilities');
+  expect(visibleBreakdown(app)).toEqual(
+    expect.arrayContaining(['Card', '₹425.50']),
+  );
+  expect(visibleBreakdown(app)).not.toContain('Wallet');
+  await pressLabel(app, 'Back');
+  await pressRow(app, 'Net worth');
+  const text = visibleBreakdown(app);
+  expect(text).toEqual(
+    expect.arrayContaining(['₹2,074.50', '₹2,500 − ₹425.50', 'Wallet', 'Card']),
+  );
+  expect(text).not.toContain('Opening');
+  expect(text).not.toContain('Salary');
+  const card = app.root
+    .findByType(BreakdownScreen)
+    .findAllByProps({ accessibilityHint: 'Open account ledger' })
+    .find(
+      node =>
+        node.props.onPress && node.findAllByProps({ children: 'Card' }).length,
+    );
+  await act(async () => card!.props.onPress());
+  const paths = request.mock.calls.map(call => call[1]);
+  expect(paths).toContain(
+    '/ledger?account=Card&end=' + month().end + '&filterHistory=true',
+  );
+  expect(paths.some(path => path.startsWith('/transactions'))).toBe(false);
+  await act(async () => app.unmount());
+});
+
+test('lifetime refunds stay negative and exact for amounts above the safe integer limit', async () => {
+  const app = await openLedgerApp({
+    ...reportFixture,
+    summary: { ...reportFixture.summary, expenses: '-60125' },
+    entries: [
+      {
+        creditAccountId: 'family',
+        debitAccountId: 'wallet',
+        amountInPaisa: '9007199254740993',
+      },
+      {
+        creditAccountId: 'wallet',
+        debitAccountId: 'family',
+        amountInPaisa: '9007199254680868',
+      },
+    ],
+  });
+  await pressRow(app, 'Lifetime');
+  await pressRow(app, 'Expenses');
+  expect(visibleBreakdown(app)).toEqual(
+    expect.arrayContaining(['All dates', 'Family', '−₹601.25']),
+  );
+  expect(request.mock.calls.map(call => call[1])).toContain('/transactions');
+  await act(async () => app.unmount());
+});
+
+test('inconsistent totals offer a refresh instead of a misleading breakdown', async () => {
+  const app = await openLedgerApp({ ...reportFixture, entries: [] });
+  await pressRow(app, 'Expenses');
+  expect(visibleBreakdown(app)).not.toContain('Family');
+  await pressRow(app, 'Refresh Overview');
+  expect(app.root.findAllByType(BreakdownScreen)).toHaveLength(0);
+  await act(async () => app.unmount());
+});
+
+test('empty accounts and no activity do not invent a contribution', async () => {
+  const app = await openLedgerApp({
+    accounts: [],
+    entries: [],
+    summary: {
+      income: '0',
+      expenses: '0',
+      savings: '0',
+      assets: '0',
+      liabilities: '0',
+      netWorth: '0',
+      balances: [],
+      breakdown: [],
+    },
+  });
+  await pressRow(app, 'Income');
+  expect(visibleBreakdown(app)).toContain('No entries in this period.');
+  await pressLabel(app, 'Back');
+  await pressRow(app, 'Net worth');
+  expect(
+    visibleBreakdown(app).filter(text => text === 'No accounts in this group.'),
+  ).toHaveLength(2);
   await act(async () => app.unmount());
 });

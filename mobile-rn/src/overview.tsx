@@ -12,6 +12,8 @@ import {
   query,
   rangeLabel,
   side,
+  metricLabels,
+  type Metric,
   type Balance,
   type Summary,
   signedMoney,
@@ -96,26 +98,58 @@ function ReportRow({
   label,
   amount,
   dark = false,
+  onPress,
 }: {
   label: string;
   amount: string;
   dark?: boolean;
+  onPress?: () => void;
 }) {
   const { colors } = useTheme();
-  return (
+  const value = signedMoney(amount);
+  const line = (
     <View style={[row, reportStyles.line]}>
       <T color={dark ? '#D4DDDE' : colors.muted} style={reportStyles.label}>
         {label}
       </T>
       <T bold color={dark ? brand.onNavy : colors.ink}>
-        {signedMoney(amount)}
+        {value}
       </T>
+      {onPress && (
+        <ChevronRight size={17} color={dark ? brand.green : colors.muted} />
+      )}
     </View>
+  );
+  if (!onPress) return line;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label + ', ' + value}
+      accessibilityHint="View calculation by account"
+      style={({ pressed }) => [
+        reportStyles.link,
+        pressed && reportStyles.pressed,
+      ]}
+      onPress={onPress}
+    >
+      {line}
+    </Pressable>
   );
 }
 
 function Report({ summary, range }: { summary: Summary; range: Range }) {
   const { colors, card } = useTheme();
+  const nav = useWorkspace();
+  function metricRow(metric: Metric) {
+    return (
+      <ReportRow
+        label={metricLabels[metric]}
+        amount={summary[metric]}
+        dark={metric === 'income' || metric === 'expenses'}
+        onPress={() => nav.open({ kind: 'breakdown', metric, range, summary })}
+      />
+    );
+  }
   return (
     <View style={reportStyles.report}>
       <View style={reportStyles.activity}>
@@ -127,8 +161,10 @@ function Report({ summary, range }: { summary: Summary; range: Range }) {
         </T>
         <T color="#D4DDDE">Savings</T>
         <View style={reportStyles.divider} />
-        <ReportRow label="Income" amount={summary.income} dark />
-        <ReportRow label="Expenses" amount={summary.expenses} dark />
+        <View>
+          {metricRow('income')}
+          {metricRow('expenses')}
+        </View>
       </View>
       <View style={[card, reportStyles.section]}>
         <T bold size={18}>
@@ -137,12 +173,14 @@ function Report({ summary, range }: { summary: Summary; range: Range }) {
         <T size={13} color={colors.muted}>
           {range.end ? 'As of ' + dateLabel(range.end) : 'All dates'}
         </T>
-        <ReportRow label="Assets" amount={summary.assets} />
-        <ReportRow label="Liabilities" amount={summary.liabilities} />
+        <View>
+          {metricRow('assets')}
+          {metricRow('liabilities')}
+        </View>
         <View
           style={[reportStyles.divider, { backgroundColor: colors.line }]}
         />
-        <ReportRow label="Net worth" amount={summary.netWorth} />
+        {metricRow('netWorth')}
       </View>
       <View style={[card, reportStyles.section]}>
         <T bold size={18}>
@@ -164,7 +202,9 @@ function Report({ summary, range }: { summary: Summary; range: Range }) {
 
 const reportStyles = StyleSheet.create({
   line: { justifyContent: 'space-between', flexWrap: 'wrap' },
-  label: { flexShrink: 1 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  label: { flex: 1, minWidth: 86 },
   report: { gap: 14 },
   activity: {
     backgroundColor: brand.navy,

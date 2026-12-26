@@ -41,6 +41,7 @@ import { LearningScreen } from './src/learning';
 import { Entries } from './src/entries';
 import { AccountForm, EntryForm } from './src/forms';
 import { WorkspaceContext } from './src/navigation';
+import { BreakdownScreen } from './src/breakdown';
 import { LedgerScreen, Overview } from './src/overview';
 import {
   Brand,
@@ -356,6 +357,7 @@ function Workspace({
           </View>
         ))}
         {page?.kind === 'learning' && <LearningScreen />}
+        {page?.kind === 'breakdown' && <BreakdownScreen page={page} />}
         {page?.kind === 'ledger' && <LedgerScreen page={page} />}
         {page?.kind === 'account' && <AccountForm account={page.account} />}
         {page?.kind === 'entry' && (

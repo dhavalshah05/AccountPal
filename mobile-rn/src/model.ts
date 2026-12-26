@@ -64,7 +64,21 @@ export type Ledger = {
 };
 export type Range = { start?: string; end?: string };
 export type Tab = 'Overview' | 'Entries' | 'Inbox' | 'Accounts' | 'Profile';
+export type Metric =
+  | 'income'
+  | 'expenses'
+  | 'assets'
+  | 'liabilities'
+  | 'netWorth';
+export const metricLabels: Record<Metric, string> = {
+  income: 'Income',
+  expenses: 'Expenses',
+  assets: 'Assets',
+  liabilities: 'Liabilities',
+  netWorth: 'Net worth',
+};
 export type Page =
+  | { kind: 'breakdown'; metric: Metric; range: Range; summary: Summary }
   | { kind: 'learning' }
   | { kind: 'ledger'; name: string; range: Range; fromDashboard: boolean }
   | { kind: 'account'; account?: Account }
