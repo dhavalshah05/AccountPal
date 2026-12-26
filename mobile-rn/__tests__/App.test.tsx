@@ -229,8 +229,12 @@ async function pressLabel(app: Renderer.ReactTestRenderer, label: string) {
   await act(async () => button.props.onPress());
 }
 
-async function pressRow(app: Renderer.ReactTestRenderer, text: string) {
-  const button = app.root
+async function pressRow(
+  app: Renderer.ReactTestRenderer,
+  text: string,
+  screen = app.root,
+) {
+  const button = screen
     .findAllByProps({ accessibilityRole: 'button' })
     .find(
       node =>
@@ -1128,6 +1132,36 @@ function visibleBreakdown(app: Renderer.ReactTestRenderer) {
     .map(node => node.props.children);
 }
 
+test('Overview expense accounts open the same dated ledger as Balances', async () => {
+  const app = await openLedgerApp({
+    summary,
+    balances: [{ name: 'Goa', net: '-60000' }],
+  });
+  await pressLabel(app, 'Overview');
+  await pressRow(app, 'Goa', app.root.findByType(Overview));
+  const page = app.root.findByType(LedgerScreen).props.page;
+  expect(page).toEqual({
+    kind: 'ledger',
+    name: 'Goa',
+    range: month(),
+    fromDashboard: true,
+  });
+  expect(app.root.findAllByType(BreakdownScreen)).toHaveLength(0);
+  await pressLabel(app, 'Back');
+  await pressLabel(app, 'Balances');
+  await pressRow(app, 'Goa', app.root.findByType(Balances));
+  expect(app.root.findByType(LedgerScreen).props.page).toEqual(page);
+  await pressLabel(app, 'Back');
+  await pressLabel(app, 'Overview');
+  const overview = app.root.findByType(Overview);
+  await pressRow(app, 'Lifetime', overview);
+  await pressRow(app, 'Goa', overview);
+  expect(request.mock.calls.map(call => call[1])).toContain(
+    '/ledger?account=Goa&filterHistory=true',
+  );
+  await act(async () => app.unmount());
+});
+
 test('income and expenses explain both directions and drill into the selected period', async () => {
   const app = await openReportApp(reportFixture);
   const { start, end } = month();
@@ -1149,7 +1183,7 @@ test('income and expenses explain both directions and drill into the selected pe
       '₹425.50 debited − ₹50 credited',
     ]),
   );
-  await pressRow(app, 'Family');
+  await pressRow(app, 'Family', app.root.findByType(BreakdownScreen));
   expect(request.mock.calls.map(call => call[1])).toEqual(
     expect.arrayContaining([
       '/transactions?start=' + start + '&end=' + end,
@@ -1189,14 +1223,7 @@ test('asset, liability and net worth screens use closing balances through the en
   );
   expect(text).not.toContain('Opening');
   expect(text).not.toContain('Salary');
-  const card = app.root
-    .findByType(BreakdownScreen)
-    .findAllByProps({ accessibilityHint: 'Open account ledger' })
-    .find(
-      node =>
-        node.props.onPress && node.findAllByProps({ children: 'Card' }).length,
-    );
-  await act(async () => card!.props.onPress());
+  await pressRow(app, 'Card', app.root.findByType(BreakdownScreen));
   const paths = request.mock.calls.map(call => call[1]);
   expect(paths).toContain(
     '/ledger?account=Card&end=' + month().end + '&filterHistory=true',

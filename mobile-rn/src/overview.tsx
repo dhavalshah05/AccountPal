@@ -102,16 +102,22 @@ export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
     </View>
   );
 }
+function dashboardLedger(name: string, range: Range): Page {
+  return { kind: 'ledger', name, fromDashboard: true, range };
+}
+
 function ReportRow({
   label,
   amount,
   dark = false,
+  hint,
   onPress,
 }: {
   label: string;
   amount: string;
   dark?: boolean;
-  onPress?: () => void;
+  hint: string;
+  onPress: () => void;
 }) {
   const { colors } = useTheme();
   const value = signedMoney(amount);
@@ -123,17 +129,14 @@ function ReportRow({
       <T bold color={dark ? brand.onNavy : colors.ink}>
         {value}
       </T>
-      {onPress && (
-        <ChevronRight size={17} color={dark ? brand.green : colors.muted} />
-      )}
+      <ChevronRight size={17} color={dark ? brand.green : colors.muted} />
     </View>
   );
-  if (!onPress) return line;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label + ', ' + value}
-      accessibilityHint="View calculation by account"
+      accessibilityHint={hint}
       style={({ pressed }) => [
         reportStyles.link,
         pressed && reportStyles.pressed,
@@ -153,6 +156,7 @@ function Report({ summary, range }: { summary: Summary; range: Range }) {
       <ReportRow
         label={metricLabels[metric]}
         amount={summary[metric]}
+        hint="View calculation by account"
         dark={metric === 'income' || metric === 'expenses'}
         onPress={() => nav.open({ kind: 'breakdown', metric, range, summary })}
       />
@@ -201,7 +205,13 @@ function Report({ summary, range }: { summary: Summary; range: Range }) {
           <T color={colors.muted}>No expense accounts yet.</T>
         )}
         {[...summary.breakdown].sort(highestExpenseFirst).map(item => (
-          <ReportRow key={item.id} label={item.name} amount={item.amount} />
+          <ReportRow
+            key={item.id}
+            label={item.name}
+            amount={item.amount}
+            hint="Open account ledger"
+            onPress={() => nav.open(dashboardLedger(item.name, range))}
+          />
         ))}
       </View>
     </View>
@@ -362,14 +372,7 @@ export function Balances({ period }: ReportProps) {
       renderItem={({ item, index }) => (
         <Pressable
           accessibilityRole="button"
-          onPress={() =>
-            nav.open({
-              kind: 'ledger',
-              name: item.name,
-              fromDashboard: true,
-              range,
-            })
-          }
+          onPress={() => nav.open(dashboardLedger(item.name, range))}
           style={[card, row]}
         >
           <Avatar name={item.name} index={index} />
