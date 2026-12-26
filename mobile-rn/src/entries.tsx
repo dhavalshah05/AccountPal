@@ -1,8 +1,7 @@
 import { useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
-import NativeLedger from '../specs/NativeLedger';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { DatedList, entryCount } from './DatedList';
 import {
   CalendarDays,
@@ -14,7 +13,6 @@ import {
 import { get, save } from './api';
 import {
   dateLabel,
-  decimal,
   money,
   query,
   rangeLabel,
@@ -33,36 +31,6 @@ import {
   T,
   useData,
 } from './ui';
-
-function explainSplitwiseAccess() {
-  Alert.alert(
-    'Allow Splitwise autofill?',
-    'When you tap Share to Splitwise, AccountPal uses Android Accessibility to read the blank Splitwise form, select INR and the entry date, and fill the amount and description. This happens on your phone. You choose who to split with and tap Save in Splitwise.\n\nEnable Splitwise autofill under Installed apps or Downloaded apps, then return here and share again.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Open settings',
-        onPress: () =>
-          Linking.sendIntent('android.settings.ACCESSIBILITY_SETTINGS').catch(
-            () => Alert.alert('Open Settings → Accessibility on your phone.'),
-          ),
-      },
-    ],
-  );
-}
-
-async function shareToSplitwise(entry: Entry) {
-  try {
-    const opened = await NativeLedger.shareToSplitwise(
-      entry.description,
-      decimal(entry.amountInPaisa),
-      entry.date,
-    );
-    if (!opened) explainSplitwiseAccess();
-  } catch (error) {
-    Alert.alert('Could not open Splitwise', errorMessage(error));
-  }
-}
 
 export function Entries() {
   const { colors, card } = useTheme();
@@ -119,18 +87,11 @@ export function Entries() {
       'Entry actions',
       [
         { id: 'edit', label: 'Edit entry' },
-        { id: 'splitwise', label: 'Share to Splitwise' },
         { id: 'delete', label: 'Delete entry' },
       ],
       id => {
-        switch (id) {
-          case 'edit':
-            return nav.open({ kind: 'entry', entry });
-          case 'splitwise':
-            return shareToSplitwise(entry);
-          case 'delete':
-            return confirm(entry);
-        }
+        if (id === 'edit') nav.open({ kind: 'entry', entry });
+        else confirm(entry);
       },
     );
   }
