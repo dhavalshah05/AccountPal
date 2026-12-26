@@ -151,7 +151,13 @@ test('restored session starts on Entries and separates reports, balances and acc
   ]);
   expect(tabs[0].props.accessibilityState.selected).toBe(true);
   expect(app.root.findAllByType(Overview)).toHaveLength(0);
+  await pressRow(app, 'New entry');
+  expect(screenText(app)).toContain('Save entry');
+  await pressLabel(app, 'Back');
   await pressLabel(app, 'Overview');
+  expect(
+    app.root.findByType(Overview).findAllByProps({ label: 'New entry' }),
+  ).toHaveLength(0);
   expect(screenText(app)).toEqual(
     expect.arrayContaining([
       'Savings',

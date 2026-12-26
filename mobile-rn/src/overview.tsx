@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { ChevronRight, Plus, SlidersHorizontal } from 'lucide-react-native';
+import { ChevronRight, SlidersHorizontal } from 'lucide-react-native';
 import { DatedList } from './DatedList';
 import { get } from './api';
 import { highestExpenseFirst } from './breakdownData';
@@ -273,16 +273,9 @@ export function Overview({ period }: ReportProps) {
         <RefreshControl refreshing={false} onRefresh={result.retry} />
       }
     >
-      <View style={[row, { justifyContent: 'space-between' }]}>
-        <T bold size={32}>
-          Overview
-        </T>
-        <Button
-          label="New entry"
-          icon={Plus}
-          onPress={() => nav.open({ kind: 'entry' })}
-        />
-      </View>
+      <T bold size={32}>
+        Overview
+      </T>
       {period.controls}
       {result.error ? (
         <ErrorBox text={result.error} retry={result.retry} />
