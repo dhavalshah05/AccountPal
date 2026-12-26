@@ -5,6 +5,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { ChevronRight, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { DatedList } from './DatedList';
 import { get } from './api';
+import { highestExpenseFirst } from './breakdownData';
 import {
   dateLabel,
   money,
@@ -192,7 +193,7 @@ function Report({ summary, range }: { summary: Summary; range: Range }) {
         {summary.breakdown.length === 0 && (
           <T color={colors.muted}>No expense accounts yet.</T>
         )}
-        {summary.breakdown.map(item => (
+        {[...summary.breakdown].sort(highestExpenseFirst).map(item => (
           <ReportRow key={item.id} label={item.name} amount={item.amount} />
         ))}
       </View>

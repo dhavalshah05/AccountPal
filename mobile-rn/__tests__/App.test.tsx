@@ -1173,3 +1173,50 @@ test('empty accounts and no activity do not invent a contribution', async () => 
   ).toHaveLength(2);
   await act(async () => app.unmount());
 });
+
+test('both expense lists show highest net spending first and refunds last', async () => {
+  const breakdown = [
+    { id: 'trip', name: 'Trip', amount: '950' },
+    { id: 'refund', name: 'Refunds', amount: '-5000' },
+    { id: 'even', name: 'Even', amount: '0' },
+    { id: 'food', name: 'Food', amount: '950' },
+    { id: 'bills', name: 'Bills', amount: '1001' },
+  ];
+  const accounts = breakdown.map(({ id, name }) => ({
+    ...wallet,
+    id,
+    name,
+    accountType: 'EXPENSE',
+  }));
+  const entries = breakdown
+    .map(({ id, amount }) => ({
+      creditAccountId: amount.startsWith('-') ? id : wallet.id,
+      debitAccountId: amount.startsWith('-') ? wallet.id : id,
+      amountInPaisa: amount.replace('-', ''),
+    }))
+    .filter(entry => entry.amountInPaisa !== '0');
+  const app = await openLedgerApp({
+    accounts: [wallet, ...accounts],
+    summary: { ...summary, expenses: '-2099', breakdown },
+    entries,
+  });
+  const names = breakdown.map(item => item.name);
+  const accountNames = (text: unknown[]) =>
+    text.filter(value => names.includes(String(value)));
+  expect(accountNames(screenText(app))).toEqual([
+    'Bills',
+    'Food',
+    'Trip',
+    'Even',
+    'Refunds',
+  ]);
+  await pressRow(app, 'Expenses');
+  expect(accountNames(visibleBreakdown(app))).toEqual([
+    'Bills',
+    'Food',
+    'Trip',
+    'Refunds',
+  ]);
+  expect(visibleBreakdown(app)).toContain('−₹20.99');
+  await act(async () => app.unmount());
+});

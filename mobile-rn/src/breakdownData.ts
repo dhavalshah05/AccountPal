@@ -34,6 +34,15 @@ function section(
 export const changedMessage =
   'These accounts no longer match the Overview total.';
 
+type ExpenseAmount = { name: string; amount: string | bigint };
+
+export function highestExpenseFirst(a: ExpenseAmount, b: ExpenseAmount) {
+  const first = BigInt(a.amount);
+  const second = BigInt(b.amount);
+  if (first === second) return a.name.localeCompare(b.name);
+  return first > second ? -1 : 1;
+}
+
 function activitySection(
   accounts: Account[],
   entries: Entry[],
@@ -63,6 +72,7 @@ function activitySection(
       : activity.debit - activity.credit;
     lines.push({ name: account.name, amount, activity });
   }
+  if (!income) lines.sort(highestExpenseFirst);
   return section(
     income ? 'Income by account' : 'Expenses by account',
     lines,
