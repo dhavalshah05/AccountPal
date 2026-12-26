@@ -224,20 +224,9 @@ export function Entries() {
             <T bold size={18}>
               {money(item.amountInPaisa)}
             </T>
-            <View style={styles.accounts}>
-              <T size={14}>
-                <T color={colors.amber} bold size={12}>
-                  Credit{' '}
-                </T>
-                {item.creditAccountName}
-              </T>
-              <T size={14}>
-                <T color={colors.teal} bold size={12}>
-                  Debit{' '}
-                </T>
-                {item.debitAccountName}
-              </T>
-            </View>
+            <T size={14}>
+              {item.creditAccountName + ' → ' + item.debitAccountName}
+            </T>
             {!!item.description && (
               <T color={colors.muted} size={14}>
                 {item.description}
@@ -257,5 +246,4 @@ export function Entries() {
 
 const styles = StyleSheet.create({
   details: { flex: 1, gap: 2 },
-  accounts: { ...row, flexWrap: 'wrap', rowGap: 2, columnGap: 16 },
 });

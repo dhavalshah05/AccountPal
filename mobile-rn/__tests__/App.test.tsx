@@ -399,7 +399,7 @@ test('date headers flatten at the pin point and round again on the way back', as
   expect(scroll.hasListeners()).toBe(false);
 });
 
-test('Entries shows one header per date and keeps descriptions and actions', async () => {
+test('Entries groups by date and shows credit → debit with descriptions and actions', async () => {
   const description =
     'Dinner with friends after the show, including the shared taxi home.';
   const food = { ...wallet, name: 'Food', id: 'food' };
@@ -435,14 +435,19 @@ test('Entries shows one header per date and keeps descriptions and actions', asy
     .filter(
       value =>
         typeof value === 'string' &&
-        (value.endsWith('Dec 2026') || value.startsWith('₹')),
+        (value.endsWith('Dec 2026') ||
+          value.startsWith('₹') ||
+          value.includes('→')),
     );
   expect(rows).toEqual([
     '12 Dec 2026',
     '₹450.00',
+    'Wallet → Food',
     '₹85.00',
+    'Wallet → Food',
     '11 Dec 2026',
     '₹600.00',
+    'Wallet → Food',
   ]);
   expect(screenText(app)).toEqual(
     expect.arrayContaining(['3 entries', '2 entries', '1 entry', description]),
