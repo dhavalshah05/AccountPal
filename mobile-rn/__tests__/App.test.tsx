@@ -13,7 +13,7 @@ import { Entries } from '../src/entries';
 import { Inbox } from '../src/inbox';
 import { StickyDateHeader } from '../src/DatedList';
 import { BreakdownScreen } from '../src/breakdown';
-import { LedgerScreen } from '../src/overview';
+import { Balances, LedgerScreen, Overview } from '../src/overview';
 import { ThemeProvider } from '../src/theme';
 import NativeLedger from '../specs/NativeLedger';
 import { get, save } from '../src/api';
@@ -118,7 +118,7 @@ test('entry picker allows the original disabled account during edits', () => {
   expect(eligible([wallet, closed], true, 'closed')).toEqual([wallet, closed]);
 });
 
-test('restored session opens Overview, navigates to Accounts and creates an account', async () => {
+test('restored session starts on Entries and separates reports, balances and accounts', async () => {
   const writes: string[] = [];
   request.mockImplementation(async (method, path, body) => {
     if (method === 'POST') {
@@ -127,7 +127,9 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
     }
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
+    if (path === '/transactions') return response([]);
     if (path.startsWith('/summary')) return response(summary);
+    if (path.startsWith('/balances')) return response(summary.balances);
     if (path === '/accounts') return response([wallet]);
     if (path === '/csrf') return response({ token: 'token' });
     throw Error(path);
@@ -136,14 +138,35 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
   await act(async () => {
     app = Renderer.create(<App />);
   });
-  expect(app.root.findByType(AccountTabs).props.selected).toBe('Credit');
-  expect(
-    app.root.findAllByProps({ children: 'Closing balances' }),
-  ).toHaveLength(0);
-  expect(app.root.findByProps({ text: 'No credit accounts.' })).toBeDefined();
-  expect(
-    app.root.findAllByType(T).filter(item => item.props.children === '−₹600'),
-  ).toHaveLength(2);
+  expect(app.root.findByType(Entries)).toBeDefined();
+  const tabs = app.root
+    .findAllByProps({ accessibilityRole: 'tab' })
+    .filter(node => node.props.onPress);
+  expect(tabs.map(node => node.props.accessibilityLabel)).toEqual([
+    'Entries',
+    'Overview',
+    'Balances',
+    'Accounts',
+    'Inbox',
+  ]);
+  expect(tabs[0].props.accessibilityState.selected).toBe(true);
+  expect(app.root.findAllByType(Overview)).toHaveLength(0);
+  await pressLabel(app, 'Overview');
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining([
+      'Savings',
+      'Financial position',
+      'Expenses by account',
+    ]),
+  );
+  expect(app.root.findAllByType(Balances)).toHaveLength(0);
+  expect(screenText(app)).not.toContain('Account balances');
+  expect(screenText(app).filter(text => text === '−₹600')).toHaveLength(2);
+  await pressLabel(app, 'Balances');
+  const balances = app.root.findByType(Balances);
+  expect(balances.findByType(AccountTabs).props.selected).toBe('Credit');
+  expect(balances.findByProps({ text: 'No credit accounts.' })).toBeDefined();
+  expect(balances.findAllByProps({ children: 'Savings' })).toHaveLength(0);
   const accounts = app.root
     .findAllByProps({ accessibilityLabel: 'Accounts' })
     .find(node => typeof node.props.onPress === 'function');
@@ -179,8 +202,9 @@ async function openLedgerApp(data: Record<string, unknown>) {
       return response(
         data.summary || { ...summary, balances: data.balances || [] },
       );
+    if (path.startsWith('/balances')) return response(data.balances || []);
     if (path === '/accounts') return response(data.accounts);
-    if (path.startsWith('/transactions')) return response(data.entries);
+    if (path.startsWith('/transactions')) return response(data.entries || []);
     if (path.startsWith('/ledger?')) return response(data.ledger);
     throw Error(path);
   });
@@ -215,9 +239,45 @@ function screenText(app: Renderer.ReactTestRenderer) {
   return app.root.findAllByType(T).map(node => node.props.children);
 }
 
+test('Overview and Balances share a period and closing Profile returns to the same tab', async () => {
+  const app = await openLedgerApp({ balances: summary.balances });
+  const selectedTab = () =>
+    app.root
+      .findAllByProps({ accessibilityRole: 'tab' })
+      .find(
+        node =>
+          node.props.onPress &&
+          node.props.accessibilityState.selected &&
+          !node.props.accessibilityLabel.includes(','),
+      )?.props.accessibilityLabel;
+  await pressLabel(app, 'Overview');
+  await pressRow(app, 'Lifetime');
+  await pressLabel(app, 'Balances');
+  const balances = app.root.findByType(Balances);
+  expect(balances.findByProps({ text: 'Lifetime' }).props.active).toBe(true);
+  expect(request.mock.calls.map(call => call[1])).toContain('/balances');
+  await pressLabel(app, 'Debit, 1');
+  await pressLabel(app, 'Open profile');
+  expect(screenText(app)).toContain('Profile');
+  expect(screenText(app)).toContain('Appearance');
+  expect(
+    app.root.findAllByProps({ accessibilityLabel: 'Open profile' }),
+  ).toHaveLength(0);
+  await pressLabel(app, 'Back');
+  expect(selectedTab()).toBe('Balances');
+  expect(balances.findByType(AccountTabs).props.selected).toBe('Debit');
+  await pressLabel(app, 'Overview');
+  expect(
+    app.root.findByType(Overview).findByProps({ text: 'Lifetime' }).props
+      .active,
+  ).toBe(true);
+  await act(async () => app.unmount());
+});
+
 test('Profile follows the phone, saves overrides and restores the saved theme on launch', async () => {
   const scheme = jest.mocked(useColorScheme).mockReturnValue('dark');
   const app = await openLedgerApp({});
+  await pressLabel(app, 'Balances');
   const statusBar = () => app.root.findByType(StatusBar).props.barStyle;
   const headingColor = () =>
     StyleSheet.flatten(
@@ -227,7 +287,7 @@ test('Profile follows the phone, saves overrides and restores the saved theme on
     ).color;
   expect(statusBar()).toBe('light-content');
   const darkText = headingColor();
-  await pressLabel(app, 'Profile');
+  await pressLabel(app, 'Open profile');
   expect(app.root.findByProps({ text: 'System' }).props.active).toBe(true);
   await pressRow(app, 'Light');
   expect(NativeLedger.setThemePreference).toHaveBeenLastCalledWith('Light');
@@ -249,7 +309,7 @@ test('Profile follows the phone, saves overrides and restores the saved theme on
   expect(reopened.root.findByType(StatusBar).props.barStyle).toBe(
     'light-content',
   );
-  await pressLabel(reopened, 'Profile');
+  await pressLabel(reopened, 'Open profile');
   expect(reopened.root.findByProps({ text: 'Dark' }).props.active).toBe(true);
   await act(async () => reopened.unmount());
 });
@@ -317,7 +377,7 @@ test('account history groups both sides by date and keeps full descriptions and 
   await act(async () => app.unmount());
 });
 
-test('Overview sorts by displayed amounts and opens the selected balance with its date range', async () => {
+test('Balances sorts by displayed amounts and opens the selected balance with its date range', async () => {
   const app = await openLedgerApp({
     balances: [
       { name: 'Card', net: '-10000' },
@@ -326,6 +386,7 @@ test('Overview sorts by displayed amounts and opens the selected balance with it
       { name: 'Old card', net: '0' },
     ],
   });
+  await pressLabel(app, 'Balances');
   const amounts = () => {
     const labels = screenText(app);
     return labels
@@ -362,6 +423,11 @@ test('Accounts combines search results, shows status and restores Disabled after
     ],
   });
   await pressLabel(app, 'Accounts');
+  expect(app.root.findByType(AccountTabs).props.selected).toBe('All');
+  expect(screenText(app)).toEqual(
+    expect.arrayContaining(['Wallet', 'Old Wallet']),
+  );
+  await pressLabel(app, 'Enabled, 1');
   expect(screenText(app)).toContain('Wallet');
   expect(screenText(app)).not.toContain('Old Wallet');
   await pressLabel(app, 'Disabled, 1');
@@ -675,6 +741,7 @@ test('a queued share stays visible while the inbox is offline', async () => {
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
     if (path === '/inbox') throw Error('Offline');
+    if (path === '/transactions') return response([]);
     if (path.startsWith('/summary')) return response(summary);
     return response([]);
   });
@@ -732,6 +799,7 @@ test.each([12550, null])(
         return response([wallet, { ...wallet, id: 'dining', name: 'Dining' }]);
       if (path === '/profile')
         return response({ email: 'test@example.test', googleId: 'test' });
+      if (path === '/transactions') return response([]);
       if (path.startsWith('/summary')) return response(summary);
       if (path === '/csrf') return response({ token: 'csrf' });
       throw Error(path);
@@ -765,6 +833,7 @@ test('AI learning shows scores, trains and corrects locally without a ledger wri
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
     if (path === '/inbox') return response({ drafts: [], mappings: [] });
+    if (path === '/transactions') return response([]);
     if (path.startsWith('/summary')) return response(summary);
     return response([]);
   });
@@ -883,6 +952,7 @@ test('setup blocks navigation, saves partial progress and unlocks after the disa
       }
       return response({ total: 2, remaining: [...pending] });
     }
+    if (path === '/transactions') return response([]);
     if (path.startsWith('/summary')) return response(summary);
     throw Error(path);
   });
@@ -897,7 +967,9 @@ test('setup blocks navigation, saves partial progress and unlocks after the disa
   await selectType(app, 'Wallet', 'Asset');
   await saveProgress();
   expect(
-    request.mock.calls.some(([, path]) => path.startsWith('/summary')),
+    request.mock.calls.some(
+      ([, path]) => path.startsWith('/summary') || path === '/transactions',
+    ),
   ).toBe(false);
   await act(async () => app.unmount());
   await act(async () => {
@@ -909,12 +981,8 @@ test('setup blocks navigation, saves partial progress and unlocks after the disa
     [{ id: 'wallet', accountType: 'ASSET' }],
     [{ id: 'goa', accountType: 'EXPENSE' }],
   ]);
-  expect(
-    request.mock.calls.some(
-      ([, path]) =>
-        path.startsWith('/summary?start=') && path.includes('&end='),
-    ),
-  ).toBe(true);
+  expect(app.root.findByType(Entries)).toBeDefined();
+  expect(request.mock.calls.map(call => call[1])).toContain('/transactions');
   await act(async () => app.unmount());
 });
 
@@ -930,6 +998,7 @@ test('a type correction requires confirmation and sends the previous type', asyn
       return response({ googleId: 'user', email: 'test@example.test' });
     if (path === '/csrf') return response({ token: 'csrf' });
     if (path === '/accounts') return response([wallet]);
+    if (path === '/transactions') return response([]);
     if (path.startsWith('/summary')) return response(summary);
     throw Error(path);
   });
@@ -1030,6 +1099,22 @@ const reportFixture = {
   ],
 };
 
+async function openReportApp(data: {
+  entries: object[];
+  accounts: object[];
+  summary: object;
+}) {
+  const entries = data.entries.map((entry, index) => ({
+    id: String(index),
+    date: '2026-12-10',
+    ...entry,
+  }));
+  const app = await openLedgerApp({ ...data, entries });
+  await pressLabel(app, 'Overview');
+  request.mockClear();
+  return app;
+}
+
 function visibleBreakdown(app: Renderer.ReactTestRenderer) {
   return app.root
     .findByType(BreakdownScreen)
@@ -1038,7 +1123,7 @@ function visibleBreakdown(app: Renderer.ReactTestRenderer) {
 }
 
 test('income and expenses explain both directions and drill into the selected period', async () => {
-  const app = await openLedgerApp(reportFixture);
+  const app = await openReportApp(reportFixture);
   const { start, end } = month();
   await pressRow(app, 'Income');
   expect(visibleBreakdown(app)).toEqual(
@@ -1078,7 +1163,7 @@ test('income and expenses explain both directions and drill into the selected pe
 });
 
 test('asset, liability and net worth screens use closing balances through the end date', async () => {
-  const app = await openLedgerApp(reportFixture);
+  const app = await openReportApp(reportFixture);
   await pressRow(app, 'Assets');
   expect(visibleBreakdown(app)).toEqual(
     expect.arrayContaining(['Wallet', '₹2,500']),
@@ -1115,7 +1200,7 @@ test('asset, liability and net worth screens use closing balances through the en
 });
 
 test('lifetime refunds stay negative and exact for amounts above the safe integer limit', async () => {
-  const app = await openLedgerApp({
+  const app = await openReportApp({
     ...reportFixture,
     summary: { ...reportFixture.summary, expenses: '-60125' },
     entries: [
@@ -1141,7 +1226,7 @@ test('lifetime refunds stay negative and exact for amounts above the safe intege
 });
 
 test('inconsistent totals offer a refresh instead of a misleading breakdown', async () => {
-  const app = await openLedgerApp({ ...reportFixture, entries: [] });
+  const app = await openReportApp({ ...reportFixture, entries: [] });
   await pressRow(app, 'Expenses');
   expect(visibleBreakdown(app)).not.toContain('Family');
   await pressRow(app, 'Refresh Overview');
@@ -1150,7 +1235,7 @@ test('inconsistent totals offer a refresh instead of a misleading breakdown', as
 });
 
 test('empty accounts and no activity do not invent a contribution', async () => {
-  const app = await openLedgerApp({
+  const app = await openReportApp({
     accounts: [],
     entries: [],
     summary: {
@@ -1195,7 +1280,7 @@ test('both expense lists show highest net spending first and refunds last', asyn
       amountInPaisa: amount.replace('-', ''),
     }))
     .filter(entry => entry.amountInPaisa !== '0');
-  const app = await openLedgerApp({
+  const app = await openReportApp({
     accounts: [wallet, ...accounts],
     summary: { ...summary, expenses: '-2099', breakdown },
     entries,

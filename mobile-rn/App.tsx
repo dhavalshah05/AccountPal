@@ -19,6 +19,7 @@ import {
   ArrowRight,
   Check,
   LayoutGrid,
+  Scale,
   Inbox as InboxIcon,
   LogOut,
   UserRound,
@@ -42,7 +43,12 @@ import { Entries } from './src/entries';
 import { AccountForm, EntryForm } from './src/forms';
 import { WorkspaceContext } from './src/navigation';
 import { BreakdownScreen } from './src/breakdown';
-import { LedgerScreen, Overview } from './src/overview';
+import {
+  Balances,
+  LedgerScreen,
+  Overview,
+  useReportPeriod,
+} from './src/overview';
 import {
   Brand,
   Button,
@@ -50,7 +56,7 @@ import {
   content,
   ErrorBox,
   errorMessage,
-  Heading,
+  BackTitle,
   Loading,
   row,
   T,
@@ -145,11 +151,11 @@ function Welcome({
 }
 
 const destinations = [
-  { name: 'Overview', icon: LayoutGrid },
   { name: 'Entries', icon: ArrowLeftRight },
-  { name: 'Inbox', icon: InboxIcon },
+  { name: 'Overview', icon: LayoutGrid },
+  { name: 'Balances', icon: Scale },
   { name: 'Accounts', icon: Wallet },
-  { name: 'Profile', icon: UserRound },
+  { name: 'Inbox', icon: InboxIcon },
 ] as const;
 function Workspace({
   profile,
@@ -159,8 +165,9 @@ function Workspace({
   logout: () => Promise<void>;
 }) {
   const { colors, card, preference, selectTheme } = useTheme();
-  const [tab, setTab] = useState<Tab>('Overview'),
-    [visited, setVisited] = useState<Tab[]>(['Overview']),
+  const reportPeriod = useReportPeriod();
+  const [tab, setTab] = useState<Tab>('Entries'),
+    [visited, setVisited] = useState<Tab[]>(['Entries']),
     [pages, setPages] = useState<Page[]>([]);
   const [revision, setRevision] = useState(0),
     [totalsRange, setTotalsRange] = useState<Range>({}),
@@ -196,8 +203,8 @@ function Workspace({
         back();
         return true;
       }
-      if (tab !== 'Overview') {
-        goto('Overview');
+      if (tab !== 'Entries') {
+        goto('Entries');
         return true;
       }
       return false;
@@ -222,7 +229,7 @@ function Workspace({
   }
   const person = (
     <ScrollView contentContainerStyle={content}>
-      <Heading title="Profile" />
+      <BackTitle title="Profile" back={back} />
       <View style={[card, { padding: 22, gap: 16 }]}>
         <View
           style={{
@@ -287,11 +294,11 @@ function Workspace({
     </ScrollView>
   );
   const tabs = {
-    Overview: <Overview />,
     Entries: <Entries />,
-    Inbox: tab === 'Inbox' && !page ? <Inbox /> : null,
+    Overview: <Overview period={reportPeriod} />,
+    Balances: <Balances period={reportPeriod} />,
     Accounts: <Accounts />,
-    Profile: person,
+    Inbox: tab === 'Inbox' && !page ? <Inbox /> : null,
   };
   return (
     <WorkspaceContext.Provider
@@ -327,25 +334,23 @@ function Workspace({
             ]}
           >
             <Brand />
-            {tab !== 'Profile' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open profile"
-                onPress={() => goto('Profile')}
-                style={{
-                  width: 44,
-                  height: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: colors.pale,
-                  borderRadius: 22,
-                }}
-              >
-                <T color={colors.teal} bold>
-                  {profile.email?.slice(0, 1).toUpperCase() || 'P'}
-                </T>
-              </Pressable>
-            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+              onPress={() => setPages([{ kind: 'profile' }])}
+              style={{
+                width: 44,
+                height: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.pale,
+                borderRadius: 22,
+              }}
+            >
+              <T color={colors.teal} bold>
+                {profile.email?.slice(0, 1).toUpperCase() || 'P'}
+              </T>
+            </Pressable>
           </View>
         )}
         {visited.map(v => (
@@ -356,6 +361,7 @@ function Workspace({
             {tabs[v]}
           </View>
         ))}
+        {page?.kind === 'profile' && person}
         {page?.kind === 'learning' && <LearningScreen />}
         {page?.kind === 'breakdown' && <BreakdownScreen page={page} />}
         {page?.kind === 'ledger' && <LedgerScreen page={page} />}

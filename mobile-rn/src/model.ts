@@ -63,7 +63,7 @@ export type Ledger = {
   debit: string;
 };
 export type Range = { start?: string; end?: string };
-export type Tab = 'Overview' | 'Entries' | 'Inbox' | 'Accounts' | 'Profile';
+export type Tab = 'Entries' | 'Overview' | 'Balances' | 'Accounts' | 'Inbox';
 export type Metric =
   | 'income'
   | 'expenses'
@@ -78,6 +78,7 @@ export const metricLabels: Record<Metric, string> = {
   netWorth: 'Net worth',
 };
 export type Page =
+  | { kind: 'profile' }
   | { kind: 'breakdown'; metric: Metric; range: Range; summary: Summary }
   | { kind: 'learning' }
   | { kind: 'ledger'; name: string; range: Range; fromDashboard: boolean }

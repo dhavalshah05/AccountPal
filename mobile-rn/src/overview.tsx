@@ -1,7 +1,14 @@
 import { brand, useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { ChevronRight, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { DatedList } from './DatedList';
 import { get } from './api';
@@ -217,27 +224,57 @@ const reportStyles = StyleSheet.create({
   section: { gap: 12 },
 });
 
-export function Overview() {
-  const { colors, card } = useTheme();
-  const { chooseOption, chooseRange } = usePickers();
+export function useReportPeriod() {
+  const { chooseRange } = usePickers();
+  const [label, setLabel] = useState('This month');
+  const [range, setRange] = useState<Range>(month);
+
+  function select(next: string) {
+    if (next === 'Custom') {
+      chooseRange(
+        range,
+        dates => {
+          setRange(dates);
+          setLabel(dates.start ? 'Custom' : 'Lifetime');
+        },
+        true,
+      );
+      return;
+    }
+    setLabel(next);
+    setRange(next === 'Lifetime' ? {} : month());
+  }
+
+  const controls = (
+    <View style={row}>
+      {['This month', 'Lifetime', 'Custom'].map(option => (
+        <Chip
+          key={option}
+          text={option}
+          active={label === option}
+          onPress={() => select(option)}
+        />
+      ))}
+    </View>
+  );
+  return { range, controls };
+}
+
+type ReportProps = { period: ReturnType<typeof useReportPeriod> };
+
+export function Overview({ period }: ReportProps) {
   const nav = useWorkspace();
-  const [period, periodSet] = useState('This month'),
-    [range, setRange] = useState<Range>(month),
-    [order, setOrder] = useState(orderNames[0]);
-  const [selected, setSelected] = useState('Credit');
-  const path = query('/summary', { start: range.start, end: range.end });
+  const path = query('/summary', period.range);
   const result = useData(() => get<Summary>(path), path + '#' + nav.revision);
-  const balances = result.data?.balances || [];
-  const groups = groupBalances(balances);
-  const sorted = groups[selected].sort(balanceOrders[order]);
-  const tabs = Object.keys(groups).map(label => ({
-    label,
-    count: groups[label].length,
-  }));
-  const header = (
-    <View style={{ gap: 18 }}>
+  return (
+    <ScrollView
+      contentContainerStyle={content}
+      refreshControl={
+        <RefreshControl refreshing={false} onRefresh={result.retry} />
+      }
+    >
       <View style={[row, { justifyContent: 'space-between' }]}>
-        <T bold size={34} style={{ letterSpacing: -1.4 }}>
+        <T bold size={32}>
           Overview
         </T>
         <Button
@@ -246,49 +283,55 @@ export function Overview() {
           onPress={() => nav.open({ kind: 'entry' })}
         />
       </View>
-      <View style={row}>
-        {['This month', 'Lifetime', 'Custom'].map(p => (
-          <Chip
-            key={p}
-            text={p}
-            active={p === period}
-            onPress={() => {
-              if (p === 'Custom')
-                chooseRange(
-                  range,
-                  r => {
-                    setRange(r);
-                    periodSet(r.start ? 'Custom' : 'Lifetime');
-                  },
-                  true,
-                );
-              else {
-                periodSet(p);
-                setRange(p === 'Lifetime' ? {} : month());
-              }
-            }}
+      {period.controls}
+      {result.error ? (
+        <ErrorBox text={result.error} retry={result.retry} />
+      ) : result.data ? (
+        <Report summary={result.data} range={period.range} />
+      ) : (
+        <Loading />
+      )}
+    </ScrollView>
+  );
+}
+
+export function Balances({ period }: ReportProps) {
+  const { colors, card } = useTheme();
+  const { chooseOption } = usePickers();
+  const nav = useWorkspace();
+  const [order, setOrder] = useState(orderNames[0]);
+  const [selected, setSelected] = useState('Credit');
+  const { range } = period;
+  const path = query('/balances', { end: range.end });
+  const result = useData(() => get<Balance[]>(path), path + '#' + nav.revision);
+  const balances = result.data || [];
+  const groups = groupBalances(balances);
+  const sorted = groups[selected].sort(balanceOrders[order]);
+  const tabs = Object.keys(groups).map(label => ({
+    label,
+    count: groups[label].length,
+  }));
+  const header = (
+    <View style={{ gap: 18 }}>
+      <Heading
+        title="Account balances"
+        action={
+          <IconButton
+            label="Sort accounts"
+            icon={SlidersHorizontal}
+            onPress={() =>
+              chooseOption(
+                'Sort accounts',
+                orderNames.map(id => ({ id, label: id })),
+                setOrder,
+                order,
+              )
+            }
           />
-        ))}
-      </View>
-      {result.data && <Report summary={result.data} range={range} />}
+        }
+      />
+      {period.controls}
       <View>
-        <Heading
-          title="Account balances"
-          action={
-            <IconButton
-              label="Sort accounts"
-              icon={SlidersHorizontal}
-              onPress={() =>
-                chooseOption(
-                  'Sort accounts',
-                  orderNames.map(id => ({ id, label: id })),
-                  setOrder,
-                  order,
-                )
-              }
-            />
-          }
-        />
         <T size={13} color={colors.muted}>
           {range.end ? 'As of ' + dateLabel(range.end) : 'All dates'}
         </T>
@@ -297,60 +340,59 @@ export function Overview() {
     </View>
   );
   return (
-    <>
-      <FlatList
-        contentContainerStyle={content}
-        data={sorted}
-        keyExtractor={item => item.name}
-        ListHeaderComponent={header}
-        refreshing={false}
-        onRefresh={result.retry}
-        ListEmptyComponent={
-          result.error ? (
-            <ErrorBox text={result.error} retry={result.retry} />
-          ) : !result.data ? (
-            <Loading />
-          ) : balances.length > 0 ? (
-            <Blank text={'No ' + selected.toLowerCase() + ' accounts.'} />
-          ) : (
-            <Blank
-              text="Your ledger has no accounts yet."
-              action={
-                <Button
-                  label="Add an account"
-                  onPress={() => nav.open({ kind: 'account' })}
-                />
-              }
-            />
-          )
-        }
-        renderItem={({ item, index }) => (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              nav.open({
-                kind: 'ledger',
-                name: item.name,
-                fromDashboard: true,
-                range,
-              })
+    <FlatList
+      contentContainerStyle={content}
+      data={sorted}
+      keyExtractor={item => item.name}
+      ListHeaderComponent={header}
+      refreshing={false}
+      onRefresh={result.retry}
+      ListEmptyComponent={
+        result.error ? (
+          <ErrorBox text={result.error} retry={result.retry} />
+        ) : !result.data ? (
+          <Loading />
+        ) : balances.length > 0 ? (
+          <Blank text={'No ' + selected.toLowerCase() + ' accounts.'} />
+        ) : (
+          <Blank
+            text="Your ledger has no accounts yet."
+            action={
+              <Button
+                label="Add an account"
+                onPress={() => nav.open({ kind: 'account' })}
+              />
             }
-            style={[card, row]}
-          >
-            <Avatar name={item.name} index={index} />
-            <T bold style={{ flex: 1 }}>
-              {item.name}
-            </T>
-            <T bold size={17}>
-              {money(item.net, true)}
-            </T>
-            <ChevronRight size={16} color={colors.muted} />
-          </Pressable>
-        )}
-      />
-    </>
+          />
+        )
+      }
+      renderItem={({ item, index }) => (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            nav.open({
+              kind: 'ledger',
+              name: item.name,
+              fromDashboard: true,
+              range,
+            })
+          }
+          style={[card, row]}
+        >
+          <Avatar name={item.name} index={index} />
+          <T bold style={{ flex: 1 }}>
+            {item.name}
+          </T>
+          <T bold size={17}>
+            {money(item.net, true)}
+          </T>
+          <ChevronRight size={16} color={colors.muted} />
+        </Pressable>
+      )}
+    />
   );
 }
+
 export function LedgerScreen({
   page,
 }: {

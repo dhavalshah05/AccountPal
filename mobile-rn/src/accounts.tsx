@@ -24,7 +24,7 @@ export function Accounts() {
   const { colors, card } = useTheme();
   const nav = useWorkspace();
   const [term, setTerm] = useState('');
-  const [selected, setSelected] = useState('Enabled');
+  const [selected, setSelected] = useState('All');
   const result = useData(
     () => get<Account[]>('/accounts'),
     String(nav.revision),
@@ -33,7 +33,12 @@ export function Accounts() {
   const search = term.trim().toLowerCase();
   const enabled = accounts.filter(account => account.enabled);
   const disabled = accounts.filter(account => !account.enabled);
-  const current = selected === 'Enabled' ? enabled : disabled;
+  const groups: Record<string, Account[]> = {
+    All: accounts,
+    Enabled: enabled,
+    Disabled: disabled,
+  };
+  const current = groups[selected];
   const rows = search
     ? accounts.filter(account => account.name.toLowerCase().includes(search))
     : current;
@@ -86,10 +91,10 @@ export function Accounts() {
           </View>
           {!search && (
             <AccountTabs
-              tabs={[
-                { label: 'Enabled', count: enabled.length },
-                { label: 'Disabled', count: disabled.length },
-              ]}
+              tabs={Object.entries(groups).map(([label, group]) => ({
+                label,
+                count: group.length,
+              }))}
               selected={selected}
               onSelect={setSelected}
             />
@@ -126,7 +131,7 @@ export function Accounts() {
                 {accountTypes[item.accountType]} · {uses[item.usage]}
               </T>
             </View>
-            {!!search && (
+            {(!!search || (selected === 'All' && !item.enabled)) && (
               <Tag
                 text={item.enabled ? 'Enabled' : 'Disabled'}
                 warm={!item.enabled}
