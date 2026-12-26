@@ -392,6 +392,45 @@ body {
 	}
 }
 
+.account-setup {
+	max-width: 680px;
+	font-family: Inter, system-ui, sans-serif;
+	color: var(--text);
+}
+
+.account-setup .range-actions {
+	flex-wrap: wrap;
+}
+
+.financial-summary {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+	gap: 16px;
+	margin-top: 24px;
+}
+
+.financial-summary .ledger-summary {
+	margin: 0;
+}
+
+.summary-row,
+.setup-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 10px 0;
+	border-top: 1px solid var(--border);
+	overflow-wrap: anywhere;
+}
+
+.summary-amount {
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	color: var(--accent);
+}
+
 .dashboard .dashboard-heading {
 	align-items: center;
 	margin-bottom: 0;

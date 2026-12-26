@@ -2,6 +2,7 @@ package dev.cwd.accountpal
 
 import dev.cwd.accountpal.accounts.Account
 import dev.cwd.accountpal.accounts.AccountService
+import dev.cwd.accountpal.accounts.AccountType
 import dev.cwd.accountpal.accounts.AccountUsage
 import dev.cwd.accountpal.imports.*
 import dev.cwd.accountpal.transactions.TransactionService
@@ -43,7 +44,7 @@ class SmsTests {
 		val inbox = Mockito.mock(Inbox::class.java)
 		val accounts = Mockito.mock(AccountService::class.java)
 		val transactions = Mockito.mock(TransactionService::class.java)
-		val bank = Account(UUID.randomUUID(), "Bank", true, AccountUsage.CREDIT_ONLY)
+		val bank = Account(UUID.randomUUID(), "Bank", true, AccountUsage.CREDIT_ONLY, AccountType.ASSET)
 		val mapping = Mapping(UUID.randomUUID(), "SOURCE", "EXAMPLE CARD •1234", bank.id)
 		val draft = Draft(UUID.randomUUID(), today, 12550, mapping.label, "Cafe", bank.id, null, true, false, true)
 		val pending = draft.copy(id = UUID.randomUUID(), amountInPaisa = null, retrying = true, readyForReview = false)
@@ -51,6 +52,7 @@ class SmsTests {
 		Mockito.`when`(inbox.list()).thenReturn(InboxContents(listOf(draft, pending, incomplete), listOf(mapping)))
 		Mockito.`when`(accounts.listAccounts()).thenReturn(listOf(bank))
 		val view = InboxView(inbox, accounts, transactions)
+		view.beforeEnter(Mockito.mock(com.vaadin.flow.router.BeforeEnterEvent::class.java))
 		val text = view.element.textRecursively
 		assertContains(text, "Cafe")
 		assertContains(text, "₹125.50")

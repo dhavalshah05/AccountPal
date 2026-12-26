@@ -1,7 +1,6 @@
 package dev.cwd.accountpal.mobile
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import dev.cwd.accountpal.accounts.AccountService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
@@ -20,7 +19,6 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/mobile")
 class MobileController(
-	private val accounts: AccountService,
 	private val googleMobileTokens: JwtDecoder,
 	private val logins: MobileLogins,
 	private val mobileSessions: HttpSessionSecurityContextRepository,
@@ -73,9 +71,6 @@ class MobileController(
 		val id = request.getSession(false)?.getAttribute("mobileLoginId") as? UUID ?: return
 		logins.revoke(id)
 	}
-
-	@GetMapping("/accounts")
-	fun listAccounts() = accounts.listAccounts()
 
 	@PostMapping("/logout")
 	@ResponseStatus(HttpStatus.NO_CONTENT)

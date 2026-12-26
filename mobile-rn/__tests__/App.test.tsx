@@ -54,8 +54,40 @@ const wallet: Account = {
   id: 'wallet',
   name: 'Wallet',
   enabled: true,
+  accountType: 'ASSET',
   usage: 'CREDIT_AND_DEBIT',
 };
+
+const summary = {
+  income: '0',
+  expenses: '-60000',
+  savings: '60000',
+  assets: '12500',
+  liabilities: '0',
+  netWorth: '12500',
+  balances: [{ name: 'Wallet', net: '12500' }],
+  breakdown: [{ id: 'goa', name: 'Goa', amount: '-60000' }],
+};
+
+async function selectType(
+  app: Renderer.ReactTestRenderer,
+  field: string,
+  type: string,
+) {
+  await act(async () =>
+    app.root
+      .findAllByProps({ label: field })
+      .find(n => n.props.onPress)!
+      .props.onPress(),
+  );
+  await act(async () =>
+    app.root
+      .findAllByProps({ accessibilityLabel: type })
+      .find(n => n.props.onPress)!
+      .props.onPress(),
+  );
+  await act(async () => app.root.findByType(BottomSheet).props.onClose());
+}
 
 test('paisa and closing balances remain exact through the API', async () => {
   expect(paisa('92233720368547758.07')).toBe('9223372036854775807');
@@ -94,8 +126,7 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
     }
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
-    if (path.startsWith('/balances'))
-      return response([{ name: 'Wallet', net: '12500' }]);
+    if (path.startsWith('/summary')) return response(summary);
     if (path === '/accounts') return response([wallet]);
     if (path === '/csrf') return response({ token: 'token' });
     throw Error(path);
@@ -109,6 +140,9 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
     app.root.findAllByProps({ children: 'Closing balances' }),
   ).toHaveLength(0);
   expect(app.root.findByProps({ text: 'No credit accounts.' })).toBeDefined();
+  expect(
+    app.root.findAllByType(T).filter(item => item.props.children === '−₹600'),
+  ).toHaveLength(2);
   const accounts = app.root
     .findAllByProps({ accessibilityLabel: 'Accounts' })
     .find(node => typeof node.props.onPress === 'function');
@@ -120,6 +154,7 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
       .props.onPress(),
   );
   await act(async () => app.root.findByType(Field).props.onChange('Bank'));
+  await selectType(app, 'Account type', 'Asset');
   await act(async () =>
     app.root
       .findByProps({ label: 'Save account', busy: false })
@@ -128,6 +163,7 @@ test('restored session opens Overview, navigates to Accounts and creates an acco
   expect(writes.map(s => JSON.parse(s))).toContainEqual({
     name: 'Bank',
     enabled: true,
+    accountType: 'ASSET',
     usage: 'CREDIT_AND_DEBIT',
   });
   await act(async () => app.unmount());
@@ -138,7 +174,8 @@ async function openLedgerApp(data: Record<string, unknown>) {
   request.mockImplementation(async (_, path) => {
     if (path === '/profile')
       return response({ email: 'demo@example.test', googleId: 'demo' });
-    if (path.startsWith('/balances')) return response(data.balances || []);
+    if (path.startsWith('/summary'))
+      return response({ ...summary, balances: data.balances || [] });
     if (path === '/accounts') return response(data.accounts);
     if (path === '/transactions') return response(data.entries);
     if (path.startsWith('/ledger?')) return response(data.ledger);
@@ -286,10 +323,12 @@ test('Overview sorts by displayed amounts and opens the selected balance with it
       { name: 'Old card', net: '0' },
     ],
   });
-  const amounts = () =>
-    screenText(app).filter(
-      value => typeof value === 'string' && value.startsWith('₹'),
-    );
+  const amounts = () => {
+    const labels = screenText(app);
+    return labels
+      .slice(labels.indexOf('Account balances') + 1)
+      .filter(value => typeof value === 'string' && value.startsWith('₹'));
+  };
   expect(amounts()).toEqual(['₹100', '₹5,000']);
   await pressLabel(app, 'Sort accounts');
   await pressLabel(app, 'Highest balance');
@@ -633,6 +672,7 @@ test('a queued share stays visible while the inbox is offline', async () => {
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
     if (path === '/inbox') throw Error('Offline');
+    if (path.startsWith('/summary')) return response(summary);
     return response([]);
   });
   let app!: Renderer.ReactTestRenderer;
@@ -689,7 +729,7 @@ test.each([12550, null])(
         return response([wallet, { ...wallet, id: 'dining', name: 'Dining' }]);
       if (path === '/profile')
         return response({ email: 'test@example.test', googleId: 'test' });
-      if (path.startsWith('/balances')) return response([]);
+      if (path.startsWith('/summary')) return response(summary);
       if (path === '/csrf') return response({ token: 'csrf' });
       throw Error(path);
     });
@@ -722,6 +762,7 @@ test('AI learning shows scores, trains and corrects locally without a ledger wri
     if (path === '/profile')
       return response({ email: 'test@example.test', googleId: 'test' });
     if (path === '/inbox') return response({ drafts: [], mappings: [] });
+    if (path.startsWith('/summary')) return response(summary);
     return response([]);
   });
   const example = {
@@ -815,4 +856,116 @@ test('AI learning shows scores, trains and corrects locally without a ledger wri
   } finally {
     await act(async () => app.unmount());
   }
+});
+
+test('setup blocks navigation, saves partial progress and unlocks after the disabled account', async () => {
+  const pending = [
+    { ...wallet, accountType: null },
+    { id: 'goa', name: 'Goa', enabled: false, accountType: null },
+  ];
+  const writes: unknown[] = [];
+  request.mockClear();
+  request.mockImplementation(async (method, path, body) => {
+    if (path === '/profile')
+      return response({
+        googleId: 'user',
+        email: 'test@example.test',
+        setupRequired: pending.length > 0,
+      });
+    if (path === '/csrf') return response({ token: 'csrf' });
+    if (path === '/account-setup') {
+      if (method === 'POST') {
+        writes.push(JSON.parse(body));
+        pending.shift();
+      }
+      return response({ total: 2, remaining: [...pending] });
+    }
+    if (path.startsWith('/summary')) return response(summary);
+    throw Error(path);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  const saveProgress = async () =>
+    act(async () =>
+      app.root.findByProps({ label: 'Save progress' }).props.onPress(),
+    );
+  await selectType(app, 'Wallet', 'Asset');
+  await saveProgress();
+  expect(
+    request.mock.calls.some(([, path]) => path.startsWith('/summary')),
+  ).toBe(false);
+  await act(async () => app.unmount());
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  await selectType(app, 'Goa (disabled)', 'Expense');
+  await saveProgress();
+  expect(writes).toEqual([
+    [{ id: 'wallet', accountType: 'ASSET' }],
+    [{ id: 'goa', accountType: 'EXPENSE' }],
+  ]);
+  expect(
+    request.mock.calls.some(
+      ([, path]) =>
+        path.startsWith('/summary?start=') && path.includes('&end='),
+    ),
+  ).toBe(true);
+  await act(async () => app.unmount());
+});
+
+test('a type correction requires confirmation and sends the previous type', async () => {
+  const writes: unknown[] = [];
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  request.mockImplementation(async (method, path, body) => {
+    if (method === 'POST') {
+      writes.push(JSON.parse(body));
+      return response(null, 204);
+    }
+    if (path === '/profile')
+      return response({ googleId: 'user', email: 'test@example.test' });
+    if (path === '/csrf') return response({ token: 'csrf' });
+    if (path === '/accounts') return response([wallet]);
+    if (path.startsWith('/summary')) return response(summary);
+    throw Error(path);
+  });
+  let app!: Renderer.ReactTestRenderer;
+  await act(async () => {
+    app = Renderer.create(<App />);
+  });
+  const press = async (label: string) =>
+    act(async () =>
+      app.root
+        .findAllByProps({ accessibilityLabel: label })
+        .find(n => n.props.onPress)!
+        .props.onPress(),
+    );
+  await press('Accounts');
+  await press('Edit Wallet');
+  await selectType(app, 'Account type', 'Expense');
+  const review = async () =>
+    act(async () =>
+      app.root
+        .findByProps({ label: 'Save account', busy: false })
+        .props.onPress(),
+    );
+  await review();
+  expect(dialog.mock.calls[0][1]).toContain('Wallet from Asset to Expense');
+  expect(dialog.mock.calls[0][2]?.[0].text).toBe('Cancel');
+  expect(writes).toHaveLength(0);
+  await review();
+  await act(async () => {
+    dialog.mock.calls[1][2]?.[1].onPress?.();
+  });
+  expect(writes).toEqual([
+    {
+      enabled: true,
+      usage: 'CREDIT_AND_DEBIT',
+      accountType: 'EXPENSE',
+      previousType: 'ASSET',
+    },
+  ]);
+  dialog.mockRestore();
+  await act(async () => app.unmount());
 });

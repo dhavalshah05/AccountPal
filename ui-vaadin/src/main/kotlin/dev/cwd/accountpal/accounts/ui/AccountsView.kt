@@ -8,6 +8,8 @@ import com.vaadin.flow.component.html.H1
 import com.vaadin.flow.component.html.Main
 import com.vaadin.flow.component.html.Span
 import com.vaadin.flow.component.icon.VaadinIcon
+import com.vaadin.flow.router.BeforeEnterEvent
+import com.vaadin.flow.router.BeforeEnterObserver
 import com.vaadin.flow.router.PageTitle
 import com.vaadin.flow.router.QueryParameters
 import com.vaadin.flow.router.Route
@@ -27,7 +29,7 @@ internal fun AccountUsage.label(): String = when (this) {
 @PermitAll
 @Route(value = "accounts", layout = AccountPalLayout::class)
 @PageTitle("Accounts | AccountPal")
-class AccountsView(private val accountService: AccountService) : Main() {
+class AccountsView(private val accountService: AccountService) : Main(), BeforeEnterObserver {
 	private val grid = createGrid()
 
 	init {
@@ -39,8 +41,9 @@ class AccountsView(private val accountService: AccountService) : Main() {
 		}
 		val heading = Div(H1("Accounts"), addAccount).apply { addClassName("page-heading") }
 		add(heading, grid)
-		refreshAccounts()
 	}
+
+	override fun beforeEnter(event: BeforeEnterEvent) = refreshAccounts()
 
 	private fun createGrid(): Grid<Account> {
 		return Grid(Account::class.java, false).apply {
@@ -55,6 +58,7 @@ class AccountsView(private val accountService: AccountService) : Main() {
 					addClassName("account-ledger-link")
 				}
 			}.setHeader("Account").setComparator(Account::name).setWidth("126px").setFlexGrow(2)
+			addColumn { it.accountType?.label() }.setHeader("Type").setWidth("120px").setFlexGrow(1)
 			addColumn { it.usage.label() }.setHeader("Allowed for").setWidth("135px").setFlexGrow(1)
 			addComponentColumn { createStatus(it) }.setHeader("Status").setWidth("8rem").setFlexGrow(0)
 			addComponentColumn { createEditButton(it) }.setWidth("88px").setFlexGrow(0).setFrozenToEnd(true)

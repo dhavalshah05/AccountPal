@@ -2,14 +2,12 @@ package dev.cwd.accountpal.mobile
 
 import dev.cwd.accountpal.imports.*
 import dev.cwd.accountpal.accounts.AccountService
+import dev.cwd.accountpal.accounts.AccountType
 import dev.cwd.accountpal.accounts.AccountUsage
 import dev.cwd.accountpal.accounts.LedgerDateRange
 import dev.cwd.accountpal.transactions.Transaction
 import dev.cwd.accountpal.transactions.TransactionService
 import org.springframework.http.HttpStatus
-import org.springframework.http.ResponseEntity
-import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.security.oauth2.core.user.OAuth2User
 import org.springframework.web.bind.annotation.*
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -19,11 +17,17 @@ import java.util.UUID
 @RequestMapping("/api/mobile")
 class MobileLedgerController(private val accounts: AccountService, private val transactions: TransactionService,
 	private val inbox: Inbox) {
+	// Spring runs this before every ledger endpoint, even for older Android builds.
+	@ModelAttribute
+	fun requireCompletedSetup() {
+		if (accounts.setupRequired()) throw SetupRequired()
+	}
+
 	@GetMapping("/inbox")
 	fun inbox() = inbox.list()
 
-	@PostMapping("/inbox")
-	fun receive(@RequestBody sms: IncomingSms) = inbox.receive(sms)
+	@GetMapping("/accounts")
+	fun listAccounts() = accounts.listAccounts()
 
 	@PostMapping("/inbox/{id}/approve")
 	fun approve(@PathVariable id: UUID, @RequestBody approval: Approval) = inbox.approve(id, approval)
@@ -38,9 +42,22 @@ class MobileLedgerController(private val accounts: AccountService, private val t
 	fun changeMapping(@PathVariable id: UUID, @RequestBody change: MappingChange) =
 		inbox.changeMapping(id, change.accountId)
 
-
-	@GetMapping("/profile")
-	fun profile(@AuthenticationPrincipal user: OAuth2User) = mapOf("email" to user.getAttribute<String>("email"), "googleId" to user.getAttribute<String>("sub"))
+	@GetMapping("/summary")
+	fun summary(@RequestParam start: LocalDate?, @RequestParam end: LocalDate?): Map<String, Any> {
+		val report = accounts.summary(LedgerDateRange(start, end))
+		return mapOf(
+			"income" to report.income.toString(),
+			"expenses" to report.expenses.toString(),
+			"savings" to report.savings.toString(),
+			"assets" to report.assets.toString(),
+			"liabilities" to report.liabilities.toString(),
+			"netWorth" to report.netWorth.toString(),
+			"breakdown" to report.breakdown.map {
+				mapOf("id" to it.id, "name" to it.name, "amount" to it.amount.toString())
+			},
+			"balances" to report.balances.map { mapOf("name" to it.name, "net" to it.netInPaisa.toString()) },
+		)
+	}
 
 	@GetMapping("/balances")
 	fun balances(@RequestParam end: LocalDate?) = accounts.closingBalances(end).map {
@@ -49,12 +66,12 @@ class MobileLedgerController(private val accounts: AccountService, private val t
 
 	@PostMapping("/accounts")
 	@ResponseStatus(HttpStatus.CREATED)
-	fun addAccount(@RequestBody form: NewAccount) = accounts.addAccount(form.name, form.enabled, form.usage)
+	fun addAccount(@RequestBody form: NewAccount) = accounts.addAccount(form.name, form.enabled, form.usage, form.accountType)
 
 	@PostMapping("/accounts/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	fun editAccount(@PathVariable id: UUID, @RequestBody form: AccountSettings) =
-		accounts.updateAccount(id, form.enabled, form.usage)
+		accounts.updateAccount(id, form.enabled, form.usage, form.accountType, form.previousType)
 
 	@GetMapping("/ledger")
 	fun ledger(@RequestParam account: String, @RequestParam start: LocalDate?, @RequestParam end: LocalDate?,
@@ -101,14 +118,12 @@ class MobileLedgerController(private val accounts: AccountService, private val t
 	fun restoreTransaction(@PathVariable id: UUID, @RequestBody deletion: Deletion) {
 		require(transactions.restoreTransaction(id, deletion.deletedAt)) { "This deletion is no longer available to undo." }
 	}
-
-	@ExceptionHandler(IllegalArgumentException::class)
-	fun invalidInput(exception: IllegalArgumentException) = ResponseEntity.badRequest()
-		.body(mapOf("message" to exception.message))
 }
 
-data class NewAccount(val name: String, val enabled: Boolean, val usage: AccountUsage)
-data class AccountSettings(val enabled: Boolean, val usage: AccountUsage)
+data class NewAccount(val name: String, val enabled: Boolean, val usage: AccountUsage, val accountType: AccountType?)
+data class AccountSettings(
+	val enabled: Boolean, val usage: AccountUsage, val accountType: AccountType?, val previousType: AccountType?,
+)
 data class TransactionForm(val date: LocalDate, val amountInPaisa: Long, val creditAccountId: UUID,
 	val debitAccountId: UUID, val description: String)
 data class TransactionEdit(val original: Transaction, val changes: TransactionForm)

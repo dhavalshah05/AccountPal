@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { Pencil, Plus, Search, X } from 'lucide-react-native';
 import { get } from './api';
-import { uses, type Account } from './model';
+import { accountTypes, uses, type Account } from './model';
 import { useWorkspace } from './navigation';
 import { Avatar } from './overview';
 import {
@@ -123,7 +123,7 @@ export function Accounts() {
             <View style={{ flex: 1 }}>
               <T bold>{item.name}</T>
               <T color={colors.muted} size={13}>
-                {uses[item.usage]}
+                {accountTypes[item.accountType]} · {uses[item.usage]}
               </T>
             </View>
             {!!search && (

@@ -25,7 +25,15 @@ import {
   Wallet,
   X,
 } from 'lucide-react-native';
-import { get, login, onSessionExpired, save, SignedOut } from './src/api';
+import { AccountSetup } from './src/setup';
+import {
+  get,
+  login,
+  onSessionExpired,
+  onSetupRequired,
+  save,
+  SignedOut,
+} from './src/api';
 import { Accounts } from './src/accounts';
 import NativeLedger from './specs/NativeLedger';
 import { Inbox } from './src/inbox';
@@ -469,8 +477,14 @@ function AccountPal() {
     onSessionExpired(() => {
       setProfile(null);
     });
+    onSetupRequired(() =>
+      setProfile(current => current && { ...current, setupRequired: true }),
+    );
     check();
-    return () => onSessionExpired();
+    return () => {
+      onSessionExpired();
+      onSetupRequired();
+    };
   }, []);
   async function signIn() {
     if (busy) return;
@@ -498,6 +512,8 @@ function AccountPal() {
           <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
             {boot ? (
               <Loading />
+            ) : profile?.setupRequired ? (
+              <AccountSetup finished={check} logout={logout} />
             ) : profile ? (
               <Workspace profile={profile} logout={logout} />
             ) : offline ? (

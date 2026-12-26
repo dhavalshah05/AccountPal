@@ -2,6 +2,7 @@ package dev.cwd.accountpal
 
 import dev.cwd.accountpal.accounts.Account
 import dev.cwd.accountpal.accounts.AccountService
+import dev.cwd.accountpal.accounts.AccountType
 import dev.cwd.accountpal.accounts.AccountUsage
 import dev.cwd.accountpal.security.CurrentLedgerUser
 import dev.cwd.accountpal.mobile.MobileLogin
@@ -51,7 +52,7 @@ class MobileSessionTests {
 	fun setup() {
 		mvc = MockMvcBuilders.webAppContextSetup(web).addFilters<DefaultMockMvcBuilder>(security).build()
 		Mockito.`when`(accounts.listAccounts()).thenAnswer {
-			listOf(Account(UUID.randomUUID(), owner.googleId(), true, AccountUsage.CREDIT_AND_DEBIT))
+			listOf(Account(UUID.randomUUID(), owner.googleId(), true, AccountUsage.CREDIT_AND_DEBIT, AccountType.ASSET))
 		}
 	}
 

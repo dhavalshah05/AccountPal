@@ -1,4 +1,4 @@
-import { useTheme } from './theme';
+import { brand, useTheme } from './theme';
 import { usePickers } from './pickers';
 import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -13,6 +13,8 @@ import {
   rangeLabel,
   side,
   type Balance,
+  type Summary,
+  signedMoney,
   type Ledger,
   type Page,
   type Range,
@@ -90,6 +92,90 @@ export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
     </View>
   );
 }
+function ReportRow({
+  label,
+  amount,
+  dark = false,
+}: {
+  label: string;
+  amount: string;
+  dark?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[row, reportStyles.line]}>
+      <T color={dark ? '#D4DDDE' : colors.muted} style={reportStyles.label}>
+        {label}
+      </T>
+      <T bold color={dark ? brand.onNavy : colors.ink}>
+        {signedMoney(amount)}
+      </T>
+    </View>
+  );
+}
+
+function Report({ summary, range }: { summary: Summary; range: Range }) {
+  const { colors, card } = useTheme();
+  return (
+    <View style={reportStyles.report}>
+      <View style={reportStyles.activity}>
+        <T color={brand.green} bold size={14}>
+          {rangeLabel(range)}
+        </T>
+        <T color="white" bold size={32}>
+          {signedMoney(summary.savings)}
+        </T>
+        <T color="#D4DDDE">Savings</T>
+        <View style={reportStyles.divider} />
+        <ReportRow label="Income" amount={summary.income} dark />
+        <ReportRow label="Expenses" amount={summary.expenses} dark />
+      </View>
+      <View style={[card, reportStyles.section]}>
+        <T bold size={18}>
+          Financial position
+        </T>
+        <T size={13} color={colors.muted}>
+          {range.end ? 'As of ' + dateLabel(range.end) : 'All dates'}
+        </T>
+        <ReportRow label="Assets" amount={summary.assets} />
+        <ReportRow label="Liabilities" amount={summary.liabilities} />
+        <View
+          style={[reportStyles.divider, { backgroundColor: colors.line }]}
+        />
+        <ReportRow label="Net worth" amount={summary.netWorth} />
+      </View>
+      <View style={[card, reportStyles.section]}>
+        <T bold size={18}>
+          Expenses by account
+        </T>
+        <T size={13} color={colors.muted}>
+          {rangeLabel(range)}
+        </T>
+        {summary.breakdown.length === 0 && (
+          <T color={colors.muted}>No expense accounts yet.</T>
+        )}
+        {summary.breakdown.map(item => (
+          <ReportRow key={item.id} label={item.name} amount={item.amount} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const reportStyles = StyleSheet.create({
+  line: { justifyContent: 'space-between', flexWrap: 'wrap' },
+  label: { flexShrink: 1 },
+  report: { gap: 14 },
+  activity: {
+    backgroundColor: brand.navy,
+    borderRadius: 24,
+    padding: 20,
+    gap: 12,
+  },
+  divider: { height: 1, backgroundColor: '#49556A' },
+  section: { gap: 12 },
+});
+
 export function Overview() {
   const { colors, card } = useTheme();
   const { chooseOption, chooseRange } = usePickers();
@@ -98,9 +184,9 @@ export function Overview() {
     [range, setRange] = useState<Range>(month),
     [order, setOrder] = useState(orderNames[0]);
   const [selected, setSelected] = useState('Credit');
-  const path = query('/balances', { end: range.end });
-  const result = useData(() => get<Balance[]>(path), path + nav.revision);
-  const balances = result.data || [];
+  const path = query('/summary', { start: range.start, end: range.end });
+  const result = useData(() => get<Summary>(path), path + '#' + nav.revision);
+  const balances = result.data?.balances || [];
   const groups = groupBalances(balances);
   const sorted = groups[selected].sort(balanceOrders[order]);
   const tabs = Object.keys(groups).map(label => ({
@@ -143,6 +229,7 @@ export function Overview() {
           />
         ))}
       </View>
+      {result.data && <Report summary={result.data} range={range} />}
       <View>
         <Heading
           title="Account balances"
@@ -162,11 +249,7 @@ export function Overview() {
           }
         />
         <T size={13} color={colors.muted}>
-          {period === 'Custom'
-            ? rangeLabel(range)
-            : range.end
-            ? 'As of ' + dateLabel(range.end)
-            : 'All dates'}
+          {range.end ? 'As of ' + dateLabel(range.end) : 'All dates'}
         </T>
       </View>
       <AccountTabs tabs={tabs} selected={selected} onSelect={setSelected} />

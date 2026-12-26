@@ -16,6 +16,8 @@ import com.vaadin.flow.component.notification.Notification
 import com.vaadin.flow.component.notification.NotificationVariant
 import com.vaadin.flow.component.orderedlayout.FlexComponent
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout
+import com.vaadin.flow.router.BeforeEnterEvent
+import com.vaadin.flow.router.BeforeEnterObserver
 import com.vaadin.flow.router.PageTitle
 import com.vaadin.flow.router.Route
 import dev.cwd.accountpal.accounts.AccountService
@@ -36,7 +38,7 @@ private const val END_DATE_TOO_EARLY = "End date must be on or after start date.
 class TransactionsView(
 	private val transactionService: TransactionService,
 	private val accountService: AccountService,
-) : Div() {
+) : Div(), BeforeEnterObserver {
 	private val rupeeFormat = RupeeFormatter()
 	private val transactionCount = Paragraph().apply {
 		addClassName("transaction-count")
@@ -58,8 +60,9 @@ class TransactionsView(
 	init {
 		startDate.addValueChangeListener { endDate.min = it.value }
 		add(createContent())
-		refreshTransactions()
 	}
+
+	override fun beforeEnter(event: BeforeEnterEvent) = refreshTransactions()
 
 	private fun createContent(): Main {
 		val addTransaction = Button("Add transaction", VaadinIcon.PLUS.create()).apply {
