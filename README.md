@@ -81,15 +81,19 @@ Check [the session endpoint](http://localhost:8080/api/mobile/csrf) for a JSON r
 
 Docker is required for the PostgreSQL integration tests. Testcontainers skips them when Docker is unavailable.
 
-### Build the server JAR
+### Build a release with React
 
-On your development machine, build the source you intend to release:
+Keep `accountPal-server` and `accountPal-kmp` as siblings on the build machine. Set `ACCOUNTPAL_WEB_DIR` to the absolute path of `webApp` if it lives elsewhere. Use Java 21, Node.js with npm, Chrome and Docker. Set `JAVA_21_HOME` to select a specific JDK.
 
 ```sh
-./gradlew test bootJar
+./build-release.sh
 ```
 
-The `bootJar` task copies the executable server JAR from `build/libs/` to `deploy/accountpal.jar`. This build contains only the backend. Keep the existing production release on the Pi until the React frontend is packaged. [Gradle build configuration](build.gradle.kts)
+The [release script](build-release.sh) installs the locked frontend dependencies, builds the web client, runs React and Kotlin/JS tests and passes the production `dist` folder to [Gradle](build.gradle.kts). Spring serves the bundled files from the same origin as Google Login and the API. The manifest records both Git revisions. Commit the source changes in each project before building a release.
+
+[Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) launch the actual JAR against temporary PostgreSQL and a local OAuth stub. Only a successful build replaces `deploy/accountpal.jar`. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs` and leaves the release untouched.
+
+Include the tested JAR and its corresponding server changes in `releases/production`. Keep the previous production commit available for rollback. The Pi only needs the server checkout and its existing runtime configuration.
 
 ## Production on Linux with Docker
 
@@ -111,6 +115,10 @@ git pull --ff-only && ./start-docker.sh
 ```
 
 The startup script reads the host port and recreates the container so it opens the JAR from the new checkout. Compose mounts `deploy/accountpal.jar` read-only in a Java 21 runtime container and loads credentials from the Pi's `.env`. Docker downloads the runtime image on first use. Look for `Started AccountpalApplicationKt` in the startup logs. [Startup script](start-docker.sh) · [Compose configuration](compose.yaml)
+
+### Verify the release
+
+Check the homepage and `/login?error` in the browser. A signed-out request to `/api/mobile/profile` should return HTTP 401. Sign in with Google, reload to confirm the session persists, then sign out. If the release fails, restore the previous release using a Git revert on the production branch and rerun the pull and startup commands above.
 
 ### Update, check logs, and stop
 

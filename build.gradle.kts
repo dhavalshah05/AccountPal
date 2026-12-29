@@ -43,14 +43,34 @@ kotlin {
 	}
 }
 
-tasks.test {
-	useJUnitPlatform()
-}
+val webDist = providers.gradleProperty("webDist").orNull
 
 tasks.named<BootJar>("bootJar") {
-	val deploymentJar = layout.projectDirectory.file("deploy/accountpal.jar").asFile
-	outputs.file(deploymentJar)
-	doLast {
-		archiveFile.get().asFile.copyTo(deploymentJar, overwrite = true)
+	archiveFileName.set("accountpal.jar")
+	if (webDist != null) {
+		destinationDirectory.set(layout.buildDirectory.dir("release"))
+		val frontend = file(webDist)
+		require(frontend.resolve("index.html").length() > 0) { "Missing frontend index.html in $frontend" }
+		from(frontend) {
+			include("index.html", "assets/**", "logo.svg", "wallet.svg", "google-sign-in.png")
+			into("BOOT-INF/classes/static")
+		}
+		manifest.attributes(
+			"AccountPal-Server-Revision" to providers.gradleProperty("serverRevision").getOrElse("local"),
+			"AccountPal-Web-Revision" to providers.gradleProperty("webRevision").getOrElse("local"),
+		)
+	}
+}
+
+tasks.test {
+	useJUnitPlatform()
+	if (webDist == null) {
+		exclude("**/PackagedWebTests*")
+	} else {
+		val jar = tasks.named<BootJar>("bootJar").flatMap { it.archiveFile }
+		inputs.file(jar)
+		inputs.dir(file(webDist))
+		systemProperty("release.jar", jar.get().asFile.absolutePath)
+		systemProperty("release.webDist", file(webDist).absolutePath)
 	}
 }
