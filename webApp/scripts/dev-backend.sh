@@ -2,7 +2,7 @@
 set -eu
 
 cd "$(dirname "$0")/../../.."
-jar=accountpal-learning/deploy/accountpal.jar
+jar=accountPal-server/deploy/accountpal.jar
 env_file=accountpal/.env
 
 if [ ! -f "$jar" ] || [ ! -r "$env_file" ]; then
@@ -20,4 +20,4 @@ fi
 exec "$java" -jar "$jar" \
     "--spring.config.additional-location=file:./$env_file[.properties]" \
     --server.address=127.0.0.1 --server.port=18082 \
-    --vaadin.launch-browser=false --accountpal.sms.enabled=false
+    --accountpal.sms.enabled=false
