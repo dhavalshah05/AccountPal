@@ -31,11 +31,13 @@ test("groups newest first, preserves exact amounts and shows credit to debit", a
   await expect(table.getByText("₹85,000.00")).toBeVisible()
 })
 
-test("preserves search and date range across navigation, Back and Forward", async ({ page }) => {
+test("preserves account search, filter and transaction dates across Back and Forward", async ({ page }) => {
   await applyDates(page, "2026-12-11", "2026-12-12")
   await expect(page.getByText("3 transactions")).toBeVisible()
   await page.getByRole("link", { name: "Accounts" }).click()
   await expect(page).toHaveTitle("Accounts · AccountPal")
+  const disabled = page.getByRole("button", { name: "Disabled 1" })
+  await disabled.click()
   await page.getByRole("textbox").fill("wallet")
   await page.getByRole("link", { name: "Transactions" }).click()
   await expect(page.getByText("3 transactions")).toBeVisible()
@@ -43,6 +45,8 @@ test("preserves search and date range across navigation, Back and Forward", asyn
   await page.goBack()
   await expect(page.getByRole("textbox")).toHaveValue("wallet")
   await expect(page.getByText("Old Wallet")).toBeVisible()
+  await page.getByRole("button", { name: "Clear search" }).click()
+  await expect(disabled).toHaveAttribute("aria-pressed", "true")
   await page.goForward()
   await expect(page.getByText("3 transactions")).toBeVisible()
 })

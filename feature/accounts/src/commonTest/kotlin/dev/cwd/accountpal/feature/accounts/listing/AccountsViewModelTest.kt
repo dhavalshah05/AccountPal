@@ -1,5 +1,9 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -9,6 +13,7 @@ import dev.cwd.accountpal.feature.accounts.TestAccountsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +25,13 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
+internal fun ViewModelStore.accountsViewModel(create: () -> AccountsViewModel): AccountsViewModel {
+    val factory = viewModelFactory {
+        initializer<AccountsViewModel> { create() }
+    }
+    return ViewModelProvider.create(this, factory)[AccountsViewModel::class]
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountsViewModelTest {
     private val bank = Account("1", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_ONLY)
@@ -27,17 +39,18 @@ class AccountsViewModelTest {
     private val accounts = listOf(bank, cash)
     private val counts = AccountCounts(enabled = 1, disabled = 1)
     private val repository = TestAccountsRepository { RepositoryResult.Success(accounts) }
+    private val store = ViewModelStore()
     private lateinit var viewModel: AccountsViewModel
 
     private val state get() = viewModel.state.value
     private val loaded get() = assertIs<AccountsContent.Loaded>(state.content)
 
     private fun runViewModelTest(test: suspend TestScope.() -> Unit) = runTest {
-        viewModel = AccountsViewModel(repository, StandardTestDispatcher(testScheduler))
+        viewModel = store.accountsViewModel { AccountsViewModel(repository, StandardTestDispatcher(testScheduler)) }
         try {
             test()
         } finally {
-            viewModel.close()
+            store.clear()
         }
     }
 
@@ -51,7 +64,23 @@ class AccountsViewModelTest {
     }
 
     @Test
-    fun eachChangeRefreshesOnceAndRetainsSearchAndFilterUntilClosed() = runViewModelTest {
+    fun sameStoreRetainsSearchAndFilterWithoutStartingAnotherLoad() = runViewModelTest {
+        runCurrent()
+        viewModel.onFilterChanged(AccountFilter.DISABLED)
+        viewModel.onSearchQueryChanged("Bank")
+
+        val retained = store.accountsViewModel { error("Expected the existing ViewModel") }
+        runCurrent()
+
+        assertSame(viewModel, retained)
+        assertEquals("Bank", retained.state.value.searchQuery)
+        assertEquals(AccountFilter.DISABLED, retained.state.value.selectedFilter)
+        assertEquals(1, repository.loadCount)
+        assertEquals(1, repository.accountChanges.subscriptionCount.value)
+    }
+
+    @Test
+    fun eachChangeRefreshesOnceAndRetainsSearchAndFilterUntilCleared() = runViewModelTest {
         runCurrent()
         viewModel.onFilterChanged(AccountFilter.DISABLED)
         viewModel.onSearchQueryChanged("bank")
@@ -65,7 +94,7 @@ class AccountsViewModelTest {
         viewModel.onSearchQueryChanged("")
         assertEquals(listOf(cash), loaded.accounts)
 
-        viewModel.close()
+        store.clear()
         runCurrent()
         assertEquals(0, repository.accountChanges.subscriptionCount.value)
         repository.accountChanges.emit(Unit)
@@ -282,7 +311,7 @@ class AccountsViewModelTest {
     }
 
     @Test
-    fun closeCancelsPendingWorkAndIgnoresFurtherActions() = runViewModelTest {
+    fun clearingStoreCancelsPendingWorkAndIgnoresFurtherActions() = runViewModelTest {
         var cancelled = false
         repository.load = {
             try {
@@ -292,7 +321,7 @@ class AccountsViewModelTest {
             }
         }
         runCurrent()
-        viewModel.close()
+        store.clear()
         runCurrent()
         assertTrue(cancelled)
 
@@ -304,14 +333,14 @@ class AccountsViewModelTest {
     }
 
     @Test
-    fun closePreventsLateResponsesFromChangingState() = runViewModelTest {
+    fun clearingStorePreventsLateResponsesFromChangingState() = runViewModelTest {
         val response = CompletableDeferred<List<Account>>()
         repository.load = {
             val accounts = withContext(NonCancellable) { response.await() }
             RepositoryResult.Success(accounts)
         }
         runCurrent()
-        viewModel.close()
+        store.clear()
         response.complete(accounts)
         runCurrent()
 

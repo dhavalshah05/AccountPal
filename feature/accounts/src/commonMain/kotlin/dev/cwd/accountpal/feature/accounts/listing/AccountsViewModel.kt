@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.CommonError
@@ -9,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,14 +18,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Call from the UI thread and close when the screen owner is discarded. */
 class AccountsViewModel internal constructor(
     private val accountsRepository: AccountsRepository,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(accountsRepository: AccountsRepository) : this(accountsRepository, Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(AccountsScreenState())
     val state: StateFlow<AccountsScreenState> = mutableState.asStateFlow()
 
@@ -32,24 +31,24 @@ class AccountsViewModel internal constructor(
     private var loadJob: Job? = null
 
     init {
-        scope.launch {
+        viewModelScope.launch {
             accountsRepository.accountChanges.collect { refresh() }
         }
         refresh()
     }
 
     fun onSearchQueryChanged(query: String) {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         applyFilters(state.value.copy(searchQuery = query))
     }
 
     fun onFilterChanged(filter: AccountFilter) {
-        if (!scope.isActive || !state.value.showFilters) return
+        if (!viewModelScope.isActive || !state.value.showFilters) return
         applyFilters(state.value.copy(selectedFilter = filter))
     }
 
     fun refresh() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         loadJob?.cancel()
         val content = state.value.content
         if (content is AccountsContent.Loaded) {
@@ -58,7 +57,7 @@ class AccountsViewModel internal constructor(
             setContent(AccountsContent.Loading)
         }
 
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             val result = accountsRepository.getAccounts()
             ensureActive()
             when (result) {
@@ -72,13 +71,9 @@ class AccountsViewModel internal constructor(
     fun retry() = refresh()
 
     fun dismissRefreshError() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         val content = state.value.content as? AccountsContent.Loaded ?: return
         setContent(content.copy(refreshError = null))
-    }
-
-    override fun close() {
-        scope.cancel()
     }
 
     private fun showAccounts(accounts: List<Account>) {

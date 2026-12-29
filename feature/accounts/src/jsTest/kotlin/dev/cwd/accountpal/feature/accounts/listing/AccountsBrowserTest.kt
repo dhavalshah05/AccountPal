@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -15,12 +16,13 @@ class AccountsBrowserTest {
     fun loadsAccountsOnTheBrowserMainDispatcher() = runTest {
         val accounts = listOf(Account("1", "Cash", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT))
         val repository = TestAccountsRepository { RepositoryResult.Success(accounts) }
-        val viewModel = AccountsViewModel(repository)
+        val store = ViewModelStore()
         try {
+            val viewModel = store.accountsViewModel { AccountsViewModel(repository) }
             val state = viewModel.state.first { it.content != AccountsContent.Loading }
             assertEquals(AccountsContent.Loaded(accounts, AccountCounts(1, 0)), state.content)
         } finally {
-            viewModel.close()
+            store.clear()
         }
     }
 }

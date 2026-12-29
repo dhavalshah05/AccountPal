@@ -30,6 +30,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":api"))
+            api(libs.androidx.lifecycle.viewmodel)
             api(libs.kotlinx.coroutines.core)
         }
         androidMain.dependencies {

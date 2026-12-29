@@ -1,11 +1,38 @@
+import androidx.lifecycle.ViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class ScreenStoreTest {
     private class CounterSnapshot(val count: Int)
+
+    private class CounterViewModel : ViewModel() {
+        val state = MutableStateFlow(0)
+        var clears = 0
+
+        override fun onCleared() {
+            clears++
+        }
+    }
+
+    @Test
+    fun aFailedInitialSnapshotClearsTheViewModel() {
+        val model = CounterViewModel()
+        val failure = IllegalStateException("Snapshot failed")
+        val thrown = assertFailsWith<IllegalStateException> {
+            viewModelScreenStore(
+                createViewModel = { model },
+                state = CounterViewModel::state,
+                actions = { Unit },
+                toSnapshot = { throw failure },
+            )
+        }
+        assertSame(failure, thrown)
+        assertEquals(1, model.clears)
+    }
 
     @Test
     fun mapsOncePerStateEvenWithoutSubscribers() {

@@ -1,11 +1,13 @@
 [versions]
 kotlin = "2.5.0"
 androidGradlePlugin = "9.2.1"
+androidxLifecycle = "2.11.1"
 coroutines = "1.11.0"
 datetime = "0.9.1"
 ktor = "3.5.1"
 
 [libraries]
+androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "androidxLifecycle" }
 bignum = { module = "com.ionspin.kotlin:bignum", version = "0.3.10" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
