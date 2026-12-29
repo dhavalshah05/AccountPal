@@ -1,6 +1,7 @@
 package dev.cwd.accountpal
 
 import android.content.Context
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
@@ -15,13 +16,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.accounts.CreateAccount
@@ -31,11 +35,13 @@ import dev.cwd.accountpal.api.auth.AuthState
 import dev.cwd.accountpal.api.auth.GoogleSignInRepository
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.api.common.CommonError
+import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.navigation.MainTab
-import dev.cwd.accountpal.workspace.TabPlaceholder
+import dev.cwd.accountpal.ui.formatting.label
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -51,6 +57,7 @@ class WorkspaceTest {
     private val user = User("1234567890", "dhaval@example.test")
     private val session = TestSession(user)
     private val accounts = TestAccounts()
+    private val transactions = TestTransactions()
     private lateinit var accountModel: AccountsViewModel
     private val preferences get() = ui.activity.getSharedPreferences("appearance", Context.MODE_PRIVATE)
     private var previous: String? = null
@@ -71,7 +78,7 @@ class WorkspaceTest {
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
                 activity.AccountPalApp(auth, requestToken = { error("Unexpected Google picker") }) { tab ->
-                    if (testAccounts && tab == MainTab.ACCOUNTS) TestAccountsTab() else TabPlaceholder(tab)
+                    if (testAccounts && tab == MainTab.ACCOUNTS) TestAccountsTab() else AccountPalTab(tab, transactions)
                 }
             }
         }
@@ -117,7 +124,11 @@ class WorkspaceTest {
         for (destination in MainTab.entries) {
             tab(destination.label).performClick()
             tab(destination.label).assertIsSelected()
-            ui.onNodeWithText(destination.description).assertIsDisplayed()
+            if (destination == MainTab.TRANSACTIONS) {
+                ui.onNodeWithText("Weekly shopping").assertIsDisplayed()
+            } else {
+                ui.onNodeWithText(destination.description).assertIsDisplayed()
+            }
         }
         openProfile()
         tab("Accounts").assertDoesNotExist()
@@ -133,6 +144,85 @@ class WorkspaceTest {
         assertEquals(0, delegated)
         back()
         assertEquals(1, delegated)
+    }
+
+    @Test
+    fun transactionsRetainScrollAcrossTabsProfileAndRecreation() {
+        transactions.rows = (1..30).map { transactions.groceries.copy(id = "$it", description = "Item $it") }
+        show()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(16)
+        ui.onNodeWithText("Item 16").assertIsDisplayed()
+        ui.onNodeWithText("28 Dec 2026").assertIsDisplayed()
+        tab("Balances").performClick()
+        tab("Transactions").performClick()
+        ui.onNodeWithText("Item 16").assertIsDisplayed()
+        openProfile()
+        ui.activityRule.scenario.recreate()
+        show()
+        back()
+        ui.onNodeWithText("Item 16").assertIsDisplayed()
+        assertEquals(listOf(DateRange()), transactions.loads)
+    }
+
+    @Test
+    fun transactionsApplyCancelAndClearDatesAcrossTabSwitches() {
+        transactions.rows = listOf(transactions.groceries.copy(date = LocalDate(1900, 1, 1)))
+        show()
+        ui.onNodeWithText("All dates").performClick()
+        ui.onNodeWithText("Start date").performClick()
+        ui.onNodeWithText(" 1,", substring = true).performClick()
+        ui.onNodeWithText("OK").performClick()
+        ui.onNodeWithText("Apply dates").performClick()
+        ui.onNodeWithText("No transactions in this period.").assertIsDisplayed()
+        val applied = transactions.loads.last()
+        assertEquals(1, applied.start?.day)
+        tab("Accounts").performClick()
+        tab("Accounts").assertIsSelected()
+        back()
+        ui.onNodeWithText(applied.label()).performClick()
+        ui.onNodeWithContentDescription("Clear start date").performClick()
+        ui.onNodeWithText("Apply dates").assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        ui.onNodeWithText(applied.label()).assertIsDisplayed()
+        ui.onNodeWithText("Clear dates").performClick()
+        ui.onNodeWithText("Weekly shopping").assertIsDisplayed()
+        assertEquals(listOf(DateRange(), applied, DateRange()), transactions.loads)
+    }
+
+    @Test
+    fun transactionChangesWhileOnAnotherTabReloadOnce() {
+        show()
+        tab("Overview").performClick()
+        tab("Overview").assertIsSelected()
+        ui.runOnIdle {
+            transactions.rows = listOf(transactions.groceries.copy(description = "Updated groceries"))
+            check(transactions.transactionChanges.tryEmit(Unit))
+        }
+        ui.waitForIdle()
+        assertEquals(2, transactions.loads.size)
+        tab("Transactions").performClick()
+        ui.onNodeWithText("Updated groceries").assertIsDisplayed()
+        assertEquals(2, transactions.loads.size)
+    }
+
+    @Test
+    fun undoIsLocalToTransactionsAndClearedOnSignOut() {
+        show()
+        ui.onNodeWithContentDescription("Transaction actions").performClick()
+        ui.onNodeWithText("Delete").performClick()
+        ui.onNodeWithText("Delete transaction").performClick()
+        ui.onNodeWithText("Undo").assertIsDisplayed()
+        tab("Overview").performClick()
+        ui.onNodeWithText("Undo").assertDoesNotExist()
+        back()
+        ui.onNodeWithText("Undo").assertIsDisplayed()
+        openProfile()
+        confirmSignOut()
+        ui.waitUntil { transactions.transactionChanges.subscriptionCount.value == 0 }
+        ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
+        ui.onNodeWithText("All dates").assertIsDisplayed()
+        ui.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(3, transactions.loads.size)
     }
 
     @Test
