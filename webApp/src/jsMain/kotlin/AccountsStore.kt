@@ -6,12 +6,7 @@ import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 @JsExport
 typealias AccountsStore = ScreenStore<AccountsSnapshot, AccountsActions>
 
-@JsExport
-fun createAccountsStore(
-    startEmpty: Boolean = false,
-    failFirstLoad: Boolean = false,
-): AccountsStore {
-    val repository = SampleAccountsRepository(!startEmpty, failFirstLoad)
+internal fun createAccountsStore(repository: SampleAccountsRepository): AccountsStore {
     val viewModel = AccountsViewModel(repository)
     return screenStore(
         state = viewModel.state,

@@ -7,6 +7,7 @@ import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.CreateAccount
 import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.implementation.database.InMemoryDatabase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -17,7 +18,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 class FakeAccountsRepositoryTest {
-    private val repository = FakeAccountsRepository()
+    private val repository = FakeAccountsRepository(InMemoryDatabase())
 
     private suspend fun accounts(): List<Account> =
         assertIs<RepositoryResult.Success<List<Account>>>(repository.getAccounts()).data
@@ -124,7 +125,7 @@ class FakeAccountsRepositoryTest {
     @Test
     fun separateSessionsCanUseTheSameName() = runTest {
         repository.createAccount(CreateAccount("Cash", AccountType.ASSET))
-        val otherSession = FakeAccountsRepository()
+        val otherSession = FakeAccountsRepository(InMemoryDatabase())
 
         assertEquals(RepositoryResult.Success(Unit), otherSession.createAccount(CreateAccount("Cash", AccountType.ASSET)))
     }

@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { createAccountsStore, type AccountsStore } from "./kotlin"
+import { WebSession, type AccountsStore } from "./kotlin"
 import { AccountsPage } from "./AccountsPage"
 import "@fontsource-variable/dm-sans"
 import "./styles.css"
@@ -8,17 +8,21 @@ import "./styles.css"
 export type Scenario = "sample" | "empty" | "error"
 
 function App() {
-  const [session, setSession] = useState<{ scenario: Scenario }>({ scenario: "sample" })
+  const [session, setSession] = useState(() => new WebSession())
   const [store, setStore] = useState<AccountsStore>()
 
   useEffect(() => {
-    const accounts = createAccountsStore(session.scenario === "empty", session.scenario === "error")
+    const accounts = session.createAccountsStore()
     setStore(accounts)
     return () => accounts.close()
   }, [session])
 
+  function restart(scenario: Scenario) {
+    setSession(new WebSession(scenario === "empty", scenario === "error"))
+  }
+
   if (!store) return null
-  return <AccountsPage store={store} restart={scenario => setSession({ scenario })} />
+  return <AccountsPage store={store} restart={restart} />
 }
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>)
