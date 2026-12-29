@@ -3,6 +3,7 @@
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
+import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.transactions.TransactionInput
 import dev.cwd.accountpal.implementation.accounts.FakeAccountsRepository
@@ -11,18 +12,20 @@ import dev.cwd.accountpal.implementation.transactions.FakeTransactionsRepository
 import kotlinx.datetime.LocalDate
 
 @JsExport
-suspend fun createWebSession(startEmpty: Boolean, failAccountsLoad: Boolean, failTransactionsLoad: Boolean): WebSession {
-    val session = WebSession(startEmpty, failAccountsLoad, failTransactionsLoad)
+suspend fun createSampleTransactionsSession(startEmpty: Boolean, failTransactionsLoad: Boolean): SampleTransactionsSession {
+    val session = SampleTransactionsSession(startEmpty, failTransactionsLoad = failTransactionsLoad)
     if (!startEmpty) {
         for (transaction in sampleTransactions) {
             check(session.transactionsRepository.createTransaction(transaction) is RepositoryResult.Success)
         }
+        val disableWallet = UpdateAccount(AccountType.ASSET, AccountType.ASSET, false, AccountUsage.CREDIT_AND_DEBIT)
+        check(session.accountsRepository.updateAccount("5", disableWallet) is RepositoryResult.Success)
     }
     return session
 }
 
 @JsExport
-class WebSession internal constructor(
+class SampleTransactionsSession internal constructor(
     startEmpty: Boolean = false,
     failFirstLoad: Boolean = false,
     failTransactionsLoad: Boolean = false,
@@ -31,7 +34,6 @@ class WebSession internal constructor(
     internal val accountsRepository = SampleAccountsRepository(FakeAccountsRepository(database), failFirstLoad)
     internal val transactionsRepository = SampleTransactionsRepository(FakeTransactionsRepository(database), failTransactionsLoad)
 
-    fun createAccountsStore(): AccountsStore = createAccountsStore(accountsRepository)
     fun createTransactionsStore(): TransactionsStore = createTransactionsStore(transactionsRepository, accountsRepository)
 }
 
@@ -40,14 +42,14 @@ private val sampleAccounts = listOf(
     Account("2", "Groceries", AccountType.EXPENSE, true, AccountUsage.DEBIT_ONLY),
     Account("3", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT),
     Account("4", "Investments", AccountType.ASSET, true, AccountUsage.DEBIT_ONLY),
-    Account("5", "Old Wallet", AccountType.ASSET, false, AccountUsage.CREDIT_AND_DEBIT),
+    Account("5", "Old Wallet", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT),
     Account("6", "Salary", AccountType.INCOME, true, AccountUsage.CREDIT_ONLY),
     Account("7", "Travel", AccountType.EXPENSE, true, AccountUsage.DEBIT_ONLY),
 )
 
 private val sampleTransactions = listOf(
     TransactionInput(LocalDate(2026, 12, 1), 85_000_00L, "6", "3", "December salary"),
-    TransactionInput(LocalDate(2026, 12, 1), 10_000_00L, "3", "4", "Monthly investment"),
+    TransactionInput(LocalDate(2026, 12, 1), 10_000_00L, "5", "4", "Monthly investment"),
     TransactionInput(LocalDate(2026, 12, 5), 3_000_00L, "3", "1", "ATM withdrawal"),
     TransactionInput(LocalDate(2026, 12, 9), 320_00L, "1", "2"),
     TransactionInput(LocalDate(2026, 12, 9), 1_860_00L, "3", "7", "Train tickets"),

@@ -14,12 +14,12 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 
-class WebSessionTest {
+class SampleTransactionsSessionTest {
     private val date = LocalDate.parse("2026-12-01")
 
     @Test
     fun accountsAndTransactionsShareOneSessionAndResetTogether() = runTest {
-        val session = WebSession(startEmpty = true)
+        val session = SampleTransactionsSession(startEmpty = true)
         val accounts = session.accountsRepository
         val transactions = session.transactionsRepository
         accounts.createAccount(CreateAccount("Cash", AccountType.ASSET))
@@ -35,7 +35,7 @@ class WebSessionTest {
         val saved = assertIs<RepositoryResult.Success<List<Transaction>>>(transactions.getTransactions()).data.single()
         assertEquals(cash.name, saved.creditAccountName)
 
-        val reset = WebSession(startEmpty = true)
+        val reset = SampleTransactionsSession(startEmpty = true)
         assertTrue(assertIs<RepositoryResult.Success<List<Account>>>(reset.accountsRepository.getAccounts()).data.isEmpty())
         val empty = reset.transactionsRepository.getTransactions()
         assertTrue(assertIs<RepositoryResult.Success<List<Transaction>>>(empty).data.isEmpty())
@@ -43,7 +43,7 @@ class WebSessionTest {
 
     @Test
     fun transactionValidationDoesNotConsumeTheSimulatedAccountLoadFailure() = runTest {
-        val session = WebSession(failFirstLoad = true)
+        val session = SampleTransactionsSession(failFirstLoad = true)
         val input = TransactionInput(date, 500L, "1", "2")
         assertEquals(RepositoryResult.Success(Unit), session.transactionsRepository.createTransaction(input))
         assertEquals(

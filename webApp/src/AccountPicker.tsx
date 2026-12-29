@@ -84,7 +84,7 @@ export function AccountPicker({ side, accounts, selectedId, onSelect, disabled, 
           </div>
         )}
       </div>
-      {empty && <p className="account-hint" id={id + "-hint"}>Enable an account for {side.toLowerCase()} in Accounts.</p>}
+      {empty && <p className="account-hint" id={id + "-hint"}>No sample accounts are available for {side.toLowerCase()}.</p>}
       {!empty && invalid && <p role="alert" id={id + "-hint"}>Choose a valid {label.toLowerCase()}.</p>}
     </div>
   )

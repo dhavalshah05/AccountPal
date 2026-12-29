@@ -1,6 +1,6 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
-import { AuthSnapshot, createAuthStore } from "./kotlin"
+import { AuthSnapshot, WebApp } from "./kotlin"
 import { AuthenticatedApp } from "./AuthenticatedApp"
 import { LoginPage } from "./LoginPage"
 import { useScreenState } from "./useScreenState"
@@ -9,12 +9,13 @@ import "./styles.css"
 import "./transactions.css"
 import "./auth.css"
 
-const auth = createAuthStore()
+const app = new WebApp()
+const auth = app.auth
 
 function App() {
   const state = useScreenState(auth)
   if (state instanceof AuthSnapshot.SignedIn) {
-    return <AuthenticatedApp key={state.googleId} user={state} actions={auth.actions} />
+    return <AuthenticatedApp key={state.googleId} user={state} app={app} />
   }
   return <LoginPage state={state} actions={auth.actions} />
 }
@@ -26,7 +27,7 @@ void auth.actions.restoreSession()
 window.addEventListener("pagehide", event => {
   if (event.persisted) return
   root.unmount()
-  auth.close()
+  app.close()
 })
 
 window.addEventListener("pageshow", event => {

@@ -69,7 +69,7 @@ class TransactionsSnapshotTest {
 
     @Test
     fun invalidDateStringsDoNotReplaceTheAppliedRange() {
-        val store = WebSession().createTransactionsStore()
+        val store = SampleTransactionsSession().createTransactionsStore()
         try {
             assertTrue(store.actions.applyDateRange("", "2026-12-12"))
             assertFalse(store.actions.applyDateRange("2026-02-30", ""))

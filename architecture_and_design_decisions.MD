@@ -45,7 +45,9 @@ The [Vite proxy](webApp/vite.config.ts) preserves the browser's Host header so S
 
 ## Data access
 
-Start with in-memory repositories that preserve changes during an app session. Later, connect to the Spring Boot REST APIs by replacing the injected repositories. Both implementations follow the same contracts so screens and ViewModels can stay unchanged.
+Inject repositories through the shared contracts. The Web app uses the same Ktor client for authentication and Accounts. Listing, creating and editing accounts use Spring’s mobile endpoints. A failed request never falls back to sample data.
+
+Until Transactions uses Spring, keep its sample transactions and account picker together in a separate in-memory database. Changes there last until reload or sign-out.
 
 ## DTO mapping
 

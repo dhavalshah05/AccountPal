@@ -1,3 +1,4 @@
+import { accountsUrl, mockAccounts } from "./accountsApi"
 import { expect, test, type Page } from "@playwright/test"
 import { profile } from "./signedIn"
 
@@ -5,6 +6,10 @@ const profileUrl = "**/api/mobile/profile"
 const csrfUrl = "**/api/mobile/csrf"
 const logoutUrl = "**/api/mobile/logout"
 const csrf = { token: "session-token", authenticated: true }
+
+test.beforeEach(async ({ page }) => {
+  await mockAccounts(page)
+})
 
 async function openWorkspace(page: Page) {
   await page.route(profileUrl, route => route.fulfill({ json: profile }))
@@ -21,14 +26,22 @@ test("a signed-out user can start Spring Google login and restore the returned s
     signedIn = true
     return route.fulfill({ status: 302, headers: { Location: "/" } })
   })
+  let loads = 0
+  await page.route(accountsUrl, route => {
+    loads++
+    return route.fallback()
+  })
   await page.goto("/")
   const login = page.getByRole("link", { name: "Sign in with Google" })
   await expect(login).toHaveAttribute("href", "/oauth2/authorization/google")
   await expect(page.getByRole("navigation")).toHaveCount(0)
+  expect(loads).toBe(0)
   await login.click()
   await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible()
   await expect(page.getByText(profile.email)).toBeVisible()
-  await expect(page.getByText(/Sample ledger/)).toBeVisible()
+  await expect(page.getByText("HDFC Bank")).toBeVisible()
+  await expect(page.getByText(/sample accounts/i)).toHaveCount(0)
+  expect(loads).toBe(1)
 })
 
 test("OAuth failure offers a fresh login on a narrow screen", async ({ page }) => {
@@ -144,4 +157,13 @@ test("the loading screen hides the ledger until the profile check completes", as
   })
   await page.goto("/")
   await expect(page.getByText("HDFC Bank")).toBeVisible()
+})
+
+test("an expired Accounts request closes the workspace and clears its rows", async ({ page }) => {
+  await openWorkspace(page)
+  await page.route(accountsUrl, route => route.fulfill({ status: 401 }))
+  await page.getByRole("button", { name: "Refresh accounts" }).click()
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
+  await expect(page.getByText("HDFC Bank")).toHaveCount(0)
+  await expect(page.getByRole("navigation")).toHaveCount(0)
 })

@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react"
 import { ChevronDown, FlaskConical } from "lucide-react"
-import type { AccountsStore, TransactionsStore } from "./kotlin"
+import type { TransactionsStore } from "./kotlin"
 
 export type Scenario = "sample" | "empty" | "error"
 
-export function DemoControls({ store, item, restart }: {
-  store: AccountsStore | TransactionsStore
-  item: "account" | "transaction"
+export function DemoControls({ store, restart }: {
+  store: TransactionsStore
   restart: (scenario: Scenario) => void
 }) {
   const menu = useRef<HTMLDetailsElement>(null)
@@ -37,8 +36,8 @@ export function DemoControls({ store, item, restart }: {
         <hr />
         <strong>Start a new session</strong>
         <p>Replaces your in-memory changes.</p>
-        <button onClick={() => restart("sample")}>Reset sample {item}s</button>
-        <button onClick={() => restart("empty")}>Empty {item} list</button>
+        <button onClick={() => restart("sample")}>Reset sample transactions</button>
+        <button onClick={() => restart("empty")}>Empty transaction list</button>
         <button onClick={() => restart("error")}>Initial load error</button>
       </div>
     </details>

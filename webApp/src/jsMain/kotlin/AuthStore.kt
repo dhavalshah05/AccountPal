@@ -3,20 +3,15 @@
 import dev.cwd.accountpal.api.auth.AuthRepository
 import dev.cwd.accountpal.api.auth.AuthState
 import dev.cwd.accountpal.api.common.RepositoryResult
-import dev.cwd.accountpal.implementation.AppDependencies
-import dev.cwd.accountpal.implementation.networking.ApiConfig
 
 @JsExport
 typealias AuthStore = ScreenStore<AuthSnapshot, AuthActions>
 
-@JsExport
-fun createAuthStore(): AuthStore {
-    val dependencies = AppDependencies(ApiConfig("/api/mobile/"))
-    val repository = dependencies.authRepository
+internal fun createAuthStore(repository: AuthRepository): AuthStore {
     return screenStore(
         state = repository.authState,
         actions = AuthActions(repository),
-        onClose = dependencies::close,
+        onClose = {},
         toSnapshot = AuthState::toSnapshot,
     )
 }

@@ -26,10 +26,10 @@ class TransactionFormStoreTest {
     private fun withForm(
         failFirstLoad: Boolean = false,
         original: TransactionInput? = null,
-        test: suspend TestScope.(WebSession, TransactionFormStore) -> Unit,
+        test: suspend TestScope.(SampleTransactionsSession, TransactionFormStore) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val session = WebSession(failFirstLoad = failFirstLoad)
+        val session = SampleTransactionsSession(failFirstLoad = failFirstLoad)
         val listing = session.createTransactionsStore()
         listing.actions.applyDateRange("2026-12-01", "2026-12-12")
         val form = if (original == null) {
@@ -47,7 +47,7 @@ class TransactionFormStoreTest {
         }
     }
 
-    private suspend fun singleTransaction(session: WebSession): Transaction {
+    private suspend fun singleTransaction(session: SampleTransactionsSession): Transaction {
         val result = session.transactionsRepository.getTransactions()
         return assertIs<RepositoryResult.Success<List<Transaction>>>(result).data.single()
     }

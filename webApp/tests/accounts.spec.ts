@@ -1,9 +1,5 @@
-import { expect, test, type Page } from "./signedIn"
-
-async function demo(page: Page, action: string) {
-  await page.getByText("Demo controls").click()
-  await page.getByRole("button", { name: action }).click()
-}
+import { expect, test } from "./signedIn"
+import { accountsUrl } from "./accountsApi"
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/")
@@ -64,30 +60,42 @@ test("search uses Kotlin state while typing and clearing", async ({ page }) => {
 
 test("refresh keeps the list and the most recent search", async ({ page }) => {
   const table = page.getByRole("table")
-  await demo(page, "Slow refresh")
+  const refresh = page.getByRole("button", { name: "Refresh accounts" })
+  let finish!: () => void
+  const response = new Promise<void>(resolve => { finish = resolve })
+  await page.route(accountsUrl, async route => {
+    await response
+    await route.fallback()
+  }, { times: 1 })
+  await refresh.click()
   await expect(table).toHaveAttribute("aria-busy", "true")
   await page.getByRole("textbox").fill("bank")
   await expect(page.getByText("HDFC Bank")).toBeVisible()
+  finish()
   await expect(table).toHaveAttribute("aria-busy", "false")
   await expect(page.getByText("1 account")).toBeVisible()
-  await demo(page, "Refresh error")
+  await page.route(accountsUrl, route => route.fulfill({ status: 503 }), { times: 1 })
+  await refresh.click()
   await expect(page.getByRole("alert")).toBeVisible()
   await expect(page.getByText("HDFC Bank")).toBeVisible()
   await page.getByRole("button", { name: "Dismiss" }).click()
   await expect(page.getByRole("alert")).toHaveCount(0)
-  await demo(page, "Refresh error")
+  await page.route(accountsUrl, route => route.fulfill({ status: 503 }), { times: 1 })
+  await refresh.click()
   await page.getByRole("button", { name: "Retry" }).click()
   await expect(table).toHaveAttribute("aria-busy", "false")
   await expect(page.getByRole("alert")).toHaveCount(0)
   await expect(page.getByRole("textbox")).toHaveValue("bank")
 })
 
-test("a new session handles errors, retry, empty accounts and reset", async ({ page }) => {
-  await demo(page, "Initial load error")
+test("retry loads the server list and creating the first account survives reload", async ({ page, accounts }) => {
+  await page.route(accountsUrl, route => route.fulfill({ status: 503 }), { times: 1 })
+  await page.reload()
   await expect(page.getByText("Couldn’t load accounts")).toBeVisible()
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(page.getByRole("button", { name: "All 7" })).toBeVisible()
-  await demo(page, "Empty account list")
+  accounts.length = 0
+  await page.reload()
   await expect(page.getByText("No accounts yet")).toBeVisible()
   await page.getByRole("button", { name: "Add account" }).click()
   await page.getByRole("textbox", { name: "Account name" }).fill("Loan")
@@ -97,8 +105,9 @@ test("a new session handles errors, retry, empty accounts and reset", async ({ p
   await expect(page.getByRole("row", { name: /Loan Liability/ })).toBeVisible()
   await page.getByRole("button", { name: "Enabled 0" }).click()
   await expect(page.getByText("No enabled accounts")).toBeVisible()
-  await demo(page, "Reset sample accounts")
-  await expect(page.getByRole("button", { name: "All 7" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("button", { name: "All 1", exact: true })).toBeVisible()
+  await expect(page.getByRole("row", { name: /Loan Liability/ })).toBeVisible()
 })
 
 test("Kotlin validates names, saves new accounts and updates usage", async ({ page }) => {
@@ -286,37 +295,48 @@ test("Escape cancels a type change and discarding edits leaves the account uncha
   await expect(dialog.getByRole("button", { name: "Save account" })).toBeDisabled()
 })
 
-test("a stale editor cannot overwrite a newer type and reopening uses the latest account", async ({ page }) => {
-  // Hold the first refresh so a second editor opens from the previous listing snapshot.
-  const now = new Date("2026-01-01T10:00:00Z")
-  await page.clock.install({ time: now })
-  await page.clock.pauseAt(new Date(now.getTime() + 60000))
+test("a stale editor cannot overwrite a newer type and reopening uses the latest account", async ({ page, accounts }) => {
   const edit = page.getByRole("button", { name: "Edit Cash" })
   const dialog = page.getByRole("dialog")
   const save = dialog.getByRole("button", { name: "Save account" })
   const type = dialog.getByLabel("Account type")
   await edit.click()
-  await type.selectOption("INCOME")
-  await save.click()
-  await dialog.getByRole("button", { name: "Confirm change" }).click()
-  await page.clock.runFor(50)
-  await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole("table")).toHaveAttribute("aria-busy", "true")
-  await edit.click()
   await expect(type).toHaveValue("ASSET")
-  await page.clock.runFor(500)
-  await expect(page.getByRole("table")).toHaveAttribute("aria-busy", "false")
+  accounts[0].accountType = "INCOME"
   await dialog.getByRole("checkbox").uncheck()
   await save.click()
-  await page.clock.runFor(50)
   await expect(dialog).toHaveAccessibleName("Account has changed")
   await expect(dialog.getByRole("alert")).toContainText("Reopen it")
   await expect(save).toHaveCount(0)
-  await expect(page.getByRole("table", { includeHidden: true })).toHaveAttribute("aria-busy", "true")
   await dialog.getByRole("button", { name: "Close" }).click()
-  await page.clock.resume()
   await expect(page.getByText("Account saved")).toHaveCount(0)
+  await expect(page.getByRole("row", { name: /Cash Income/ })).toBeVisible()
   await edit.click()
   await expect(type).toHaveValue("INCOME")
   await expect(dialog.getByRole("checkbox")).toBeChecked()
+})
+
+test("refresh replaces rows with the server response and rejects missing account types", async ({ page, accounts }) => {
+  const refresh = page.getByRole("button", { name: "Refresh accounts" })
+  accounts[0].name = "Current account"
+  await refresh.click()
+  await expect(page.getByText("Current account")).toBeVisible()
+  await page.route(accountsUrl, route => route.fulfill({ json: [{ ...accounts[0], accountType: null }] }))
+  await refresh.click()
+  await expect(page.getByRole("alert")).toBeVisible()
+  await expect(page.getByText("Current account")).toBeVisible()
+  await page.reload()
+  await expect(page.getByText("Couldn’t load accounts")).toBeVisible()
+  await expect(page.locator("tbody tr")).toHaveCount(0)
+})
+
+test("a missing account is removed from the list after Spring rejects an edit", async ({ page, accounts }) => {
+  await page.getByRole("button", { name: "Edit Cash" }).click()
+  accounts.shift()
+  await page.getByRole("checkbox", { name: "Enabled" }).uncheck()
+  await page.getByRole("button", { name: "Save account" }).click()
+  await expect(page.getByRole("alert")).toContainText("This account no longer exists.")
+  await page.getByRole("button", { name: "Close" }).click()
+  await expect(page.getByRole("button", { name: "All 6" })).toBeVisible()
+  await expect(page.getByText("Cash")).toHaveCount(0)
 })

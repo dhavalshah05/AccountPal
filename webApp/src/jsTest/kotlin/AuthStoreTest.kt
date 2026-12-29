@@ -10,12 +10,13 @@ import kotlin.test.assertSame
 class AuthStoreTest {
     @Test
     fun startsLoadingAndKeepsTheSnapshotStable() {
-        val store = createAuthStore()
+        val app = WebApp()
+        val store = app.auth
         try {
             assertSame(AuthSnapshot.Loading, store.getSnapshot())
             assertSame(store.getSnapshot(), store.getSnapshot())
         } finally {
-            store.close()
+            app.close()
         }
     }
 
