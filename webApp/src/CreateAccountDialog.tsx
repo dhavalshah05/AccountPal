@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
-import { WebCreateAccountStatus, type AccountsStore, type CreateAccountStore } from "./kotlin"
+import { WebCreateAccountStatus, type AccountsStore, type BalancesStore, type CreateAccountStore } from "./kotlin"
 import { DiscardChangesDialog } from "./Dialog"
 import { AccountForm, AccountTypeField, messages } from "./AccountForm"
 import { useScreenState } from "./useScreenState"
 
 type CreateAccountProps = {
-  store: AccountsStore
+  store: AccountsStore | BalancesStore
   onClose: (saved: boolean) => void
 }
 

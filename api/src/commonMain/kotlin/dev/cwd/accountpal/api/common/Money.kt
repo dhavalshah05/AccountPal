@@ -13,8 +13,10 @@ fun parsePaisa(input: String): Long? {
     return digits.toLongOrNull()?.takeIf { it > 0 }
 }
 
-fun Long.toRupeeDecimal(): String {
-    val sign = if (this < 0) "-" else ""
-    val digits = toString().removePrefix("-").padStart(3, '0')
+fun Long.toRupeeDecimal(): String = toString().paisaToDecimal()
+
+internal fun String.paisaToDecimal(): String {
+    val sign = if (startsWith('-')) "-" else ""
+    val digits = removePrefix("-").padStart(3, '0')
     return sign + digits.dropLast(2) + "." + digits.takeLast(2)
 }

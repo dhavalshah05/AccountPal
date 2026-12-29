@@ -1,34 +1,6 @@
-import { useState } from "react"
 import { Dialog } from "./Dialog"
-import type { TransactionsActions, TransactionsSnapshot, WebTransaction } from "./kotlin"
+import type { TransactionsActions, WebTransaction } from "./kotlin"
 import { formatAmount, formatDate } from "./transactionFormat"
-
-export function DateRangeDialog({ state, actions, close }: {
-  state: TransactionsSnapshot
-  actions: TransactionsActions
-  close: () => void
-}) {
-  const [invalid, setInvalid] = useState(false)
-  return (
-    <Dialog onClose={close}>
-      <form onChange={() => setInvalid(false)} onSubmit={event => {
-        event.preventDefault()
-        const { startDate, endDate } = event.currentTarget
-        if (actions.applyDateRange(startDate.value, endDate.value)) close()
-        else setInvalid(true)
-      }}>
-        <h2 id="editor-title">Filter by date</h2>
-        <label>Start date<input type="date" name="startDate" defaultValue={state.start ?? ""} /></label>
-        <label>End date<input type="date" name="endDate" defaultValue={state.end ?? ""} /></label>
-        {invalid && <p role="alert">Enter valid dates with the start date on or before the end date.</p>}
-        <div className="buttons">
-          <button type="button" className="secondary" onClick={close}>Cancel</button>
-          <button className="primary">Apply dates</button>
-        </div>
-      </form>
-    </Dialog>
-  )
-}
 
 export function DeleteTransactionDialog({ transaction, deleting, actions }: {
   transaction: WebTransaction

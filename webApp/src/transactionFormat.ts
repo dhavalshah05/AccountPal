@@ -16,9 +16,10 @@ export function formatRange({ start, end }: TransactionsSnapshot) {
   return "All dates"
 }
 
-export function formatAmount(amount: string) {
+export function formatAmount(amount: string, compact = false) {
   const [whole, fraction] = amount.split(".")
-  return "₹" + rupees.format(BigInt(whole)) + "." + fraction
+  const formatted = "₹" + rupees.format(BigInt(whole))
+  return compact && fraction === "00" ? formatted : formatted + "." + fraction
 }
 
 export function countLabel(count: number) {

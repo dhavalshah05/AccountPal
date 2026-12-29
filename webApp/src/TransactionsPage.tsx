@@ -8,7 +8,8 @@ import {
 } from "./kotlin"
 import TransactionFormDialog, { type TransactionFormResult } from "./TransactionFormDialog"
 import { AccountTile } from "./AccountTile"
-import { DateRangeDialog, DeleteTransactionDialog } from "./TransactionDialogs"
+import { DateRangeDialog } from "./DateRangeDialog"
+import { DeleteTransactionDialog } from "./TransactionDialogs"
 import { countLabel, formatAmount, formatDate, formatRange } from "./transactionFormat"
 import { useScreenState } from "./useScreenState"
 
@@ -182,7 +183,8 @@ export default function TransactionsPage({ store }: { store: TransactionsStore }
         )}
       </section>
       {editor && <TransactionFormDialog store={store} original={editor.original} onClose={closeForm} />}
-      {choosingDates && <DateRangeDialog state={state} actions={actions} close={() => setChoosingDates(false)} />}
+      {choosingDates && <DateRangeDialog start={state.start} end={state.end}
+        apply={(start, end) => actions.applyDateRange(start, end)} close={() => setChoosingDates(false)} />}
       {pendingDelete && <DeleteTransactionDialog transaction={pendingDelete} deleting={deleting} actions={actions} />}
       {hasUndo && (
         <div className="notice undo" role="status">

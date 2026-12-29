@@ -167,6 +167,11 @@ input:disabled { opacity: .62; }
 .check { display: flex; align-items: center; }
 .check input { width: 18px; height: 18px; accent-color: var(--violet); margin: 0; }
 .buttons { justify-content: flex-end; }
+@media(max-width: 430px) {
+  .date-actions { flex-wrap: wrap; }
+  .date-actions button { padding-inline: 10px; }
+  .date-actions .clear-dates { width: 100%; }
+}
 @media(max-width: 800px) {
   .refresh span { display: none; }
   .refresh { width: 42px; height: 42px; padding: 0; }
@@ -237,4 +242,11 @@ header a:hover, header a[aria-current] { color: #5638ca; background: #f1efff; }
   header .wrap { flex-wrap: wrap; padding-block: 12px; }
   header nav { order: 1; width: 100%; }
   header a { flex: 1; padding-inline: 5px; }
+}
+@media(max-width: 430px) {
+  header nav { gap: 3px; }
+  header a { padding-inline: 3px; font-size: 13px; gap: 4px; }
+}
+@media(max-width: 375px) {
+  header a svg { display: none; }
 }

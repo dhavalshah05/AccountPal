@@ -54,7 +54,7 @@
   background: #fff5f5;
   font-size: 14px;
 }
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .identity > span { display: none; }
 }
 @media (max-width: 680px) {

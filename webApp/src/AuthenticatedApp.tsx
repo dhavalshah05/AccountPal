@@ -1,14 +1,26 @@
 import { lazy, Suspense, useEffect, useState } from "react"
-import { ArrowLeftRight, Wallet } from "lucide-react"
-import type { AccountsStore, AuthSnapshot, TransactionsStore, WebApp } from "./kotlin"
+import { ArrowLeftRight, Scale, Wallet } from "lucide-react"
+import type { AccountsStore, AuthSnapshot, BalancesStore, TransactionsStore, WebApp } from "./kotlin"
 import { AccountsPage } from "./AccountsPage"
 import { LogoutButton } from "./LogoutButton"
 
+const BalancesPage = lazy(() => import("./BalancesPage"))
 const TransactionsPage = lazy(() => import("./TransactionsPage"))
 
 type Page =
   | { name: "accounts", store: AccountsStore }
   | { name: "transactions", store: TransactionsStore }
+  | { name: "balances", store: BalancesStore }
+
+const titles = { accounts: "Accounts", transactions: "Transactions", balances: "Balances" }
+
+function CurrentPage({ page }: { page: Page }) {
+  switch (page.name) {
+    case "accounts": return <AccountsPage store={page.store} />
+    case "transactions": return <TransactionsPage store={page.store} />
+    case "balances": return <BalancesPage store={page.store} />
+  }
+}
 
 export function AuthenticatedApp({ user, app }: {
   user: AuthSnapshot.SignedIn
@@ -17,16 +29,24 @@ export function AuthenticatedApp({ user, app }: {
   const [page, setPage] = useState<Page>()
 
   useEffect(() => {
+    const workspace = app.createWorkspace()
+    let balancesStore: BalancesStore | undefined
     let accountsStore: AccountsStore | undefined
     let transactionsStore: TransactionsStore | undefined
 
     function navigate() {
-      if (location.hash === "#transactions") {
-        transactionsStore ??= app.createTransactionsStore()
-        setPage({ name: "transactions", store: transactionsStore })
-      } else {
-        accountsStore ??= app.createAccountsStore()
-        setPage({ name: "accounts", store: accountsStore })
+      switch (location.hash) {
+        case "#transactions":
+          transactionsStore ??= workspace.createTransactionsStore()
+          setPage({ name: "transactions", store: transactionsStore })
+          break
+        case "#balances":
+          balancesStore ??= workspace.createBalancesStore()
+          setPage({ name: "balances", store: balancesStore })
+          break
+        default:
+          accountsStore ??= workspace.createAccountsStore()
+          setPage({ name: "accounts", store: accountsStore })
       }
     }
 
@@ -34,6 +54,7 @@ export function AuthenticatedApp({ user, app }: {
     window.addEventListener("hashchange", navigate)
     return () => {
       window.removeEventListener("hashchange", navigate)
+      balancesStore?.close()
       accountsStore?.close()
       transactionsStore?.close()
     }
@@ -41,17 +62,19 @@ export function AuthenticatedApp({ user, app }: {
 
   const loading = <div className="message" role="status">Loading AccountPal…</div>
   if (!page) return loading
-  const showingTransactions = page.name === "transactions"
   return (
     <>
-      <title>{showingTransactions ? "Transactions · AccountPal" : "Accounts · AccountPal"}</title>
+      <title>{titles[page.name] + " · AccountPal"}</title>
       <header>
         <div className="wrap line">
           <div className="brand"><img src="/logo.svg" alt="" width="36" />AccountPal</div>
           <nav aria-label="Main">
-            <a href="#accounts" aria-current={!showingTransactions ? "page" : undefined}><Wallet size={17} />Accounts</a>
-            <a href="#transactions" aria-current={showingTransactions ? "page" : undefined}>
+            <a href="#accounts" aria-current={page.name === "accounts" ? "page" : undefined}><Wallet size={17} />Accounts</a>
+            <a href="#transactions" aria-current={page.name === "transactions" ? "page" : undefined}>
               <ArrowLeftRight size={17} />Transactions
+            </a>
+            <a href="#balances" aria-current={page.name === "balances" ? "page" : undefined}>
+              <Scale size={17} />Balances
             </a>
           </nav>
           <div className="identity">
@@ -61,7 +84,7 @@ export function AuthenticatedApp({ user, app }: {
         </div>
       </header>
       <Suspense fallback={loading}>
-        {showingTransactions ? <TransactionsPage store={page.store} /> : <AccountsPage store={page.store} />}
+        <CurrentPage page={page} />
       </Suspense>
     </>
   )
