@@ -72,6 +72,8 @@ class OverviewStoreTest {
             assertEquals("2026-12-31", snapshot.end)
             assertIs<WebBreakdownContent.Loaded>(snapshot.content)
             storeForAssets.close()
+            storeForAssets.actions.retry()
+            assertSame(snapshot, storeForAssets.getSnapshot())
             assertEquals(2, calls.size)
             session.accountsRepository.createAccount(CreateAccount("Bank", AccountType.ASSET))
             advanceUntilIdle()

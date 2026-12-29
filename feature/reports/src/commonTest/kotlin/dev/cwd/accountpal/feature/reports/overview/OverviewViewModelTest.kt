@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.reports.overview
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
@@ -10,6 +11,7 @@ import dev.cwd.accountpal.api.reports.ReportError
 import dev.cwd.accountpal.feature.reports.common.ReportLoadError
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,24 +45,27 @@ class OverviewViewModelTest {
     private val summary = FinancialSummary(zero, zero, zero, zero, zero, zero,
         listOf(row("Idle", 0), row("Trip", 5), row("Refund", -10), row("Food", 5)), emptyList())
     private var load: suspend () -> RepositoryResult<FinancialSummary, ReportError> = { RepositoryResult.Success(summary) }
+    private val store = ViewModelStore()
     private lateinit var model: OverviewViewModel
     private val content get() = model.state.value.content
     private val loaded get() = assertIs<OverviewContent.Loaded>(content)
 
     private fun withModel(test: suspend TestScope.() -> Unit) = runTest {
-        model = OverviewViewModel(
-            getSummary = { range ->
-                calls.add(range)
-                load()
-            },
-            periods = periods,
-            changes = changes,
-            dispatcher = StandardTestDispatcher(testScheduler),
-        )
+        model = store.getOrCreate {
+            OverviewViewModel(
+                getSummary = { range ->
+                    calls.add(range)
+                    load()
+                },
+                periods = periods,
+                changes = changes,
+                dispatcher = StandardTestDispatcher(testScheduler),
+            )
+        }
         try {
             test()
         } finally {
-            model.close()
+            store.clear()
         }
     }
 
@@ -104,7 +109,7 @@ class OverviewViewModelTest {
     }
 
     @Test
-    fun updatesOnWritesAndIndianMidnightAndStopsAfterClose() = withModel {
+    fun updatesOnWritesAndIndianMidnightAndStopsAfterStoreIsCleared() = withModel {
         advanceUntilIdle()
         changes.emit(Unit)
         advanceUntilIdle()
@@ -112,7 +117,7 @@ class OverviewViewModelTest {
         model.onVisible()
         advanceUntilIdle()
         assertEquals(LocalDate(2026, 12, 16), calls.last().end)
-        model.close()
+        store.clear()
         changes.emit(Unit)
         model.refresh()
         model.selectLifetime()

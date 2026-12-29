@@ -17,15 +17,13 @@ internal fun createBalancesStore(
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
     periods: ReportPeriodState,
-): BalancesStore {
-    val viewModel = BalancesViewModel(reports, accounts, transactions, periods)
-    return screenStore(
-        state = viewModel.state,
-        actions = BalancesActions(viewModel, accounts),
-        onClose = viewModel::close,
+): BalancesStore =
+    viewModelScreenStore(
+        createViewModel = { BalancesViewModel(reports, accounts, transactions, periods) },
+        state = BalancesViewModel::state,
+        actions = { BalancesActions(it, accounts) },
         toSnapshot = ::BalancesSnapshot,
     )
-}
 
 @JsExport
 class BalancesActions internal constructor(

@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.reports.ledger
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountLedger
@@ -12,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,8 +26,7 @@ class AccountLedgerViewModel(
     private val reportsRepository: ReportsRepository,
     private val totalsRange: LedgerTotalsRange,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
-) : AutoCloseable {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     private val history = when (mode) {
         AccountLedgerMode.FullHistory -> LedgerHistory.ALL
         is AccountLedgerMode.Report -> LedgerHistory.WITHIN_RANGE
@@ -44,7 +44,7 @@ class AccountLedgerViewModel(
     }
 
     fun applyTotalsRange(range: DateRange): Boolean {
-        if (!scope.isActive || mode != AccountLedgerMode.FullHistory || !range.isValid()) return false
+        if (!viewModelScope.isActive || mode != AccountLedgerMode.FullHistory || !range.isValid()) return false
         if (state.value.range == range) return true
         totalsRange.value = range
         mutableState.value = state.value.copy(range = range, content = AccountLedgerContent.Loading)
@@ -57,12 +57,12 @@ class AccountLedgerViewModel(
     }
 
     fun refresh() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         loadJob?.cancel()
         val range = state.value.range
         val loaded = state.value.content as? AccountLedgerContent.Loaded
         setContent(loaded?.copy(isRefreshing = true, refreshError = null) ?: AccountLedgerContent.Loading)
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             val result = reportsRepository.getAccountLedger(accountName, range, history)
             ensureActive()
             when (result) {
@@ -91,7 +91,7 @@ class AccountLedgerViewModel(
     fun retry() = refresh()
 
     fun dismissRefreshError() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         val loaded = state.value.content as? AccountLedgerContent.Loaded ?: return
         setContent(loaded.copy(refreshError = null))
     }
@@ -99,6 +99,4 @@ class AccountLedgerViewModel(
     private fun setContent(content: AccountLedgerContent) {
         mutableState.value = state.value.copy(content = content)
     }
-
-    override fun close() = scope.cancel()
 }

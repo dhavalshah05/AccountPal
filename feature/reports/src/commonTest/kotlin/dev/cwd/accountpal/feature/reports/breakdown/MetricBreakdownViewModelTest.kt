@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.reports.breakdown
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -12,6 +13,8 @@ import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.api.reports.FinancialSummary
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.feature.reports.common.ReportLoadError
+import dev.cwd.accountpal.feature.testing.getOrCreate
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -39,19 +42,28 @@ class MetricBreakdownViewModelTest {
     private var failEntries = false
     private var transactions = entries
 
-    private fun TestScope.open(metric: FinancialMetric) = MetricBreakdownViewModel(
-        metric, summary, range,
-        getAccounts = {
-            if (failAccounts) RepositoryResult.CommonFailure(CommonError.TIMEOUT)
-            else RepositoryResult.Success(accounts)
-        },
-        getTransactions = {
-            requests.add(it)
-            if (failEntries) RepositoryResult.CommonFailure(CommonError.SERVER_ERROR)
-            else RepositoryResult.Success(transactions)
-        },
-        dispatcher = StandardTestDispatcher(testScheduler),
-    )
+    private val store = ViewModelStore()
+
+    @AfterTest
+    fun clearStore() {
+        store.clear()
+    }
+
+    private fun TestScope.open(metric: FinancialMetric) = store.getOrCreate {
+        MetricBreakdownViewModel(
+            metric, summary, range,
+            getAccounts = {
+                if (failAccounts) RepositoryResult.CommonFailure(CommonError.TIMEOUT)
+                else RepositoryResult.Success(accounts)
+            },
+            getTransactions = {
+                requests.add(it)
+                if (failEntries) RepositoryResult.CommonFailure(CommonError.SERVER_ERROR)
+                else RepositoryResult.Success(transactions)
+            },
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+    }
 
     @Test
     fun onlyActivityRequestsTransactionsAndUsesBothLedgerBounds() = runTest {
@@ -63,7 +75,7 @@ class MetricBreakdownViewModelTest {
             assertIs<MetricBreakdownContent.Loaded>(model.state.value.content)
             val activity = metric == FinancialMetric.INCOME || metric == FinancialMetric.EXPENSES
             assertEquals(if (activity) range else DateRange(end = range.end), model.state.value.ledgerRange)
-            model.close()
+            store.clear()
         }
         assertEquals(listOf(range, range), requests)
     }
@@ -74,11 +86,10 @@ class MetricBreakdownViewModelTest {
         val model = open(FinancialMetric.EXPENSES)
         advanceUntilIdle()
         assertEquals(MetricBreakdownContent.SummaryMismatch, model.state.value.content)
-        model.close()
     }
 
     @Test
-    fun errorsRetryAndCloseStopsFurtherRequests() = runTest {
+    fun errorsRetryAndClearingStoreStopsFurtherRequests() = runTest {
         failAccounts = true
         val model = open(FinancialMetric.EXPENSES)
         advanceUntilIdle()
@@ -93,7 +104,7 @@ class MetricBreakdownViewModelTest {
         model.retry()
         advanceUntilIdle()
         assertIs<MetricBreakdownContent.Loaded>(model.state.value.content)
-        model.close()
+        store.clear()
         model.retry()
         advanceUntilIdle()
         assertEquals(2, requests.size)

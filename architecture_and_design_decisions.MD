@@ -20,6 +20,8 @@ Features receive repositories through their contracts. They do not depend on con
 
 Android uses Jetpack Compose, web uses React with TypeScript, and iOS uses SwiftUI. Screen state and ViewModels live in shared Kotlin. React components live in the web project and consume the shared Kotlin code through Kotlin/JS.
 
+Shared screen ViewModels extend AndroidX `ViewModel` and run their work in `viewModelScope`. Each platform owns the ViewModel lifetime. Clear the owning `ViewModelStore` when the screen is discarded so pending work and repository subscriptions stop.
+
 ## React and Kotlin/JS
 
 Keep JavaScript exports and interop annotations such as `@JsExport` in `webApp/src/jsMain`. The `api`, `implementation` and `feature:*` modules compile for JavaScript without depending on the shape of the TypeScript API. This lets the shared models evolve independently, at the cost of maintaining explicit web mappings.
@@ -27,7 +29,7 @@ Keep JavaScript exports and interop annotations such as `@JsExport` in `webApp/s
 - Reuse `ScreenStore<Snapshot, Actions>` for subscriptions, snapshot caching and cleanup. Give each screen instance its own store. Repeated reads must return the same snapshot until the shared state changes.
 - For each screen, provide a factory, a typed snapshot of the data React needs and actions that delegate to the shared ViewModel. Keep business rules and presentation logic in shared Kotlin. For Accounts, this includes search, refresh and retry.
 - Generate TypeScript declarations from the web exports. Expose read-only arrays and typed values to React. Keep `StateFlow`, coroutine jobs and the ViewModel itself inside Kotlin.
-- Read snapshots with `useScreenState`. Unsubscribe when observation ends and close the store when its owner is discarded. Closing the store also closes the ViewModel.
+- Create each ViewModel-backed store with [`viewModelScreenStore`](webApp/src/jsMain/kotlin/ViewModelScreenStore.kt). Read snapshots with `useScreenState`. Unsubscribing stops observation and preserves screen state. Call `close()` when the owner discards the store to clear its AndroidX `ViewModelStore`.
 - Test that mirrored web enums stay in sync with their shared counterparts. Exercise the compiled bridge through the React browser tests.
 
 The Accounts implementation uses [a store factory and actions](webApp/src/jsMain/kotlin/AccountsStore.kt), [snapshot mappings](webApp/src/jsMain/kotlin/AccountsSnapshot.kt), the [generic store](webApp/src/jsMain/kotlin/ScreenStore.kt) and the [React hook](webApp/src/useScreenState.ts).

@@ -14,15 +14,13 @@ typealias TransactionsStore = ScreenStore<TransactionsSnapshot, TransactionsActi
 internal fun createTransactionsStore(
     repository: TransactionsRepository,
     accountsRepository: AccountsRepository,
-): TransactionsStore {
-    val viewModel = TransactionsViewModel(repository)
-    return screenStore(
-        state = viewModel.state,
-        actions = TransactionsActions(viewModel, repository, accountsRepository),
-        onClose = viewModel::close,
+): TransactionsStore =
+    viewModelScreenStore(
+        createViewModel = { TransactionsViewModel(repository) },
+        state = TransactionsViewModel::state,
+        actions = { TransactionsActions(it, repository, accountsRepository) },
         toSnapshot = ::TransactionsSnapshot,
     )
-}
 
 @JsExport
 class TransactionsActions internal constructor(

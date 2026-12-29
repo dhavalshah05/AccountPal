@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.transactions.form
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -9,6 +10,7 @@ import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.api.transactions.TransactionError
 import dev.cwd.accountpal.api.transactions.TransactionInput
 import dev.cwd.accountpal.feature.transactions.listing.TestTransactionsRepository
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,6 +37,7 @@ class TransactionFormViewModelTest {
     private val accounts = listOf(bank, food, salary, wallet)
     private val accountsRepository = TestAccountsRepository { RepositoryResult.Success(accounts) }
     private val transactionsRepository = TestTransactionsRepository()
+    private val store = ViewModelStore()
     private lateinit var viewModel: TransactionFormViewModel
     private val state get() = viewModel.state.value
 
@@ -45,13 +48,15 @@ class TransactionFormViewModelTest {
         mode: TransactionFormMode = TransactionFormMode.Create(today),
         test: suspend TestScope.() -> Unit,
     ) = runTest {
-        viewModel = TransactionFormViewModel(
-            mode, accountsRepository, transactionsRepository, StandardTestDispatcher(testScheduler),
-        )
+        viewModel = store.getOrCreate {
+            TransactionFormViewModel(
+                mode, accountsRepository, transactionsRepository, StandardTestDispatcher(testScheduler),
+            )
+        }
         try {
             test()
         } finally {
-            viewModel.close()
+            store.clear()
         }
     }
 
@@ -359,7 +364,7 @@ class TransactionFormViewModelTest {
     }
 
     @Test
-    fun closingCancelsAccountLoading() = runViewModelTest {
+    fun clearingStoreCancelsAccountLoading() = runViewModelTest {
         var cancelled = false
         accountsRepository.load = {
             try {
@@ -369,13 +374,13 @@ class TransactionFormViewModelTest {
             }
         }
         runCurrent()
-        viewModel.close()
+        store.clear()
         runCurrent()
         assertTrue(cancelled)
     }
 
     @Test
-    fun closingCancelsSavingAndPreventsFurtherActions() = runViewModelTest {
+    fun clearingStoreCancelsSavingAndPreventsFurtherActions() = runViewModelTest {
         var cancelled = false
         transactionsRepository.create = {
             try {
@@ -388,7 +393,7 @@ class TransactionFormViewModelTest {
         fillForm()
         viewModel.save()
         runCurrent()
-        viewModel.close()
+        store.clear()
         viewModel.save()
         runCurrent()
         assertTrue(cancelled)

@@ -83,6 +83,13 @@ class BalancesStoreTest {
             advanceUntilIdle()
             assertEquals(5, calls.size)
             assertEquals(listOf(null, date, date, date), calls.drop(1))
+
+            store.close()
+            periods.selectLifetime()
+            store.actions.refresh()
+            advanceUntilIdle()
+            assertEquals(5, calls.size)
+            assertEquals("2026-12-02", store.getSnapshot().period.end)
         } finally {
             store.close()
             Dispatchers.resetMain()

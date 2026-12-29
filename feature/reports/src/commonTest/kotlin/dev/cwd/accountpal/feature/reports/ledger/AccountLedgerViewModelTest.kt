@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.reports.ledger
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -13,6 +14,7 @@ import dev.cwd.accountpal.api.reports.LedgerError
 import dev.cwd.accountpal.api.reports.LedgerHistory
 import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,6 +61,7 @@ class AccountLedgerViewModelTest {
             return load()
         }
     }
+    private val store = ViewModelStore()
     private lateinit var model: AccountLedgerViewModel
     private val state get() = model.state.value
     private val loaded get() = assertIs<AccountLedgerContent.Loaded>(state.content)
@@ -67,11 +70,13 @@ class AccountLedgerViewModelTest {
         mode: AccountLedgerMode = AccountLedgerMode.FullHistory,
         test: suspend TestScope.() -> Unit,
     ) = runTest {
-        model = AccountLedgerViewModel("Cash", mode, reports, totals, StandardTestDispatcher(testScheduler))
+        model = store.getOrCreate {
+            AccountLedgerViewModel("Cash", mode, reports, totals, StandardTestDispatcher(testScheduler))
+        }
         try {
             test()
         } finally {
-            model.close()
+            store.clear()
         }
     }
 
@@ -95,9 +100,12 @@ class AccountLedgerViewModelTest {
         assertTrue(model.applyTotalsRange(DateRange(end = last)))
         advanceUntilIdle()
         assertEquals(2, requests.size)
-        model.close()
-        model = AccountLedgerViewModel("Bank", AccountLedgerMode.FullHistory, reports, totals,
-            StandardTestDispatcher(testScheduler))
+        store.clear()
+        model = store.getOrCreate {
+            AccountLedgerViewModel(
+                "Bank", AccountLedgerMode.FullHistory, reports, totals, StandardTestDispatcher(testScheduler),
+            )
+        }
         advanceUntilIdle()
         assertEquals(Request("Bank", DateRange(end = last), LedgerHistory.ALL), requests.last())
         model.clearTotalsRange()
@@ -148,7 +156,7 @@ class AccountLedgerViewModelTest {
     }
 
     @Test
-    fun cancelledRequestsCannotOverwriteNewTotalsAndCloseStopsWork() = withModel {
+    fun cancelledRequestsCannotOverwriteNewTotalsAndClearingStoreStopsWork() = withModel {
         val pending = CompletableDeferred<Unit>()
         load = {
             withContext(NonCancellable) { pending.await() }
@@ -163,7 +171,7 @@ class AccountLedgerViewModelTest {
         assertEquals(range, state.range)
         assertEquals(account, loaded.account)
         assertNull(loaded.refreshError)
-        model.close()
+        store.clear()
         model.refresh()
         assertFalse(model.applyTotalsRange(DateRange()))
         advanceUntilIdle()

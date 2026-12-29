@@ -1,11 +1,13 @@
 package dev.cwd.accountpal.feature.transactions.listing
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.api.transactions.TransactionDeletion
 import dev.cwd.accountpal.api.transactions.TransactionError
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,6 +35,7 @@ class TransactionsViewModelTest {
     private val entries = listOf(dinner, lunch, taxi)
     private val receipt = TransactionDeletion(dinner.id, "2026-12-12T12:34:56.123456Z")
     private val repository = TestTransactionsRepository()
+    private val store = ViewModelStore()
     private lateinit var viewModel: TransactionsViewModel
 
     private val state get() = viewModel.state.value
@@ -40,11 +43,13 @@ class TransactionsViewModelTest {
 
     private fun runViewModelTest(test: suspend TestScope.() -> Unit) = runTest {
         repository.load = { range -> RepositoryResult.Success(entries.filter { range.includes(it.date) }) }
-        viewModel = TransactionsViewModel(repository, StandardTestDispatcher(testScheduler))
+        viewModel = store.getOrCreate {
+            TransactionsViewModel(repository, StandardTestDispatcher(testScheduler))
+        }
         try {
             test()
         } finally {
-            viewModel.close()
+            store.clear()
         }
     }
 
@@ -350,7 +355,7 @@ class TransactionsViewModelTest {
     }
 
     @Test
-    fun closeCancelsRequestsAndStopsNotificationsAndActions() = runViewModelTest {
+    fun clearingStoreCancelsRequestsAndStopsNotificationsAndActions() = runViewModelTest {
         runCurrent()
         var loadCancelled = false
         var deleteCancelled = false
@@ -372,8 +377,8 @@ class TransactionsViewModelTest {
         viewModel.requestDelete(dinner)
         viewModel.confirmDelete()
         runCurrent()
-        val beforeClose = state
-        viewModel.close()
+        val beforeClear = state
+        store.clear()
         runCurrent()
         assertTrue(loadCancelled)
         assertTrue(deleteCancelled)
@@ -382,7 +387,7 @@ class TransactionsViewModelTest {
         viewModel.applyDateRange(DateRange(start = today))
         viewModel.refresh()
         runCurrent()
-        assertEquals(beforeClose, state)
+        assertEquals(beforeClear, state)
         assertEquals(2, repository.loads.size)
     }
 }

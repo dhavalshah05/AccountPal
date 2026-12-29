@@ -5,8 +5,13 @@ import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownViewModel
 @JsExport
 typealias MetricBreakdownStore = ScreenStore<MetricBreakdownSnapshot, MetricBreakdownActions>
 
-internal fun createBreakdownStore(model: MetricBreakdownViewModel): MetricBreakdownStore =
-    screenStore(model.state, MetricBreakdownActions(model), model::close, ::MetricBreakdownSnapshot)
+internal fun createBreakdownStore(createViewModel: () -> MetricBreakdownViewModel): MetricBreakdownStore =
+    viewModelScreenStore(
+        createViewModel = createViewModel,
+        state = MetricBreakdownViewModel::state,
+        actions = ::MetricBreakdownActions,
+        toSnapshot = ::MetricBreakdownSnapshot,
+    )
 
 @JsExport
 class MetricBreakdownActions internal constructor(private val model: MetricBreakdownViewModel) {

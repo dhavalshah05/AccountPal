@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.reports.balances
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
@@ -14,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,7 @@ class BalancesViewModel internal constructor(
     private val periods: ReportPeriodState,
     changes: Flow<Unit>,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(
         reports: ReportsRepository,
         accounts: AccountsRepository,
@@ -37,31 +38,30 @@ class BalancesViewModel internal constructor(
         periods: ReportPeriodState,
     ) : this(reports, periods, merge(accounts.accountChanges, transactions.transactionChanges), Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(BalancesScreenState(periods.period.value))
     val state = mutableState.asStateFlow()
     private var allBalances = emptyList<AccountBalance>()
     private var loadJob: Job? = null
 
     init {
-        scope.launch { periods.period.collect { showPeriod(it) } }
-        scope.launch { changes.collect { refresh() } }
+        viewModelScope.launch { periods.period.collect { showPeriod(it) } }
+        viewModelScope.launch { changes.collect { refresh() } }
         refresh()
     }
 
     fun selectThisMonth() {
-        if (scope.isActive) periods.selectThisMonth()
+        if (viewModelScope.isActive) periods.selectThisMonth()
     }
 
     fun selectLifetime() {
-        if (scope.isActive) periods.selectLifetime()
+        if (viewModelScope.isActive) periods.selectLifetime()
     }
 
     fun applyCustomRange(start: LocalDate, end: LocalDate): Boolean =
-        scope.isActive && periods.applyCustomRange(start, end)
+        viewModelScope.isActive && periods.applyCustomRange(start, end)
 
     fun onVisible() {
-        if (scope.isActive) periods.updateToday()
+        if (viewModelScope.isActive) periods.updateToday()
     }
 
     private fun showPeriod(period: ReportPeriod) {
@@ -78,11 +78,11 @@ class BalancesViewModel internal constructor(
     }
 
     fun onSideSelected(side: BalanceSide) {
-        if (scope.isActive) showSelection(state.value.copy(selectedSide = side))
+        if (viewModelScope.isActive) showSelection(state.value.copy(selectedSide = side))
     }
 
     fun onSortOrderChanged(order: BalanceSortOrder) {
-        if (scope.isActive) showSelection(state.value.copy(sortOrder = order))
+        if (viewModelScope.isActive) showSelection(state.value.copy(sortOrder = order))
     }
 
     private fun showSelection(selection: BalancesScreenState) {
@@ -118,7 +118,7 @@ class BalancesViewModel internal constructor(
     }
 
     fun refresh() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         periods.updateToday()
         if (periods.period.value.range.end != state.value.period.range.end) return
         loadBalances()
@@ -129,7 +129,7 @@ class BalancesViewModel internal constructor(
         val end = state.value.period.range.end
         val loaded = state.value.content as? BalancesContent.Loaded
         setContent(loaded?.copy(isRefreshing = true, refreshError = null) ?: BalancesContent.Loading)
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             val result = repository.getBalances(end)
             ensureActive()
             when (result) {
@@ -153,7 +153,7 @@ class BalancesViewModel internal constructor(
     fun retry() = refresh()
 
     fun dismissRefreshError() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         val loaded = state.value.content as? BalancesContent.Loaded ?: return
         setContent(loaded.copy(refreshError = null))
     }
@@ -161,6 +161,4 @@ class BalancesViewModel internal constructor(
     private fun setContent(content: BalancesContent) {
         mutableState.value = state.value.copy(content = content)
     }
-
-    override fun close() = scope.cancel()
 }

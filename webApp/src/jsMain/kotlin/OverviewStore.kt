@@ -17,10 +17,13 @@ internal fun createOverviewStore(
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
     periods: ReportPeriodState,
-): OverviewStore {
-    val model = OverviewViewModel(reports, accounts, transactions, periods)
-    return screenStore(model.state, OverviewActions(model, accounts, transactions), model::close, ::OverviewSnapshot)
-}
+): OverviewStore =
+    viewModelScreenStore(
+        createViewModel = { OverviewViewModel(reports, accounts, transactions, periods) },
+        state = OverviewViewModel::state,
+        actions = { OverviewActions(it, accounts, transactions) },
+        toSnapshot = ::OverviewSnapshot,
+    )
 
 @JsExport
 class OverviewActions internal constructor(
@@ -44,9 +47,10 @@ class OverviewActions internal constructor(
     fun createMetricBreakdownStore(metric: WebFinancialMetric): MetricBreakdownStore? {
         val state = model.state.value
         val loaded = state.content as? OverviewContent.Loaded ?: return null
-        val breakdown = MetricBreakdownViewModel(
-            FinancialMetric.valueOf(metric.name), loaded.summary, state.period.range, accounts, transactions,
-        )
-        return createBreakdownStore(breakdown)
+        return createBreakdownStore {
+            MetricBreakdownViewModel(
+                FinancialMetric.valueOf(metric.name), loaded.summary, state.period.range, accounts, transactions,
+            )
+        }
     }
 }

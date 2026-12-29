@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.accounts.create
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.AccountsRepository
@@ -9,7 +11,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,14 +21,13 @@ import kotlinx.coroutines.launch
 class CreateAccountViewModel internal constructor(
     private val repository: AccountsRepository,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(repository: AccountsRepository) : this(repository, Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(CreateAccountScreenState())
     val state = mutableState.asStateFlow()
 
-    private val canEdit get() = scope.isActive && state.value.status == CreateAccountStatus.EDITING
+    private val canEdit get() = viewModelScope.isActive && state.value.status == CreateAccountStatus.EDITING
 
     fun onNameChanged(name: String) {
         if (!canEdit) return
@@ -70,7 +70,7 @@ class CreateAccountViewModel internal constructor(
     private fun submit(account: CreateAccount) {
         val form = state.value.copy(nameError = null, submissionError = null)
         mutableState.value = form.copy(status = CreateAccountStatus.SAVING)
-        scope.launch {
+        viewModelScope.launch {
             val result = repository.createAccount(account)
             ensureActive()
             mutableState.value = when (result) {
@@ -88,16 +88,12 @@ class CreateAccountViewModel internal constructor(
     }
 
     fun keepEditing() {
-        if (!scope.isActive || state.value.status != CreateAccountStatus.CONFIRM_DISCARD) return
+        if (!viewModelScope.isActive || state.value.status != CreateAccountStatus.CONFIRM_DISCARD) return
         mutableState.value = state.value.copy(status = CreateAccountStatus.EDITING)
     }
 
     fun discardChanges() {
-        if (!scope.isActive || state.value.status != CreateAccountStatus.CONFIRM_DISCARD) return
+        if (!viewModelScope.isActive || state.value.status != CreateAccountStatus.CONFIRM_DISCARD) return
         mutableState.value = state.value.copy(status = CreateAccountStatus.DISCARDED)
-    }
-
-    override fun close() {
-        scope.cancel()
     }
 }

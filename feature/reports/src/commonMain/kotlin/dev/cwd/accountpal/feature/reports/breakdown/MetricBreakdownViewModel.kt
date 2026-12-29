@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.reports.breakdown
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.DateRange
@@ -16,7 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,7 @@ class MetricBreakdownViewModel internal constructor(
     private val getAccounts: suspend () -> RepositoryResult<List<Account>, Nothing>,
     private val getTransactions: suspend (DateRange) -> RepositoryResult<List<Transaction>, TransactionError>,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(
         metric: FinancialMetric,
         summary: FinancialSummary,
@@ -40,7 +41,6 @@ class MetricBreakdownViewModel internal constructor(
         transactions: TransactionsRepository,
     ) : this(metric, summary, range, accounts::getAccounts, transactions::getTransactions, Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(MetricBreakdownScreenState(metric, range, summary.total(metric)))
     val state = mutableState.asStateFlow()
     private var loadJob: Job? = null
@@ -50,10 +50,10 @@ class MetricBreakdownViewModel internal constructor(
     }
 
     fun retry() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         loadJob?.cancel()
         setContent(MetricBreakdownContent.Loading)
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             val accounts = getAccounts()
             ensureActive()
             when (accounts) {
@@ -87,6 +87,4 @@ class MetricBreakdownViewModel internal constructor(
     private fun setContent(content: MetricBreakdownContent) {
         mutableState.value = state.value.copy(content = content)
     }
-
-    override fun close() = scope.cancel()
 }

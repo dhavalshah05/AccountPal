@@ -24,15 +24,13 @@ class CreateAccountSnapshot internal constructor(state: CreateAccountScreenState
 @JsExport
 typealias CreateAccountStore = ScreenStore<CreateAccountSnapshot, CreateAccountActions>
 
-internal fun createAccountStore(repository: AccountsRepository): CreateAccountStore {
-    val viewModel = CreateAccountViewModel(repository)
-    return screenStore(
-        state = viewModel.state,
-        actions = CreateAccountActions(viewModel),
-        onClose = viewModel::close,
+internal fun createAccountStore(repository: AccountsRepository): CreateAccountStore =
+    viewModelScreenStore(
+        createViewModel = { CreateAccountViewModel(repository) },
+        state = CreateAccountViewModel::state,
+        actions = ::CreateAccountActions,
         toSnapshot = ::CreateAccountSnapshot,
     )
-}
 
 @JsExport
 class CreateAccountActions internal constructor(private val viewModel: CreateAccountViewModel) {

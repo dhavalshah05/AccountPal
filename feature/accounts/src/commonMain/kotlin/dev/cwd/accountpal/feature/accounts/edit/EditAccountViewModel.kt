@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.accounts.edit
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountError
 import dev.cwd.accountpal.api.accounts.AccountType
@@ -11,7 +13,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,14 +24,13 @@ class EditAccountViewModel internal constructor(
     account: Account,
     private val repository: AccountsRepository,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(account: Account, repository: AccountsRepository) : this(account, repository, Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(EditAccountScreenState(account))
     val state = mutableState.asStateFlow()
 
-    private fun isActiveIn(status: EditAccountStatus) = scope.isActive && state.value.status == status
+    private fun isActiveIn(status: EditAccountStatus) = viewModelScope.isActive && state.value.status == status
 
     private fun edit(draft: EditAccountScreenState) {
         if (!isActiveIn(EditAccountStatus.EDITING)) return
@@ -50,7 +50,7 @@ class EditAccountViewModel internal constructor(
     }
 
     fun save() {
-        if (!scope.isActive || !state.value.canSave) return
+        if (!viewModelScope.isActive || !state.value.canSave) return
         if (state.value.hasTypeChanged) {
             mutableState.value = state.value.copy(status = EditAccountStatus.CONFIRM_TYPE_CHANGE)
             return
@@ -77,7 +77,7 @@ class EditAccountViewModel internal constructor(
             usage = form.usage,
         )
         mutableState.value = form
-        scope.launch {
+        viewModelScope.launch {
             val result = repository.updateAccount(form.original.id, changes)
             ensureActive()
             mutableState.value = when (result) {
@@ -117,9 +117,5 @@ class EditAccountViewModel internal constructor(
     fun discardChanges() {
         if (!isActiveIn(EditAccountStatus.CONFIRM_DISCARD)) return
         mutableState.value = state.value.copy(status = EditAccountStatus.DISCARDED)
-    }
-
-    override fun close() {
-        scope.cancel()
     }
 }

@@ -13,15 +13,13 @@ internal fun createLedgerStore(
     mode: AccountLedgerMode,
     reports: ReportsRepository,
     totalsRange: LedgerTotalsRange,
-): AccountLedgerStore {
-    val model = AccountLedgerViewModel(name, mode, reports, totalsRange)
-    return screenStore(
-        state = model.state,
-        actions = AccountLedgerActions(model),
-        onClose = model::close,
+): AccountLedgerStore =
+    viewModelScreenStore(
+        createViewModel = { AccountLedgerViewModel(name, mode, reports, totalsRange) },
+        state = AccountLedgerViewModel::state,
+        actions = ::AccountLedgerActions,
         toSnapshot = ::AccountLedgerSnapshot,
     )
-}
 
 @JsExport
 class AccountLedgerActions internal constructor(private val model: AccountLedgerViewModel) {

@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.transactions.listing
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.transactions.Transaction
@@ -10,7 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,27 +19,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Call from the UI thread and close when the screen owner is discarded. */
 class TransactionsViewModel internal constructor(
     private val repository: TransactionsRepository,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(repository: TransactionsRepository) : this(repository, Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(TransactionsScreenState())
     val state: StateFlow<TransactionsScreenState> = mutableState.asStateFlow()
     private var loadJob: Job? = null
 
     init {
-        scope.launch {
+        viewModelScope.launch {
             repository.transactionChanges.collect { refresh() }
         }
         refresh()
     }
 
     fun applyDateRange(range: DateRange) {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         if (!range.isValid()) {
             mutableState.value = state.value.copy(
                 actionError = TransactionActionError.Business(TransactionError.INVALID_DATE_RANGE),
@@ -56,13 +55,13 @@ class TransactionsViewModel internal constructor(
     fun clearDateRange() = applyDateRange(DateRange())
 
     fun refresh() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         loadJob?.cancel()
         val range = state.value.dateRange
         val loaded = state.value.content as? TransactionsContent.Loaded
         setContent(loaded?.copy(isRefreshing = true, refreshError = null) ?: TransactionsContent.Loading)
 
-        loadJob = scope.launch {
+        loadJob = viewModelScope.launch {
             val result = repository.getTransactions(range)
             ensureActive()
             when (result) {
@@ -76,7 +75,7 @@ class TransactionsViewModel internal constructor(
     fun retry() = refresh()
 
     fun dismissRefreshError() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         val loaded = state.value.content as? TransactionsContent.Loaded ?: return
         setContent(loaded.copy(refreshError = null))
     }
@@ -98,7 +97,7 @@ class TransactionsViewModel internal constructor(
     }
 
     fun requestDelete(transaction: Transaction) {
-        if (!scope.isActive || state.value.deletion != TransactionDeletionState.Idle) return
+        if (!viewModelScope.isActive || state.value.deletion != TransactionDeletionState.Idle) return
         mutableState.value = state.value.copy(
             deletion = TransactionDeletionState.Confirming(transaction),
             actionError = null,
@@ -106,15 +105,15 @@ class TransactionsViewModel internal constructor(
     }
 
     fun cancelDelete() {
-        if (!scope.isActive || state.value.deletion !is TransactionDeletionState.Confirming) return
+        if (!viewModelScope.isActive || state.value.deletion !is TransactionDeletionState.Confirming) return
         mutableState.value = state.value.copy(deletion = TransactionDeletionState.Idle)
     }
 
     fun confirmDelete() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         val pending = state.value.deletion as? TransactionDeletionState.Confirming ?: return
         mutableState.value = state.value.copy(deletion = TransactionDeletionState.Deleting(pending.transaction))
-        scope.launch {
+        viewModelScope.launch {
             val result = repository.deleteTransaction(pending.transaction)
             ensureActive()
             when (result) {
@@ -129,10 +128,10 @@ class TransactionsViewModel internal constructor(
     }
 
     fun undoDelete() {
-        if (!scope.isActive || state.value.deletion != TransactionDeletionState.Idle) return
+        if (!viewModelScope.isActive || state.value.deletion != TransactionDeletionState.Idle) return
         val receipt = state.value.undoDeletion ?: return
         mutableState.value = state.value.copy(deletion = TransactionDeletionState.Restoring, actionError = null)
-        scope.launch {
+        viewModelScope.launch {
             val result = repository.restoreTransaction(receipt)
             ensureActive()
             when (result) {
@@ -156,16 +155,12 @@ class TransactionsViewModel internal constructor(
     }
 
     fun dismissUndo() {
-        if (!scope.isActive || state.value.deletion != TransactionDeletionState.Idle) return
+        if (!viewModelScope.isActive || state.value.deletion != TransactionDeletionState.Idle) return
         mutableState.value = state.value.copy(undoDeletion = null)
     }
 
     fun dismissActionError() {
-        if (!scope.isActive) return
+        if (!viewModelScope.isActive) return
         mutableState.value = state.value.copy(actionError = null)
-    }
-
-    override fun close() {
-        scope.cancel()
     }
 }

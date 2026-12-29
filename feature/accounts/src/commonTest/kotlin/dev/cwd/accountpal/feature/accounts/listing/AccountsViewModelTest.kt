@@ -1,15 +1,13 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.feature.accounts.TestAccountsRepository
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -25,13 +23,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
-internal fun ViewModelStore.accountsViewModel(create: () -> AccountsViewModel): AccountsViewModel {
-    val factory = viewModelFactory {
-        initializer<AccountsViewModel> { create() }
-    }
-    return ViewModelProvider.create(this, factory)[AccountsViewModel::class]
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountsViewModelTest {
     private val bank = Account("1", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_ONLY)
@@ -46,7 +37,7 @@ class AccountsViewModelTest {
     private val loaded get() = assertIs<AccountsContent.Loaded>(state.content)
 
     private fun runViewModelTest(test: suspend TestScope.() -> Unit) = runTest {
-        viewModel = store.accountsViewModel { AccountsViewModel(repository, StandardTestDispatcher(testScheduler)) }
+        viewModel = store.getOrCreate { AccountsViewModel(repository, StandardTestDispatcher(testScheduler)) }
         try {
             test()
         } finally {
@@ -69,7 +60,7 @@ class AccountsViewModelTest {
         viewModel.onFilterChanged(AccountFilter.DISABLED)
         viewModel.onSearchQueryChanged("Bank")
 
-        val retained = store.accountsViewModel { error("Expected the existing ViewModel") }
+        val retained = store.getOrCreate<AccountsViewModel> { error("Expected the existing ViewModel") }
         runCurrent()
 
         assertSame(viewModel, retained)

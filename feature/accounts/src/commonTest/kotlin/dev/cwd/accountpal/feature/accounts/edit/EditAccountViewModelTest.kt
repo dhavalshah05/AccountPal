@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.accounts.edit
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountError
 import dev.cwd.accountpal.api.accounts.AccountType
@@ -8,6 +9,7 @@ import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.feature.accounts.TestAccountsRepository
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,15 +27,18 @@ import kotlinx.coroutines.test.runTest
 class EditAccountViewModelTest {
     private val original = Account("42", "Wallet", AccountType.ASSET, false, AccountUsage.CREDIT_ONLY)
     private val repository = TestAccountsRepository()
+    private val store = ViewModelStore()
     private lateinit var viewModel: EditAccountViewModel
     private val state get() = viewModel.state.value
 
     private fun runViewModelTest(test: suspend TestScope.() -> Unit) = runTest {
-        viewModel = EditAccountViewModel(original, repository, StandardTestDispatcher(testScheduler))
+        viewModel = store.getOrCreate {
+            EditAccountViewModel(original, repository, StandardTestDispatcher(testScheduler))
+        }
         try {
             test()
         } finally {
-            viewModel.close()
+            store.clear()
         }
     }
 
@@ -207,7 +212,7 @@ class EditAccountViewModelTest {
     }
 
     @Test
-    fun closeCancelsAnInFlightUpdate() = runViewModelTest {
+    fun clearingStoreCancelsAnInFlightUpdate() = runViewModelTest {
         var cancelled = false
         repository.update = {
             try {
@@ -219,7 +224,7 @@ class EditAccountViewModelTest {
         viewModel.onEnabledChanged(true)
         viewModel.save()
         runCurrent()
-        viewModel.close()
+        store.clear()
         runCurrent()
         assertTrue(cancelled)
     }

@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.accounts.create
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.accounts.AccountError
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -7,6 +8,7 @@ import dev.cwd.accountpal.api.accounts.CreateAccount
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.feature.accounts.TestAccountsRepository
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,15 +25,18 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateAccountViewModelTest {
     private val repository = TestAccountsRepository()
+    private val store = ViewModelStore()
     private lateinit var viewModel: CreateAccountViewModel
     private val state get() = viewModel.state.value
 
     private fun runViewModelTest(test: suspend TestScope.() -> Unit) = runTest {
-        viewModel = CreateAccountViewModel(repository, StandardTestDispatcher(testScheduler))
+        viewModel = store.getOrCreate {
+            CreateAccountViewModel(repository, StandardTestDispatcher(testScheduler))
+        }
         try {
             test()
         } finally {
-            viewModel.close()
+            store.clear()
         }
     }
 
@@ -173,7 +178,7 @@ class CreateAccountViewModelTest {
     }
 
     @Test
-    fun closingCancelsPendingSubmission() = runViewModelTest {
+    fun clearingStoreCancelsPendingSubmission() = runViewModelTest {
         var cancelled = false
         repository.create = {
             try {
@@ -185,7 +190,7 @@ class CreateAccountViewModelTest {
         fillForm()
         viewModel.save()
         runCurrent()
-        viewModel.close()
+        store.clear()
         runCurrent()
         assertTrue(cancelled)
         assertEquals(1, repository.submissions.size)

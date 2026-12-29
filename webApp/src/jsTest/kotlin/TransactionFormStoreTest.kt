@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,6 +56,34 @@ class TransactionFormStoreTest {
     @Test
     fun statusesMatchSharedForm() {
         assertEquals(TransactionFormStatus.entries.map { it.name }, WebTransactionFormStatus.entries.map { it.name })
+    }
+
+    @Test
+    fun closingAFormCancelsItsAccountLoadAndLeavesTheListingActive() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val listing = SampleTransactionsSession().createTransactionsStore()
+        val form = listing.actions.createTransactionStore()
+        try {
+            val loading = form.getSnapshot()
+            assertTrue(loading.loadingAccounts)
+            form.close()
+            form.actions.onAmountChanged("10")
+            listing.actions.applyDateRange("2026-12-01", "")
+            advanceUntilIdle()
+            assertSame(loading, form.getSnapshot())
+            val filtered = listing.getSnapshot()
+            assertEquals("2026-12-01", filtered.start)
+            assertIs<WebTransactionsContent.Loaded>(filtered.content)
+
+            listing.close()
+            listing.actions.clearDateRange()
+            advanceUntilIdle()
+            assertSame(filtered, listing.getSnapshot())
+        } finally {
+            form.close()
+            listing.close()
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

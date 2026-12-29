@@ -43,15 +43,13 @@ internal fun transactionFormStore(
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
     range: DateRange,
-): TransactionFormStore {
-    val viewModel = TransactionFormViewModel(mode, accounts, transactions)
-    return screenStore(
-        state = viewModel.state,
-        actions = TransactionFormActions(viewModel),
-        onClose = viewModel::close,
+): TransactionFormStore =
+    viewModelScreenStore(
+        createViewModel = { TransactionFormViewModel(mode, accounts, transactions) },
+        state = TransactionFormViewModel::state,
+        actions = ::TransactionFormActions,
         toSnapshot = { TransactionFormSnapshot(it, range) },
     )
-}
 
 @JsExport
 class TransactionFormActions internal constructor(private val viewModel: TransactionFormViewModel) {

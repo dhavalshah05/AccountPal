@@ -1,5 +1,7 @@
 package dev.cwd.accountpal.feature.transactions.form
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.CommonError
@@ -12,7 +14,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,24 +21,22 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
-/** Call from the UI thread and close when the form is discarded. */
 class TransactionFormViewModel internal constructor(
     mode: TransactionFormMode,
     private val accountsRepository: AccountsRepository,
     private val transactionsRepository: TransactionsRepository,
     dispatcher: CoroutineDispatcher,
-) : AutoCloseable {
+) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(
         mode: TransactionFormMode,
         accountsRepository: AccountsRepository,
         transactionsRepository: TransactionsRepository,
     ) : this(mode, accountsRepository, transactionsRepository, Dispatchers.Main)
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableState = MutableStateFlow(TransactionFormScreenState(mode))
     val state = mutableState.asStateFlow()
 
-    private val canEdit get() = scope.isActive && state.value.status == TransactionFormStatus.EDITING
+    private val canEdit get() = viewModelScope.isActive && state.value.status == TransactionFormStatus.EDITING
 
     init {
         loadAccounts()
@@ -50,7 +49,7 @@ class TransactionFormViewModel internal constructor(
 
     private fun loadAccounts(form: TransactionFormScreenState = state.value) {
         mutableState.value = form.copy(accounts = TransactionAccountsState.Loading)
-        scope.launch {
+        viewModelScope.launch {
             val result = accountsRepository.getAccounts()
             ensureActive()
             if (state.value.status == TransactionFormStatus.DISCARDED) return@launch
@@ -117,7 +116,7 @@ class TransactionFormViewModel internal constructor(
 
     fun save() {
         val form = state.value
-        if (!scope.isActive || !form.canSave) return
+        if (!viewModelScope.isActive || !form.canSave) return
         val input = validateFields(form) ?: return
         val error = input.validate()
         if (error != null) {
@@ -148,7 +147,7 @@ class TransactionFormViewModel internal constructor(
     private fun submit(input: TransactionInput) {
         val form = state.value.copy(errors = TransactionFormErrors(), submissionError = null)
         mutableState.value = form.copy(status = TransactionFormStatus.SAVING)
-        scope.launch {
+        viewModelScope.launch {
             val result = when (val mode = form.mode) {
                 is TransactionFormMode.Create -> transactionsRepository.createTransaction(input)
                 is TransactionFormMode.Edit -> transactionsRepository.updateTransaction(mode.original, input)
@@ -188,16 +187,12 @@ class TransactionFormViewModel internal constructor(
     }
 
     fun keepEditing() {
-        if (!scope.isActive || state.value.status != TransactionFormStatus.CONFIRM_DISCARD) return
+        if (!viewModelScope.isActive || state.value.status != TransactionFormStatus.CONFIRM_DISCARD) return
         mutableState.value = state.value.copy(status = TransactionFormStatus.EDITING)
     }
 
     fun discardChanges() {
-        if (!scope.isActive || state.value.status != TransactionFormStatus.CONFIRM_DISCARD) return
+        if (!viewModelScope.isActive || state.value.status != TransactionFormStatus.CONFIRM_DISCARD) return
         mutableState.value = state.value.copy(status = TransactionFormStatus.DISCARDED)
-    }
-
-    override fun close() {
-        scope.cancel()
     }
 }

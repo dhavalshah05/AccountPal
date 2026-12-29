@@ -1,3 +1,6 @@
+import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
+import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +32,32 @@ class AccountsStoreTest {
             assertEquals(listOf("", "Cash", "Bank"), searches)
         } finally {
             store.close()
+        }
+    }
+
+    @Test
+    fun closingAccountFormsStopsEditsAndKeepsTheListingActive() {
+        val account = Account("1", "Cash", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT)
+        val listing = createAccountsStore(SampleTransactionsSession().accountsRepository)
+        val create = listing.actions.createAccountStore()
+        val edit = listing.actions.editAccountStore(WebAccount(account))
+        try {
+            create.actions.onNameChanged("Wallet")
+            create.close()
+            create.actions.onNameChanged("Ignored")
+            assertEquals("Wallet", create.getSnapshot().name)
+
+            edit.actions.onEnabledChanged(false)
+            edit.close()
+            edit.actions.onEnabledChanged(true)
+            assertEquals(false, edit.getSnapshot().enabled)
+
+            listing.actions.onSearchQueryChanged("Cash")
+            assertEquals("Cash", listing.getSnapshot().searchQuery)
+        } finally {
+            create.close()
+            edit.close()
+            listing.close()
         }
     }
 

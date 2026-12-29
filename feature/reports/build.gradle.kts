@@ -30,14 +30,18 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":api"))
+            api(libs.androidx.lifecycle.viewmodel)
             api(libs.kotlinx.coroutines.core)
         }
         androidMain.dependencies {
             implementation(libs.kotlinx.coroutines.android)
         }
-        commonTest.dependencies {
-            implementation(kotlin("test"))
-            implementation(libs.kotlinx.coroutines.test)
+        commonTest {
+            kotlin.srcDir(rootProject.file("feature/testFixtures/kotlin"))
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.feature.reports.balances
 
+import androidx.lifecycle.ViewModelStore
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
@@ -12,6 +13,7 @@ import dev.cwd.accountpal.api.reports.LedgerHistory
 import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
+import dev.cwd.accountpal.feature.testing.getOrCreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -65,17 +67,20 @@ class BalancesViewModelTest {
             return load()
         }
     }
+    private val store = ViewModelStore()
     private lateinit var model: BalancesViewModel
     private val state get() = model.state.value
     private val loaded get() = assertIs<BalancesContent.Loaded>(state.content)
     private val names get() = loaded.balances.map { it.name }
 
     private fun withModel(test: suspend TestScope.() -> Unit) = runTest {
-        model = BalancesViewModel(reports, periods, changes, StandardTestDispatcher(testScheduler))
+        model = store.getOrCreate {
+            BalancesViewModel(reports, periods, changes, StandardTestDispatcher(testScheduler))
+        }
         try {
             test()
         } finally {
-            model.close()
+            store.clear()
         }
     }
 
@@ -184,9 +189,9 @@ class BalancesViewModelTest {
     }
 
     @Test
-    fun closingStopsRequestsAndChangesToTheSharedPeriod() = withModel {
+    fun clearingStoreStopsRequestsAndChangesToTheSharedPeriod() = withModel {
         advanceUntilIdle()
-        model.close()
+        store.clear()
         model.selectLifetime()
         model.refresh()
         changes.emit(Unit)
