@@ -10,6 +10,9 @@ kotlin {
         compileSdk = 36
         minSdk = 24
         withHostTest {}
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
 
     js {
@@ -38,6 +41,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.android)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.test.runner)
+            implementation(libs.androidx.test.junit)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

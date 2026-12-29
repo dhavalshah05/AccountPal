@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 rootProject.name = "accountPal-kmp"
 include(":api")
 include(":implementation")
+include(":feature:auth")
 include(":feature:accounts")
 include(":feature:transactions")
 include(":feature:reports")

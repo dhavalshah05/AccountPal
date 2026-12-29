@@ -24,7 +24,7 @@ Shared screen ViewModels extend AndroidX `ViewModel` and run their work in `view
 
 ## Android application
 
-Keep Compose screens in feature packages within `:androidApp`. The app also owns the Material 3 theme and reusable components. [AccountPalApplication](androidApp/src/main/kotlin/dev/cwd/accountpal/AccountPalApplication.kt) creates one shared `AppDependencies` on first use. The single placeholder screen starts offline without creating repositories or feature ViewModels.
+Keep Compose screens in feature packages within `:androidApp`. The app also owns the Material 3 theme and reusable components. [AccountPalApplication](androidApp/src/main/kotlin/dev/cwd/accountpal/AccountPalApplication.kt) creates one shared `AppDependencies` on first use. The activity owns the shared [AuthViewModel](feature/auth/src/commonMain/kotlin/dev/cwd/accountpal/feature/auth/AuthViewModel.kt). Only a confirmed profile can open the signed-in placeholder.
 
 When adding screens, pass repository contracts to each route and obtain the shared AndroidX ViewModel directly. Collect state with lifecycle awareness and pass state and callbacks to the UI. Retain main tab ViewModels from the first visit until logout or workspace destruction. Hide the tab bar on secondary screens and release each secondary ViewModel when its destination is removed.
 
@@ -46,7 +46,25 @@ Build with JDK 21 and Android SDK 37 from the KMP project root.
 
 The signing directory is relative to the project root or absolute. It holds `accountpal-production.p12` and `accountpal-production-password.txt` outside Git. Omitting the property produces an unsigned release. Keep local development certificates out of Release.
 
-Use an isolated emulator for the foundation. The APKs share IDs and signing keys with the React Native apps and can replace them. Plan migration of pending SMS shares and the learning model before distributing an update.
+The APKs share IDs and signing keys with the React Native apps and can replace them. Plan migration of pending SMS shares and the learning model before distributing an update.
+
+### Native authentication
+
+Android Credential Manager opens the Google account picker on a button tap. The UI passes the Google ID token to the ViewModel for a single exchange. Keep the Activity, picker and provider cleanup in Android. The shared repository owns `AuthState`, the profile check and logout.
+
+The native Ktor client obtains an anonymous Spring session and CSRF token before each login or refresh. It sends the refresh credential only to `POST /refresh`. [MobileSessionManager](implementation/src/commonMain/kotlin/dev/cwd/accountpal/implementation/networking/MobileSessionManager.kt) serializes renewals and retries rejected requests once with the new cookie. Each write obtains fresh CSRF. Preserve credentials on connectivity errors and avoid replaying failed writes with unknown outcomes.
+
+Android stores the session cookie and rotating credential as one encrypted entry using Android Keystore. The first native restore removes the two RN login entries and requires Google sign-in. Preserve the old Keystore key, Inbox, learning data and appearance preferences. Successful logout or definitive expiry clears the native pair. Browser authentication remains cookie-based.
+
+### Development login
+
+Configure `googleWebClientId` and `productionGoogleWebClientId` as separate Gradle properties or in the ignored root `local.properties`. Each value is the corresponding Spring Google **web client ID**. Register the matching Android package and signing SHA-1 in each Google project. Keep OAuth client secrets on the server.
+
+1. From the KMP root, run `androidApp/scripts/dev-backend.sh`. It builds the sibling `accountPal-server`, reads the development `../accountpal/.env` and starts HTTPS on loopback port 8443. It copies the public localhost certificate into ignored debug resources. Rebuild Debug after generating or changing it. Only Debug trusts this certificate for localhost.
+2. Run `./gradlew :androidApp:assembleDebug`. Connect the test device over USB and run `adb reverse tcp:8443 tcp:8443` after each reconnect. Install the debug APK on the intended test device.
+3. Sign in, force-stop and reopen to check restoration, then sign out and reopen to check cleanup. Use a test installation. The native app replaces AccountPal Dev and requires a fresh login.
+
+For automated verification on an isolated emulator, run `:implementation:connectedAndroidDeviceTest` for Keystore checks. Run `:androidApp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.liveDevelopment=true` with the local server and port forwarding active for an opt-in rejection test using an invalid Google token.
 
 ## React and Kotlin/JS
 

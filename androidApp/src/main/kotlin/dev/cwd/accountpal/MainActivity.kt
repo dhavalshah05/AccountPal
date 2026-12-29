@@ -7,11 +7,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import dev.cwd.accountpal.ui.PlaceholderScreen
+import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.cwd.accountpal.feature.auth.AuthViewModel
+import dev.cwd.accountpal.ui.auth.AuthScreen
+import dev.cwd.accountpal.ui.auth.GoogleSignInClient
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
 import dev.cwd.accountpal.ui.theme.useDarkTheme
 
 class MainActivity : ComponentActivity() {
+    private val google by lazy { GoogleSignInClient(applicationContext) }
+    private val auth by viewModels<AuthViewModel> {
+        val dependencies = (application as AccountPalApplication).dependencies
+        viewModelFactory {
+            initializer {
+                AuthViewModel(dependencies.authRepository, dependencies.googleSignInRepository, google::clear)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -24,7 +39,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AccountPalTheme(dark) {
-                PlaceholderScreen()
+                AuthScreen(auth) { google.requestToken(this) }
             }
         }
     }

@@ -1,6 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val localProperties = Properties()
+val localFile = rootProject.file("local.properties")
+if (localFile.isFile) localFile.inputStream().use(localProperties::load)
+
+fun googleClientId(property: String): String {
+    val id = providers.gradleProperty(property).orNull ?: localProperties.getProperty(property, "")
+    require(id.all { it.isLetterOrDigit() || it in ".-_" }) { "Invalid $property" }
+    return "\"$id\""
 }
 
 android {
@@ -13,6 +25,7 @@ android {
         targetSdk = 36
         versionCode = 8
         versionName = "1.4.0-foundation"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -33,13 +46,22 @@ android {
         }
     }
 
+    if (file("src/debug/res/raw/accountpal_local.pem").isFile) {
+        sourceSets.getByName("debug") {
+            manifest.srcFile("src/localTls/AndroidManifest.xml")
+            res.directories.add("src/localTls/res")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".rn"
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", googleClientId("googleWebClientId"))
             buildConfigField("String", "API_BASE_URL", "\"https://localhost:8443/api/mobile/\"")
         }
         release {
             signingConfig = signingConfigs.findByName("production")
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", googleClientId("productionGoogleWebClientId"))
             buildConfigField("String", "API_BASE_URL", "\"https://accountpal.tail5a5ebd.ts.net/api/mobile/\"")
         }
     }
@@ -47,15 +69,22 @@ android {
 
 dependencies {
     implementation(project(":implementation"))
+    implementation(project(":feature:auth"))
     implementation(project(":feature:accounts"))
     implementation(project(":feature:transactions"))
     implementation(project(":feature:reports"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.google.id)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
 
     testImplementation(kotlin("test-junit"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }

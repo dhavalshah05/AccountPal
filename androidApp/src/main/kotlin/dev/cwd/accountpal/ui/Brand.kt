@@ -1,12 +1,8 @@
 package dev.cwd.accountpal.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,10 +16,9 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 
 @Composable
-internal fun PlaceholderScreen() {
+internal fun Brand() {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(24.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -34,7 +29,7 @@ internal fun PlaceholderScreen() {
         )
         Text(
             text = stringResource(R.string.app_name),
-            color = colors.onBackground,
+            color = colors.onSurface,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleLarge,
         )
