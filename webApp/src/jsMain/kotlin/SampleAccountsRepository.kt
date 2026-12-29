@@ -1,4 +1,5 @@
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.accounts.CreateAccount
@@ -26,13 +27,13 @@ internal class SampleAccountsRepository(
     }
 
     private suspend fun populate() {
-        accounts.createAccount(CreateAccount("Cash"))
-        accounts.createAccount(CreateAccount("Groceries", usage = AccountUsage.DEBIT_ONLY))
-        accounts.createAccount(CreateAccount("HDFC Bank"))
-        accounts.createAccount(CreateAccount("Investments", usage = AccountUsage.DEBIT_ONLY))
-        accounts.createAccount(CreateAccount("Old Wallet", enabled = false))
-        accounts.createAccount(CreateAccount("Salary", usage = AccountUsage.CREDIT_ONLY))
-        accounts.createAccount(CreateAccount("Travel", usage = AccountUsage.DEBIT_ONLY))
+        accounts.createAccount(CreateAccount("Cash", AccountType.ASSET))
+        accounts.createAccount(CreateAccount("Groceries", AccountType.EXPENSE, usage = AccountUsage.DEBIT_ONLY))
+        accounts.createAccount(CreateAccount("HDFC Bank", AccountType.ASSET))
+        accounts.createAccount(CreateAccount("Investments", AccountType.ASSET, usage = AccountUsage.DEBIT_ONLY))
+        accounts.createAccount(CreateAccount("Old Wallet", AccountType.ASSET, enabled = false))
+        accounts.createAccount(CreateAccount("Salary", AccountType.INCOME, usage = AccountUsage.CREDIT_ONLY))
+        accounts.createAccount(CreateAccount("Travel", AccountType.EXPENSE, usage = AccountUsage.DEBIT_ONLY))
         seedAccounts = false
     }
 }

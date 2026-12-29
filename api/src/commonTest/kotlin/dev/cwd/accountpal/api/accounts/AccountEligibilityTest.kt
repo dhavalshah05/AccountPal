@@ -4,10 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AccountEligibilityTest {
-    private val cash = Account("1", "Cash", true, AccountUsage.CREDIT_AND_DEBIT)
-    private val groceries = Account("2", "Groceries", true, AccountUsage.DEBIT_ONLY)
-    private val income = Account("3", "Income", true, AccountUsage.CREDIT_ONLY)
-    private val wallet = Account("4", "Wallet", false, AccountUsage.CREDIT_AND_DEBIT)
+    private val cash = Account("1", "Cash", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT)
+    private val groceries = Account("2", "Groceries", AccountType.EXPENSE, true, AccountUsage.DEBIT_ONLY)
+    private val income = Account("3", "Income", AccountType.INCOME, true, AccountUsage.CREDIT_ONLY)
+    private val wallet = Account("4", "Wallet", AccountType.ASSET, false, AccountUsage.CREDIT_AND_DEBIT)
     private val accounts = listOf(cash, groceries, income, wallet)
 
     @Test

@@ -1,9 +1,11 @@
 @file:OptIn(ExperimentalJsExport::class)
 
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.CreateAccount
 import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
 import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 
 @JsExport
@@ -30,6 +32,7 @@ class AccountsActions internal constructor(
     private val repository: SampleAccountsRepository,
 ) {
     fun onSearchQueryChanged(query: String) = viewModel.onSearchQueryChanged(query)
+    fun onFilterChanged(filter: WebAccountFilter) = viewModel.onFilterChanged(AccountFilter.valueOf(filter.name))
     fun refresh() = viewModel.refresh()
     fun retry() = viewModel.retry()
     fun dismissRefreshError() = viewModel.dismissRefreshError()
@@ -44,10 +47,16 @@ class AccountsActions internal constructor(
         refresh()
     }
 
-    suspend fun saveAccount(id: String?, name: String, enabled: Boolean, usage: WebAccountUsage): WebAccountError? {
+    suspend fun saveAccount(
+        id: String?,
+        name: String,
+        accountType: WebAccountType,
+        enabled: Boolean,
+        usage: WebAccountUsage,
+    ): WebAccountError? {
         val accountUsage = AccountUsage.valueOf(usage.name)
         val result = if (id == null) {
-            repository.createAccount(CreateAccount(name, enabled, accountUsage))
+            repository.createAccount(CreateAccount(name, AccountType.valueOf(accountType.name), enabled, accountUsage))
         } else {
             repository.updateAccount(id, UpdateAccount(enabled, accountUsage))
         }

@@ -1,6 +1,7 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.RepositoryResult
 import kotlin.test.Test
@@ -11,12 +12,12 @@ import kotlinx.coroutines.test.runTest
 class AccountsBrowserTest {
     @Test
     fun loadsAccountsOnTheBrowserMainDispatcher() = runTest {
-        val accounts = listOf(Account("1", "Cash", true, AccountUsage.CREDIT_AND_DEBIT))
+        val accounts = listOf(Account("1", "Cash", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT))
         val repository = TestAccountsRepository { RepositoryResult.Success(accounts) }
         val viewModel = AccountsViewModel(repository)
         try {
             val state = viewModel.state.first { it.content != AccountsContent.Loading }
-            assertEquals(AccountsContent.Loaded(accounts), state.content)
+            assertEquals(AccountsContent.Loaded(accounts, AccountCounts(1, 0)), state.content)
         } finally {
             viewModel.close()
         }

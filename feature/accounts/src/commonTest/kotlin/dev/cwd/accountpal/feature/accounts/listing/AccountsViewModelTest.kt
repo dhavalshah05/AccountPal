@@ -1,6 +1,7 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
@@ -20,9 +21,10 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountsViewModelTest {
-    private val bank = Account("1", "HDFC Bank", true, AccountUsage.CREDIT_ONLY)
-    private val cash = Account("2", "Petty Cash", false, AccountUsage.CREDIT_AND_DEBIT)
+    private val bank = Account("1", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_ONLY)
+    private val cash = Account("2", "Petty Cash", AccountType.ASSET, false, AccountUsage.CREDIT_AND_DEBIT)
     private val accounts = listOf(bank, cash)
+    private val counts = AccountCounts(enabled = 1, disabled = 1)
     private val repository = TestAccountsRepository { RepositoryResult.Success(accounts) }
     private lateinit var viewModel: AccountsViewModel
 
@@ -44,19 +46,82 @@ class AccountsViewModelTest {
         runCurrent()
 
         assertEquals(1, repository.loadCount)
-        assertEquals(AccountsContent.Loaded(accounts), state.content)
+        assertEquals(AccountsContent.Loaded(accounts, counts), state.content)
     }
 
     @Test
-    fun emptyRepositoryTakesPriorityOverSearch() = runViewModelTest {
+    fun activeSearchTakesPriorityOverAnEmptyRepository() = runViewModelTest {
         repository.load = { RepositoryResult.Success(emptyList()) }
         runCurrent()
         assertEquals(AccountsEmptyReason.NO_ACCOUNTS, loaded.emptyReason)
 
         viewModel.onSearchQueryChanged("Cash")
 
-        assertEquals(AccountsEmptyReason.NO_ACCOUNTS, loaded.emptyReason)
+        assertEquals(AccountsEmptyReason.NO_SEARCH_RESULTS, loaded.emptyReason)
         assertTrue(loaded.accounts.isEmpty())
+    }
+
+    @Test
+    fun filtersLocallyAndKeepsCountsForTheWholeList() = runViewModelTest {
+        runCurrent()
+        assertEquals(AccountFilter.ALL, state.selectedFilter)
+        assertTrue(state.showFilters)
+        assertEquals(2, loaded.counts.total)
+
+        viewModel.onFilterChanged(AccountFilter.ENABLED)
+        assertEquals(AccountsContent.Loaded(listOf(bank), counts), loaded)
+        viewModel.onFilterChanged(AccountFilter.DISABLED)
+        assertEquals(AccountsContent.Loaded(listOf(cash), counts), loaded)
+        viewModel.onFilterChanged(AccountFilter.ALL)
+        runCurrent()
+        assertEquals(accounts, loaded.accounts)
+        assertEquals(1, repository.loadCount)
+    }
+
+    @Test
+    fun searchSpansBothGroupsAndClearingRestoresTheSelectedFilter() = runViewModelTest {
+        val wallet = bank.copy(name = "Wallet")
+        val oldWallet = cash.copy(name = "Old Wallet")
+        val data = listOf(bank, oldWallet, wallet)
+        repository.load = { RepositoryResult.Success(data) }
+        runCurrent()
+        viewModel.onFilterChanged(AccountFilter.DISABLED)
+        viewModel.onSearchQueryChanged(" WALLET ")
+        assertEquals(false, state.showFilters)
+        assertEquals(listOf(oldWallet, wallet), loaded.accounts)
+        assertEquals(AccountCounts(2, 1), loaded.counts)
+
+        viewModel.onSearchQueryChanged("nothing")
+        assertEquals(AccountsEmptyReason.NO_SEARCH_RESULTS, loaded.emptyReason)
+        viewModel.onSearchQueryChanged("   ")
+        assertTrue(state.showFilters)
+        assertEquals(AccountFilter.DISABLED, state.selectedFilter)
+        assertEquals(listOf(oldWallet), loaded.accounts)
+        assertEquals(1, repository.loadCount)
+    }
+
+    @Test
+    fun refreshUpdatesCountsAndDistinguishesEmptyFiltersFromNoAccounts() = runViewModelTest {
+        repository.load = { RepositoryResult.Success(listOf(cash)) }
+        runCurrent()
+        viewModel.onFilterChanged(AccountFilter.ENABLED)
+        assertEquals(AccountsEmptyReason.NO_ENABLED_ACCOUNTS, loaded.emptyReason)
+        assertEquals(AccountCounts(0, 1), loaded.counts)
+
+        repository.load = { RepositoryResult.Success(listOf(bank)) }
+        viewModel.refresh()
+        viewModel.onFilterChanged(AccountFilter.DISABLED)
+        assertTrue(loaded.isRefreshing)
+        assertEquals(listOf(cash), loaded.accounts)
+        runCurrent()
+        assertEquals(AccountsEmptyReason.NO_DISABLED_ACCOUNTS, loaded.emptyReason)
+        assertEquals(AccountCounts(1, 0), loaded.counts)
+
+        repository.load = { RepositoryResult.Success(emptyList()) }
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(AccountsEmptyReason.NO_ACCOUNTS, loaded.emptyReason)
+        assertEquals(AccountCounts(0, 0), loaded.counts)
     }
 
     @Test
@@ -66,7 +131,7 @@ class AccountsViewModelTest {
         runCurrent()
 
         assertEquals("  cAS  ", state.searchQuery)
-        assertEquals(AccountsContent.Loaded(listOf(cash)), state.content)
+        assertEquals(AccountsContent.Loaded(listOf(cash), counts), state.content)
         assertEquals(1, repository.loadCount)
     }
 
@@ -78,11 +143,11 @@ class AccountsViewModelTest {
         assertTrue(loaded.accounts.isEmpty())
 
         viewModel.onSearchQueryChanged("")
-        assertEquals(AccountsContent.Loaded(accounts), state.content)
+        assertEquals(AccountsContent.Loaded(accounts, counts), state.content)
 
         viewModel.onSearchQueryChanged("Bank")
         viewModel.onSearchQueryChanged("  \t")
-        assertEquals(AccountsContent.Loaded(accounts), state.content)
+        assertEquals(AccountsContent.Loaded(accounts, counts), state.content)
     }
 
     @Test
@@ -123,10 +188,10 @@ class AccountsViewModelTest {
         repository.load = { RepositoryResult.Success(listOf(bank, updatedCash)) }
 
         viewModel.refresh()
-        assertEquals(AccountsContent.Loaded(listOf(cash), isRefreshing = true), state.content)
+        assertEquals(AccountsContent.Loaded(listOf(cash), counts, isRefreshing = true), state.content)
         runCurrent()
 
-        assertEquals(AccountsContent.Loaded(listOf(updatedCash)), state.content)
+        assertEquals(AccountsContent.Loaded(listOf(updatedCash), AccountCounts(2, 0)), state.content)
         viewModel.onSearchQueryChanged("")
         assertEquals(listOf(bank, updatedCash), loaded.accounts)
     }
@@ -136,10 +201,10 @@ class AccountsViewModelTest {
         runCurrent()
         viewModel.refresh()
         viewModel.onSearchQueryChanged("Bank")
-        assertEquals(AccountsContent.Loaded(listOf(bank), isRefreshing = true), state.content)
+        assertEquals(AccountsContent.Loaded(listOf(bank), counts, isRefreshing = true), state.content)
         runCurrent()
 
-        assertEquals(AccountsContent.Loaded(listOf(bank)), state.content)
+        assertEquals(AccountsContent.Loaded(listOf(bank), counts), state.content)
     }
 
     @Test
@@ -148,13 +213,13 @@ class AccountsViewModelTest {
         repository.load = { RepositoryResult.CommonFailure(CommonError.TIMEOUT) }
         viewModel.refresh()
         runCurrent()
-        assertEquals(AccountsContent.Loaded(accounts, refreshError = CommonError.TIMEOUT), state.content)
+        assertEquals(AccountsContent.Loaded(accounts, counts, refreshError = CommonError.TIMEOUT), state.content)
 
         viewModel.onSearchQueryChanged("Cash")
         assertEquals(CommonError.TIMEOUT, loaded.refreshError)
         viewModel.dismissRefreshError()
 
-        assertEquals(AccountsContent.Loaded(listOf(cash)), state.content)
+        assertEquals(AccountsContent.Loaded(listOf(cash), counts), state.content)
         assertEquals(2, repository.loadCount)
     }
 
@@ -167,10 +232,10 @@ class AccountsViewModelTest {
 
         repository.load = { RepositoryResult.Success(emptyList()) }
         viewModel.retry()
-        assertEquals(AccountsContent.Loaded(accounts, isRefreshing = true), state.content)
+        assertEquals(AccountsContent.Loaded(accounts, counts, isRefreshing = true), state.content)
         runCurrent()
 
-        assertEquals(AccountsContent.Loaded(emptyList(), AccountsEmptyReason.NO_ACCOUNTS), state.content)
+        assertEquals(AccountsContent.Loaded(emptyList(), AccountCounts(0, 0), AccountsEmptyReason.NO_ACCOUNTS), state.content)
     }
 
     @Test

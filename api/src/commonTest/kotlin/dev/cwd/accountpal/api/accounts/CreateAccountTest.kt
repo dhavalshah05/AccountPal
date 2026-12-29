@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class CreateAccountTest {
     @Test
     fun newAccountsDefaultToEnabledWithBothSidesAllowed() {
-        val account = CreateAccount("Cash")
+        val account = CreateAccount("Cash", AccountType.ASSET)
 
         assertTrue(account.enabled)
         assertEquals(AccountUsage.CREDIT_AND_DEBIT, account.usage)
@@ -16,7 +16,7 @@ class CreateAccountTest {
 
     @Test
     fun trimsOnlyOuterWhitespaceAndPreservesCase() {
-        val account = CreateAccount("  HDFC  Bank\t")
+        val account = CreateAccount("  HDFC  Bank\t", AccountType.ASSET)
 
         assertEquals("HDFC  Bank", account.trimmedName)
         assertNull(account.validate())
@@ -24,7 +24,7 @@ class CreateAccountTest {
 
     @Test
     fun rejectsEmptyAndWhitespaceOnlyNames() {
-        assertEquals(AccountError.EMPTY_NAME, CreateAccount("").validate())
-        assertEquals(AccountError.EMPTY_NAME, CreateAccount(" \t\n ").validate())
+        assertEquals(AccountError.EMPTY_NAME, CreateAccount("", AccountType.ASSET).validate())
+        assertEquals(AccountError.EMPTY_NAME, CreateAccount(" \t\n ", AccountType.ASSET).validate())
     }
 }

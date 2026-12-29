@@ -5,10 +5,11 @@ import {
   Search, SearchX, ShoppingBasket, Wallet, WalletCards, WifiOff, X, type LucideIcon,
 } from "lucide-react"
 import {
-  WebAccountsContent, WebEmptyReason, type WebAccount, type AccountsStore, type WebCommonError,
+  WebAccountFilter, WebAccountsContent, WebEmptyReason, type WebAccount, type AccountsStore,
+  type WebAccountCounts, type WebCommonError,
 } from "./kotlin"
 import { useScreenState } from "./useScreenState"
-import { AccountEditor, usageLabels } from "./AccountEditor"
+import { AccountEditor, typeLabels, usageLabels } from "./AccountEditor"
 import { DemoControls } from "./DemoControls"
 import type { Scenario } from "./main"
 
@@ -36,9 +37,32 @@ const errors: Record<WebCommonError["name"], string> = {
   UNKNOWN: "Something went wrong. Please try again.",
 }
 
+function AccountFilters({ selected, counts, onSelect }: {
+  selected: WebAccountFilter
+  counts: WebAccountCounts
+  onSelect: (filter: WebAccountFilter) => void
+}) {
+  const filters = [
+    { filter: WebAccountFilter.ALL, label: "All", count: counts.total },
+    { filter: WebAccountFilter.ENABLED, label: "Enabled", count: counts.enabled },
+    { filter: WebAccountFilter.DISABLED, label: "Disabled", count: counts.disabled },
+  ]
+
+  return (
+    <div className="filters" role="group" aria-label="Filter accounts">
+      {filters.map(({ filter, label, count }) =>
+        <button key={filter.name} aria-pressed={selected === filter} onClick={() => onSelect(filter)}>
+          {label} <span>{count}</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
 function AccountRow({ account, edit }: { account: WebAccount, edit: () => void }) {
   const [Icon, color] = Object.hasOwn(icons, account.name) ? icons[account.name] : [Wallet, "purple"]
   const Usage = usageIcons[account.usage.name]
+  const type = typeLabels[account.accountType.name]
   return (
     <tr>
       <th scope="row">
@@ -46,7 +70,12 @@ function AccountRow({ account, edit }: { account: WebAccount, edit: () => void }
           <span className={"tile " + color}><Icon size={21} /></span>{account.name}
         </button>
       </th>
-      <td><span className="usage"><Usage size={16} />{usageLabels[account.usage.name]}</span></td>
+      <td className="account-type">{type}</td>
+      <td className="account-usage">
+        <span className="usage">
+          <Usage size={16} /><span className="mobile-type">{type} · </span>{usageLabels[account.usage.name]}
+        </span>
+      </td>
       <td><span className={account.enabled ? "badge active" : "badge"}>
         {account.enabled ? "Enabled" : "Disabled"}
       </span></td>
@@ -61,7 +90,7 @@ export function AccountsPage({ store, restart }: {
   store: AccountsStore
   restart: (scenario: Scenario) => void
 }) {
-  const { searchQuery, content } = useScreenState(store)
+  const { searchQuery, selectedFilter, showFilters, content } = useScreenState(store)
   const { actions } = store
   const [editing, setEditing] = useState<WebAccount | null>()
   const loaded = content instanceof WebAccountsContent.Loaded ? content : null
@@ -96,9 +125,15 @@ export function AccountsPage({ store, restart }: {
                 <X size={16} />
               </button>}
             </div>
-            <span role="status" className="count">
-              {rows && rows.length + (rows.length === 1 ? " account" : " accounts")}
-            </span>
+            {loaded && showFilters && (
+              <AccountFilters selected={selectedFilter} counts={loaded.counts}
+                onSelect={filter => actions.onFilterChanged(filter)} />
+            )}
+            {rows && !showFilters && (
+              <span role="status" className="count">
+                {rows.length} {rows.length === 1 ? "account" : "accounts"}
+              </span>
+            )}
             <button className="secondary refresh" disabled={busy} aria-label="Refresh accounts"
               onClick={() => actions.refresh()}>
               <RefreshCw size={16} className={busy ? "spin" : ""} /><span>Refresh</span>
@@ -127,6 +162,12 @@ export function AccountsPage({ store, restart }: {
               <WalletCards /><h2>No accounts yet</h2><p>Add your first account to start a ledger.</p>
             </div>
           )}
+          {loaded?.emptyReason === WebEmptyReason.NO_ENABLED_ACCOUNTS && (
+            <div className="message"><WalletCards /><h2>No enabled accounts</h2></div>
+          )}
+          {loaded?.emptyReason === WebEmptyReason.NO_DISABLED_ACCOUNTS && (
+            <div className="message"><WalletCards /><h2>No disabled accounts</h2></div>
+          )}
           {loaded?.emptyReason === WebEmptyReason.NO_SEARCH_RESULTS && (
             <div className="message">
               <SearchX /><h2>No matching accounts</h2>
@@ -135,7 +176,7 @@ export function AccountsPage({ store, restart }: {
           )}
           {rows && rows.length > 0 && (
             <table aria-label="Accounts" aria-busy={busy}>
-              <thead><tr><th>Account name</th><th>Usage</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Account name</th><th>Type</th><th>Usage</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 {rows.map(account =>
                   <AccountRow key={account.id} account={account} edit={() => setEditing(account)} />

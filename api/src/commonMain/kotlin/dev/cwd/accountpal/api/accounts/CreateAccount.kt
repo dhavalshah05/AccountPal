@@ -2,6 +2,7 @@ package dev.cwd.accountpal.api.accounts
 
 data class CreateAccount(
     val name: String,
+    val accountType: AccountType,
     val enabled: Boolean = true,
     val usage: AccountUsage = AccountUsage.CREDIT_AND_DEBIT,
 ) {

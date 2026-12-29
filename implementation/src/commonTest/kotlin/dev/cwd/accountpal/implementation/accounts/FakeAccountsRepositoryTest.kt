@@ -2,6 +2,7 @@ package dev.cwd.accountpal.implementation.accounts
 
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountError
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.CreateAccount
 import dev.cwd.accountpal.api.accounts.UpdateAccount
@@ -19,10 +20,19 @@ class FakeAccountsRepositoryTest {
         assertIs<RepositoryResult.Success<List<Account>>>(repository.getAccounts()).data
 
     @Test
-    fun rejectsDuplicatesAfterTrimmingAndIgnoringCase() = runTest {
-        repository.createAccount(CreateAccount(" Cash ", usage = AccountUsage.CREDIT_ONLY))
+    fun listingRetainsTheTypeOfEveryCreatedAccount() = runTest {
+        for (type in AccountType.entries) {
+            repository.createAccount(CreateAccount(type.name, type))
+        }
 
-        val result = repository.createAccount(CreateAccount("  cASH "))
+        assertEquals(AccountType.entries.toSet(), accounts().map { it.accountType }.toSet())
+    }
+
+    @Test
+    fun rejectsDuplicatesAfterTrimmingAndIgnoringCase() = runTest {
+        repository.createAccount(CreateAccount(" Cash ", AccountType.ASSET, usage = AccountUsage.CREDIT_ONLY))
+
+        val result = repository.createAccount(CreateAccount("  cASH ", AccountType.ASSET))
 
         assertEquals(RepositoryResult.Failure(AccountError.DUPLICATE_NAME), result)
         val original = accounts().single()
@@ -32,12 +42,12 @@ class FakeAccountsRepositoryTest {
 
     @Test
     fun disablingAnAccountDoesNotReleaseItsName() = runTest {
-        repository.createAccount(CreateAccount("Wallet"))
+        repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
         val original = accounts().single()
         val changes = UpdateAccount(enabled = false, usage = AccountUsage.DEBIT_ONLY)
         repository.updateAccount(original.id, changes)
 
-        val result = repository.createAccount(CreateAccount("Wallet"))
+        val result = repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
 
         assertEquals(RepositoryResult.Failure(AccountError.DUPLICATE_NAME), result)
         assertEquals(original.copy(enabled = false, usage = AccountUsage.DEBIT_ONLY), accounts().single())
@@ -45,8 +55,8 @@ class FakeAccountsRepositoryTest {
 
     @Test
     fun acceptsDistinctNamesAndListsThemInOrder() = runTest {
-        repository.createAccount(CreateAccount("Cash Box"))
-        val result = repository.createAccount(CreateAccount("Cash"))
+        repository.createAccount(CreateAccount("Cash Box", AccountType.ASSET))
+        val result = repository.createAccount(CreateAccount("Cash", AccountType.ASSET))
 
         assertEquals(RepositoryResult.Success(Unit), result)
         assertEquals(listOf("Cash", "Cash Box"), accounts().map { it.name })
@@ -54,7 +64,7 @@ class FakeAccountsRepositoryTest {
 
     @Test
     fun rejectsBlankNamesWithoutSavingThem() = runTest {
-        val result = repository.createAccount(CreateAccount(" \t "))
+        val result = repository.createAccount(CreateAccount(" \t ", AccountType.ASSET))
 
         assertEquals(RepositoryResult.Failure(AccountError.EMPTY_NAME), result)
         assertTrue(accounts().isEmpty())
@@ -62,10 +72,10 @@ class FakeAccountsRepositoryTest {
 
     @Test
     fun separateSessionsCanUseTheSameName() = runTest {
-        repository.createAccount(CreateAccount("Cash"))
+        repository.createAccount(CreateAccount("Cash", AccountType.ASSET))
         val otherSession = FakeAccountsRepository()
 
-        assertEquals(RepositoryResult.Success(Unit), otherSession.createAccount(CreateAccount("Cash")))
+        assertEquals(RepositoryResult.Success(Unit), otherSession.createAccount(CreateAccount("Cash", AccountType.ASSET)))
     }
 
     @Test

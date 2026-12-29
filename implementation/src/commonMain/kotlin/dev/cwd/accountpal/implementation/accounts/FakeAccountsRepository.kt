@@ -30,7 +30,7 @@ class FakeAccountsRepository : AccountsRepository {
             }
 
             val id = Uuid.random().toString()
-            accounts[id] = Account(id, name, account.enabled, account.usage)
+            accounts[id] = Account(id, name, account.accountType, account.enabled, account.usage)
             RepositoryResult.Success(Unit)
         }
     }

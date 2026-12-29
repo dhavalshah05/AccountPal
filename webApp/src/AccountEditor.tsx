@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { X } from "lucide-react"
-import { WebAccountUsage, type WebAccount, type WebAccountError, type AccountsStore } from "./kotlin"
+import { WebAccountType, WebAccountUsage, type WebAccount, type WebAccountError, type AccountsStore } from "./kotlin"
+
+export const typeLabels: Record<WebAccountType["name"], string> = {
+  ASSET: "Asset",
+  LIABILITY: "Liability",
+  INCOME: "Income",
+  EXPENSE: "Expense",
+  EQUITY: "Equity",
+}
 
 export const usageLabels: Record<WebAccountUsage["name"], string> = {
   CREDIT_AND_DEBIT: "Credit & debit",
@@ -21,6 +29,7 @@ export function AccountEditor({ store, account, onClose }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(account?.name ?? "")
+  const [accountType, setAccountType] = useState(account?.accountType)
   const [usage, setUsage] = useState(account?.usage ?? WebAccountUsage.CREDIT_AND_DEBIT)
   const [enabled, setEnabled] = useState(account?.enabled ?? true)
   const [error, setError] = useState("")
@@ -34,9 +43,10 @@ export function AccountEditor({ store, account, onClose }: {
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!accountType) return
     setSaving(true)
     try {
-      const failure = await store.actions.saveAccount(account?.id, name, enabled, usage)
+      const failure = await store.actions.saveAccount(account?.id, name, accountType, enabled, usage)
       if (failure) setError(messages[failure.name])
       else onClose()
     } catch {
@@ -56,6 +66,15 @@ export function AccountEditor({ store, account, onClose }: {
         <label>Account name
           <input value={name} disabled={!!account} placeholder="e.g. Savings"
             onChange={event => { setName(event.target.value); setError("") }} />
+        </label>
+        <label>Account type
+          <select required disabled={!!account} value={accountType?.name ?? ""}
+            onChange={event => setAccountType(WebAccountType.valueOf(event.target.value))}>
+            <option value="" disabled>Choose type</option>
+            {WebAccountType.values().map(type =>
+              <option key={type.name} value={type.name}>{typeLabels[type.name]}</option>
+            )}
+          </select>
         </label>
         <label>Usage
           <select value={usage.name} onChange={e => setUsage(WebAccountUsage.valueOf(e.target.value))}>

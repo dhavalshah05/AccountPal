@@ -37,13 +37,12 @@ class AccountsViewModel internal constructor(
 
     fun onSearchQueryChanged(query: String) {
         if (!scope.isActive) return
-        val content = state.value.content
-        val filtered = if (content is AccountsContent.Loaded) {
-            filteredAccounts(query, content.isRefreshing, content.refreshError)
-        } else {
-            content
-        }
-        mutableState.value = AccountsScreenState(query, filtered)
+        applyFilters(state.value.copy(searchQuery = query))
+    }
+
+    fun onFilterChanged(filter: AccountFilter) {
+        if (!scope.isActive || !state.value.showFilters) return
+        applyFilters(state.value.copy(selectedFilter = filter))
     }
 
     fun refresh() {
@@ -81,24 +80,42 @@ class AccountsViewModel internal constructor(
 
     private fun showAccounts(accounts: List<Account>) {
         allAccounts = accounts.toList()
-        setContent(filteredAccounts(state.value.searchQuery))
+        val enabled = allAccounts.count { it.enabled }
+        val counts = AccountCounts(enabled, allAccounts.size - enabled)
+        applyFilters(state.value.copy(content = AccountsContent.Loaded(allAccounts, counts)))
     }
 
-    private fun filteredAccounts(
-        query: String,
-        isRefreshing: Boolean = false,
-        refreshError: CommonError? = null,
-    ): AccountsContent.Loaded {
-        val term = query.trim()
-        val matches = if (term.isEmpty()) allAccounts else allAccounts.filter {
-            it.name.contains(term, ignoreCase = true)
+    private fun applyFilters(screen: AccountsScreenState) {
+        val content = screen.content
+        if (content !is AccountsContent.Loaded) {
+            mutableState.value = screen
+            return
         }
-        val emptyReason = when {
-            allAccounts.isEmpty() -> AccountsEmptyReason.NO_ACCOUNTS
-            matches.isEmpty() -> AccountsEmptyReason.NO_SEARCH_RESULTS
-            else -> null
+
+        val visible = visibleAccounts(screen)
+        val reason = if (visible.isEmpty()) emptyReason(screen) else null
+        mutableState.value = screen.copy(content = content.copy(accounts = visible, emptyReason = reason))
+    }
+
+    private fun visibleAccounts(screen: AccountsScreenState): List<Account> {
+        val term = screen.searchQuery.trim()
+        if (term.isNotEmpty()) return allAccounts.filter { it.name.contains(term, ignoreCase = true) }
+
+        return when (screen.selectedFilter) {
+            AccountFilter.ALL -> allAccounts
+            AccountFilter.ENABLED -> allAccounts.filter { it.enabled }
+            AccountFilter.DISABLED -> allAccounts.filterNot { it.enabled }
         }
-        return AccountsContent.Loaded(matches, emptyReason, isRefreshing, refreshError)
+    }
+
+    private fun emptyReason(screen: AccountsScreenState): AccountsEmptyReason {
+        if (!screen.showFilters) return AccountsEmptyReason.NO_SEARCH_RESULTS
+        if (allAccounts.isEmpty()) return AccountsEmptyReason.NO_ACCOUNTS
+        return when (screen.selectedFilter) {
+            AccountFilter.ALL -> AccountsEmptyReason.NO_ACCOUNTS
+            AccountFilter.ENABLED -> AccountsEmptyReason.NO_ENABLED_ACCOUNTS
+            AccountFilter.DISABLED -> AccountsEmptyReason.NO_DISABLED_ACCOUNTS
+        }
     }
 
     private fun showError(error: CommonError) {

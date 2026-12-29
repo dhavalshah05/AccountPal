@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 class AccountTest {
     @Test
     fun creditOnlyAccountAllowsOnlyCredit() {
-        val account = Account("1", "Income", true, AccountUsage.CREDIT_ONLY)
+        val account = Account("1", "Income", AccountType.INCOME, true, AccountUsage.CREDIT_ONLY)
 
         assertTrue(account.canCredit)
         assertFalse(account.canDebit)
@@ -15,7 +15,7 @@ class AccountTest {
 
     @Test
     fun debitOnlyAccountAllowsOnlyDebit() {
-        val account = Account("2", "Groceries", true, AccountUsage.DEBIT_ONLY)
+        val account = Account("2", "Groceries", AccountType.EXPENSE, true, AccountUsage.DEBIT_ONLY)
 
         assertFalse(account.canCredit)
         assertTrue(account.canDebit)
@@ -23,16 +23,25 @@ class AccountTest {
 
     @Test
     fun unrestrictedAccountAllowsBothSides() {
-        val account = Account("3", "Cash", true, AccountUsage.CREDIT_AND_DEBIT)
+        val account = Account("3", "Cash", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT)
 
         assertTrue(account.canCredit)
         assertTrue(account.canDebit)
     }
 
     @Test
+    fun accountTypeDoesNotRestrictUsage() {
+        for (type in AccountType.entries) {
+            val account = Account("1", "Example", type, true, AccountUsage.CREDIT_AND_DEBIT)
+            assertTrue(account.canCredit)
+            assertTrue(account.canDebit)
+        }
+    }
+
+    @Test
     fun disabledAccountsAllowNeitherSideRegardlessOfUsage() {
         for (usage in AccountUsage.entries) {
-            val account = Account("4", "Old account", false, usage)
+            val account = Account("4", "Old account", AccountType.LIABILITY, false, usage)
 
             assertFalse(account.canCredit, usage.name)
             assertFalse(account.canDebit, usage.name)
