@@ -1,0 +1,51 @@
+@file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
+
+import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.feature.accounts.listing.AccountsContent
+import dev.cwd.accountpal.feature.accounts.listing.AccountsScreenState
+
+@JsExport
+enum class WebAccountUsage { CREDIT_ONLY, DEBIT_ONLY, CREDIT_AND_DEBIT }
+
+@JsExport
+enum class WebAccountError { EMPTY_NAME, DUPLICATE_NAME, ACCOUNT_NOT_FOUND }
+
+@JsExport
+enum class WebCommonError { NETWORK_UNAVAILABLE, TIMEOUT, UNAUTHORIZED, SERVER_ERROR, UNKNOWN }
+
+@JsExport
+enum class WebEmptyReason { NO_ACCOUNTS, NO_SEARCH_RESULTS }
+
+@JsExport
+class WebAccount internal constructor(account: Account) {
+    val id = account.id
+    val name = account.name
+    val enabled = account.enabled
+    val usage = WebAccountUsage.valueOf(account.usage.name)
+}
+
+@JsExport
+sealed class WebAccountsContent {
+    object Loading : WebAccountsContent()
+
+    class Error internal constructor(error: AccountsContent.Error) : WebAccountsContent() {
+        val error = WebCommonError.valueOf(error.error.name)
+    }
+
+    class Loaded internal constructor(content: AccountsContent.Loaded) : WebAccountsContent() {
+        val accounts = content.accounts.map(::WebAccount).asJsReadonlyArrayView()
+        val emptyReason = content.emptyReason?.let { WebEmptyReason.valueOf(it.name) }
+        val isRefreshing = content.isRefreshing
+        val refreshError = content.refreshError?.let { WebCommonError.valueOf(it.name) }
+    }
+}
+
+@JsExport
+class AccountsSnapshot internal constructor(state: AccountsScreenState) {
+    val searchQuery = state.searchQuery
+    val content = when (val value = state.content) {
+        AccountsContent.Loading -> WebAccountsContent.Loading
+        is AccountsContent.Error -> WebAccountsContent.Error(value)
+        is AccountsContent.Loaded -> WebAccountsContent.Loaded(value)
+    }
+}

@@ -1,0 +1,50 @@
+# AccountPal architecture and design decisions
+
+AccountPal shares business and presentation logic through Kotlin Multiplatform. Each platform owns its UI, navigation and application startup.
+
+## Module boundaries
+
+| Module | Responsibilities | Depends on |
+| --- | --- | --- |
+| `api` | Domain models, repository contracts, business rules and intrinsic validation | No other application module |
+| `implementation` | Repository implementations, contextual validation, networking, database access and caching | `api` |
+| `feature:*` | Feature UI, screen state, ViewModels and presentation logic | `api` |
+| `androidApp` | Application startup, dependency injection and navigation | Feature modules and `implementation` |
+| `webApp` | React UI, navigation, dependency wiring and Kotlin/JS integration | Feature modules and `implementation` |
+
+Group related screens in one feature module. For example, `feature:accounts` contains separate packages for listing, creating and editing accounts.
+
+Features receive repositories through their contracts. They do not depend on concrete implementations or other features. The app connects features and chooses which repositories to inject.
+
+## Platform UIs
+
+Android uses Jetpack Compose, web uses React with TypeScript, and iOS uses SwiftUI. Screen state and ViewModels live in shared Kotlin. React components live in the web project and consume the shared Kotlin code through Kotlin/JS.
+
+## React and Kotlin/JS
+
+Keep JavaScript exports and interop annotations such as `@JsExport` in `webApp/src/jsMain`. The `api`, `implementation` and `feature:*` modules compile for JavaScript without depending on the shape of the TypeScript API. This lets the shared models evolve independently, at the cost of maintaining explicit web mappings.
+
+- Reuse `ScreenStore<Snapshot, Actions>` for subscriptions, snapshot caching and cleanup. Give each screen instance its own store. Repeated reads must return the same snapshot until the shared state changes.
+- For each screen, provide a factory, a typed snapshot of the data React needs and actions that delegate to the shared ViewModel. Keep business rules and presentation logic in shared Kotlin. For Accounts, this includes search, refresh and retry.
+- Generate TypeScript declarations from the web exports. Expose read-only arrays and typed values to React. Keep `StateFlow`, coroutine jobs and the ViewModel itself inside Kotlin.
+- Read snapshots with `useScreenState`. Unsubscribe when observation ends and close the store when its owner is discarded. Closing the store also closes the ViewModel.
+- Test that mirrored web enums stay in sync with their shared counterparts. Exercise the compiled bridge through the React browser tests.
+
+The Accounts implementation uses [a store factory and actions](webApp/src/jsMain/kotlin/AccountsStore.kt), [snapshot mappings](webApp/src/jsMain/kotlin/AccountsSnapshot.kt), the [generic store](webApp/src/jsMain/kotlin/ScreenStore.kt) and the [React hook](webApp/src/useScreenState.ts).
+
+## Data access
+
+Start with in-memory repositories that preserve changes during an app session. Later, connect to the Spring Boot REST APIs by replacing the injected repositories. Both implementations follow the same contracts so screens and ViewModels can stay unchanged.
+
+## Validation
+
+Place each rule where the information needed to evaluate it is available.
+
+| Layer | Responsibility |
+| --- | --- |
+| UI and ViewModel | Format input and display errors. The ViewModel may call domain validation for immediate feedback. |
+| Domain model (`api`) | Define intrinsic rules that use only the object's own data. |
+| Repository implementation (`implementation`) | Always run intrinsic validation before saving, even if the ViewModel already ran it. Handle contextual rules that depend on existing data. |
+| Spring Boot backend | Enforce all business rules and protect data integrity independently of client checks. |
+
+For example, `CreateAccount.validate()` returns `AccountError.EMPTY_NAME` if the trimmed name is empty. The in-memory repository checks the trimmed name against all of the user's accounts, including disabled ones, ignoring case. When using REST, the backend enforces uniqueness and the repository maps a duplicate-name response to `AccountError.DUPLICATE_NAME`.

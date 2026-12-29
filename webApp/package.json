@@ -1,0 +1,24 @@
+{
+  "name": "accountpal-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "kotlin": "../gradlew :webApp:jsBrowserProductionLibraryDistribution",
+    "dev": "npm run kotlin && vite",
+    "build": "npm run kotlin && tsc --noEmit && vite build",
+    "test": "npm run build && ../gradlew :webApp:jsBrowserTest && playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.0"
+  }
+}
