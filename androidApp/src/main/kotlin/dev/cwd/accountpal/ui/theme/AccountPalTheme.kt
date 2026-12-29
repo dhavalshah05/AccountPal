@@ -13,12 +13,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cwd.accountpal.R
 
-internal fun useDarkTheme(preference: String?, systemDark: Boolean): Boolean = when (preference) {
-    "Light" -> false
-    "Dark" -> true
-    else -> systemDark
-}
-
 private val dmSans = FontFamily(
     Font(R.font.dm_sans_regular, FontWeight.Normal),
     Font(R.font.dm_sans_medium, FontWeight.Medium),

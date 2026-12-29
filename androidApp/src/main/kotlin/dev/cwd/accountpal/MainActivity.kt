@@ -1,6 +1,5 @@
 package dev.cwd.accountpal
 
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,13 +7,21 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cwd.accountpal.feature.auth.AuthViewModel
+import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.auth.AuthScreen
+import dev.cwd.accountpal.ui.auth.GoogleResult
 import dev.cwd.accountpal.ui.auth.GoogleSignInClient
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
-import dev.cwd.accountpal.ui.theme.useDarkTheme
+import dev.cwd.accountpal.ui.theme.Appearance
+import dev.cwd.accountpal.workspace.TabPlaceholder
+import dev.cwd.accountpal.workspace.Workspace
 
 class MainActivity : ComponentActivity() {
     private val google by lazy { GoogleSignInClient(applicationContext) }
@@ -30,17 +37,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Preserve the appearance setting written by the React Native app.
-        val preference = getSharedPreferences("appearance", MODE_PRIVATE).getString("theme", null)
-        val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val dark = useDarkTheme(preference, nightMode == Configuration.UI_MODE_NIGHT_YES)
+        setContent {
+            AccountPalApp(auth, requestToken = { google.requestToken(this) })
+        }
+    }
+}
+
+@Composable
+internal fun ComponentActivity.AccountPalApp(
+    auth: AuthViewModel,
+    requestToken: suspend () -> GoogleResult,
+    tabContent: @Composable (MainTab) -> Unit = { TabPlaceholder(it) },
+) {
+    val appearance = remember { Appearance(applicationContext) }
+    val dark = appearance.selected.useDarkTheme(isSystemInDarkTheme())
+    LaunchedEffect(dark) {
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-
-        setContent {
-            AccountPalTheme(dark) {
-                AuthScreen(auth) { google.requestToken(this) }
-            }
+    }
+    AccountPalTheme(dark) {
+        AuthScreen(auth, requestToken) { user, state ->
+            Workspace(user, state, appearance, auth::logout, auth::dismissError, tabContent)
         }
     }
 }

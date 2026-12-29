@@ -16,9 +16,10 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 
 @Composable
-internal fun Brand() {
+internal fun Brand(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,0 +1,94 @@
+package dev.cwd.accountpal.workspace
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import dev.cwd.accountpal.api.auth.User
+import dev.cwd.accountpal.feature.auth.AuthScreenState
+import dev.cwd.accountpal.navigation.Destination
+import dev.cwd.accountpal.navigation.MainTab
+import dev.cwd.accountpal.ui.auth.message
+import dev.cwd.accountpal.ui.profile.ProfileScreen
+import dev.cwd.accountpal.ui.theme.Appearance
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun Workspace(
+    user: User,
+    auth: AuthScreenState,
+    appearance: Appearance,
+    logout: () -> Unit,
+    dismissError: () -> Unit,
+    tabContent: @Composable (MainTab) -> Unit,
+) {
+    // This owner outlives tab switches, but never a sign-out.
+    val owner = rememberViewModelStoreOwner()
+    val model = viewModel<WorkspaceViewModel>(owner) { WorkspaceViewModel() }
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun closeProfile() {
+        if (auth.isLoggingOut || model.backStack.last() != Destination.Profile) return
+        messages.currentSnackbarData?.dismiss()
+        dismissError()
+        model.back()
+    }
+
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+        BackHandler(model.backStack.size == 1 && model.selectedTab != MainTab.TRANSACTIONS) {
+            model.back()
+        }
+        Box(Modifier.fillMaxSize()) {
+            NavDisplay(
+                backStack = model.backStack,
+                onBack = ::closeProfile,
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+                entryProvider = entryProvider {
+                    entry<Destination.Tabs> {
+                        MainTabs(model, user, tabContent)
+                    }
+                    entry<Destination.Profile> {
+                        ProfileScreen(
+                            user = user,
+                            selected = appearance.selected,
+                            onSelect = { preference ->
+                                appearance.select(preference)
+                                messages.currentSnackbarData?.dismiss()
+                                scope.launch { messages.showSnackbar("Appearance set to ${preference.label}") }
+                            },
+                            signingOut = auth.isLoggingOut,
+                            error = auth.error?.message(),
+                            onBack = ::closeProfile,
+                            onLogout = logout,
+                        )
+                    }
+                },
+            )
+            SnackbarHost(
+                hostState = messages,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
+            )
+        }
+    }
+}

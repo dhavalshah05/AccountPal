@@ -24,9 +24,16 @@ Shared screen ViewModels extend AndroidX `ViewModel` and run their work in `view
 
 ## Android application
 
-Keep Compose screens in feature packages within `:androidApp`. The app also owns the Material 3 theme and reusable components. [AccountPalApplication](androidApp/src/main/kotlin/dev/cwd/accountpal/AccountPalApplication.kt) creates one shared `AppDependencies` on first use. The activity owns the shared [AuthViewModel](feature/auth/src/commonMain/kotlin/dev/cwd/accountpal/feature/auth/AuthViewModel.kt). Only a confirmed profile can open the signed-in placeholder.
+Keep Compose screens in feature packages within `:androidApp`. The app also owns the Material 3 theme and reusable components. [AccountPalApplication](androidApp/src/main/kotlin/dev/cwd/accountpal/AccountPalApplication.kt) creates one shared `AppDependencies` on first use. The activity owns the shared [AuthViewModel](feature/auth/src/commonMain/kotlin/dev/cwd/accountpal/feature/auth/AuthViewModel.kt). Only a confirmed profile can open the signed-in workspace.
 
-When adding screens, pass repository contracts to each route and obtain the shared AndroidX ViewModel directly. Collect state with lifecycle awareness and pass state and callbacks to the UI. Retain main tab ViewModels from the first visit until logout or workspace destruction. Hide the tab bar on secondary screens and release each secondary ViewModel when its destination is removed.
+### Android navigation
+
+[Workspace](androidApp/src/main/kotlin/dev/cwd/accountpal/workspace/Workspace.kt) owns one Navigation 3 stack per signed-in user. Its root contains Transactions, Overview, Balances and Accounts. Transactions opens first. Switching tabs changes the selection without pushing a destination. A fresh launch starts on Transactions after session restoration. Add Inbox when the feature is ready.
+
+- Keep the brand header, profile avatar and bottom bar on the tab root. Profile and future secondary screens occupy the full screen. Back closes the top destination first, returns to Transactions from other tabs and delegates to Android at the Transactions root.
+- [WorkspaceViewModel](androidApp/src/main/kotlin/dev/cwd/accountpal/workspace/WorkspaceViewModel.kt) retains the tab selection, destination stack, shared report period and ledger totals range across configuration changes. The Transactions filter stays independent. Remove the entire workspace on logout or session expiry.
+- Create shared AndroidX ViewModels lazily in their Navigation 3 entries using repository contracts. Main tabs share the root entry's lifetime. Compose only the selected tab and preserve its saveable UI state by tab name. Secondary entries release their ViewModels on removal. Collect state with lifecycle awareness and pass state and callbacks to the UI.
+- The four placeholder tabs make no business API calls. Profile uses the existing authentication ViewModel for confirmed sign-out and stores the appearance preference on the device.
 
 Use the [React styles](webApp/src/styles.css) and [wallet logo](webApp/public/logo.svg) as the visual reference for both Android builds. Android bundles DM Sans from the web app’s Fontsource package for offline use. Light mode uses the web palette. Dark mode adapts its violet accents and neutral surfaces.
 

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.auth.AuthState
+import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.feature.auth.AuthError
 import dev.cwd.accountpal.feature.auth.AuthScreenState
@@ -49,21 +51,30 @@ import dev.cwd.accountpal.ui.Brand
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AuthScreen(viewModel: AuthViewModel, requestToken: suspend () -> GoogleResult) {
+internal fun AuthScreen(
+    viewModel: AuthViewModel,
+    requestToken: suspend () -> GoogleResult,
+    workspace: @Composable (User, AuthScreenState) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    when (val auth = state.authState) {
+        AuthState.Loading -> AuthFrame { StartupScreen() }
+        AuthState.SignedOut -> AuthFrame { LoginScreen(state, viewModel, requestToken) }
+        is AuthState.Error -> AuthFrame { RetryScreen(auth.error, viewModel::retry) }
+        AuthState.SetupRequired -> AuthFrame { SetupRequiredScreen(state, viewModel::retry, viewModel::logout) }
+        is AuthState.SignedIn -> key(auth.user.googleId) { workspace(auth.user, state) }
+    }
+}
+
+@Composable
+private fun AuthFrame(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        when (val auth = state.authState) {
-            AuthState.Loading -> StartupScreen()
-            AuthState.SignedOut -> LoginScreen(state, viewModel, requestToken)
-            is AuthState.Error -> RetryScreen(auth.error, viewModel::retry)
-            AuthState.SetupRequired -> SetupRequiredScreen(state, viewModel::retry, viewModel::logout)
-            is AuthState.SignedIn -> WorkspacePlaceholder(auth, state, viewModel::logout)
-        }
+        content()
     }
 }
 
@@ -162,15 +173,6 @@ private fun SetupRequiredScreen(state: AuthScreenState, retry: () -> Unit, logou
 }
 
 @Composable
-private fun WorkspacePlaceholder(auth: AuthState.SignedIn, state: AuthScreenState, logout: () -> Unit) {
-    AuthCard {
-        Heading("Signed in")
-        auth.user.email?.let { Description(it) }
-        Logout(state, logout)
-    }
-}
-
-@Composable
 private fun Logout(state: AuthScreenState, logout: () -> Unit) {
     ErrorMessage(state.error?.message())
     TextButton(onClick = logout, enabled = !state.isLoggingOut) {
@@ -200,7 +202,7 @@ internal fun GoogleResult.message(): String? = when (this) {
     GoogleResult.Failed -> "Couldn’t sign in with Google. Please try again."
 }
 
-private fun AuthError.message(): String = when (this) {
+internal fun AuthError.message(): String = when (this) {
     AuthError.GoogleRejected -> "Google sign-in was rejected. Please sign in again."
     is AuthError.RequestFailed -> cause.message()
 }

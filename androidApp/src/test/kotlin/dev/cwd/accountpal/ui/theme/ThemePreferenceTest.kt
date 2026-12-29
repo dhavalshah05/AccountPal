@@ -8,18 +8,18 @@ class ThemePreferenceTest {
     @Test
     fun systemAndMissingOrUnknownPreferencesFollowTheDevice() {
         for (preference in listOf("System", null, "unknown")) {
-            assertFalse(useDarkTheme(preference, systemDark = false))
-            assertTrue(useDarkTheme(preference, systemDark = true))
+            assertFalse(ThemePreference.fromStored(preference).useDarkTheme(systemDark = false))
+            assertTrue(ThemePreference.fromStored(preference).useDarkTheme(systemDark = true))
         }
     }
 
     @Test
     fun savedLightOverridesDarkSystem() {
-        assertFalse(useDarkTheme("Light", systemDark = true))
+        assertFalse(ThemePreference.fromStored("Light").useDarkTheme(systemDark = true))
     }
 
     @Test
     fun savedDarkOverridesLightSystem() {
-        assertTrue(useDarkTheme("Dark", systemDark = false))
+        assertTrue(ThemePreference.fromStored("Dark").useDarkTheme(systemDark = false))
     }
 }
