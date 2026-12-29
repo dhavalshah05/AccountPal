@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "kotlin": "../gradlew :webApp:jsBrowserProductionLibraryDistribution",
+    "dev:backend": "sh scripts/dev-backend.sh",
     "dev": "npm run kotlin && vite",
     "build": "npm run kotlin && tsc --noEmit && vite build",
     "test": "npm run build && ../gradlew :webApp:jsBrowserTest && playwright test"

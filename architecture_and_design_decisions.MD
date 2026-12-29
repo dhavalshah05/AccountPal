@@ -32,6 +32,17 @@ Keep JavaScript exports and interop annotations such as `@JsExport` in `webApp/s
 
 The Accounts implementation uses [a store factory and actions](webApp/src/jsMain/kotlin/AccountsStore.kt), [snapshot mappings](webApp/src/jsMain/kotlin/AccountsSnapshot.kt), the [generic store](webApp/src/jsMain/kotlin/ScreenStore.kt) and the [React hook](webApp/src/useScreenState.ts).
 
+## Web authentication
+
+Use a single browser origin for React, Spring OAuth and the REST API. Spring handles Google Login and owns the session. The browser manages the session cookie. The shared client restores the session through `GET /api/mobile/profile` and signs out through `POST /api/mobile/logout` with a CSRF token.
+
+For local development, run these commands from `webApp` in separate terminals.
+
+1. `npm run dev:backend` starts the Spring JAR from the sibling `accountpal-learning/deploy` directory on `127.0.0.1:18082`. Spring reads the development Google and Supabase settings from the sibling `accountpal/.env` and applies pending Flyway migrations. Set `JAVA_21_HOME` to select a JDK explicitly.
+2. `npm run dev` builds the shared library and serves React at [http://localhost:8080](http://localhost:8080). Use this exact origin for the registered Google callback at `http://localhost:8080/login/oauth2/code/google`.
+
+The [Vite proxy](webApp/vite.config.ts) preserves the browser's Host header so Spring generates the registered callback URL. React handles `/login?error`. Keep the backend credentials out of Vite and the web bundle.
+
 ## Data access
 
 Start with in-memory repositories that preserve changes during an app session. Later, connect to the Spring Boot REST APIs by replacing the injected repositories. Both implementations follow the same contracts so screens and ViewModels can stay unchanged.
