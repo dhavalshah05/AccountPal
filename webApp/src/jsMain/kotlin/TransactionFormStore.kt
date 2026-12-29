@@ -7,16 +7,15 @@ import dev.cwd.accountpal.feature.transactions.form.TransactionAccountsState
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormScreenState
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormViewModel
-import kotlin.js.Date
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.LocalDate
 
 @JsExport
-enum class WebCreateTransactionStatus { EDITING, CONFIRM_DISCARD, SAVING, SAVED, DISCARDED }
+enum class WebTransactionFormStatus { EDITING, CONFIRM_DISCARD, SAVING, SAVED, DISCARDED }
 
 @JsExport
-class CreateTransactionSnapshot internal constructor(state: TransactionFormScreenState, range: DateRange) {
-    val status = WebCreateTransactionStatus.valueOf(state.status.name)
+class TransactionFormSnapshot internal constructor(state: TransactionFormScreenState, range: DateRange) {
+    val isEditingExistingTransaction = state.isEditingExistingTransaction
+    val status = WebTransactionFormStatus.valueOf(state.status.name)
     val amount = state.data.amount
     val date = state.data.date?.toString().orEmpty()
     val description = state.data.description
@@ -30,40 +29,32 @@ class CreateTransactionSnapshot internal constructor(state: TransactionFormScree
     val showDateRequiredError = state.errors.dateRequired
     val creditAccountError = state.errors.creditAccount?.let { WebTransactionError.valueOf(it.name) }
     val debitAccountError = state.errors.debitAccount?.let { WebTransactionError.valueOf(it.name) }
-    val submissionError = if (state.errors.transaction != null) {
-        WebCommonError.UNKNOWN
-    } else {
-        state.submissionError?.let { WebCommonError.valueOf(it.name) }
-    }
+    val transactionError = state.errors.transaction?.let { WebTransactionError.valueOf(it.name) }
+    val submissionError = state.submissionError?.let { WebCommonError.valueOf(it.name) }
     val canSave = state.canSave
     val outsideDateRange = state.data.date?.let { !range.includes(it) } ?: false
 }
 
 @JsExport
-typealias CreateTransactionStore = ScreenStore<CreateTransactionSnapshot, CreateTransactionActions>
+typealias TransactionFormStore = ScreenStore<TransactionFormSnapshot, TransactionFormActions>
 
-internal fun createTransactionStore(
+internal fun transactionFormStore(
+    mode: TransactionFormMode,
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
     range: DateRange,
-): CreateTransactionStore {
-    val viewModel = TransactionFormViewModel(TransactionFormMode.Create(todayInIndia()), accounts, transactions)
+): TransactionFormStore {
+    val viewModel = TransactionFormViewModel(mode, accounts, transactions)
     return screenStore(
         state = viewModel.state,
-        actions = CreateTransactionActions(viewModel),
+        actions = TransactionFormActions(viewModel),
         onClose = viewModel::close,
-        toSnapshot = { CreateTransactionSnapshot(it, range) },
+        toSnapshot = { TransactionFormSnapshot(it, range) },
     )
 }
 
-private fun todayInIndia(): LocalDate {
-    val indiaOffset = 330.minutes
-    val localTime = Date(Date.now() + indiaOffset.inWholeMilliseconds.toDouble())
-    return LocalDate.parse(localTime.toISOString().substringBefore('T'))
-}
-
 @JsExport
-class CreateTransactionActions internal constructor(private val viewModel: TransactionFormViewModel) {
+class TransactionFormActions internal constructor(private val viewModel: TransactionFormViewModel) {
     fun onAmountChanged(amount: String) = viewModel.onAmountChanged(amount)
     fun onDateChanged(date: String) {
         val parsed = try {

@@ -6,7 +6,7 @@ type AccountPickerProps = {
   side: "Credit" | "Debit"
   accounts: readonly WebAccount[]
   selectedId?: string | null
-  onSelect: (id: string | null) => void
+  onSelect: (id: string) => void
   disabled: boolean
   invalid: boolean
 }
@@ -65,7 +65,6 @@ export function AccountPicker({ side, accounts, selectedId, onSelect, disabled, 
           value={query ?? selected?.name ?? ""} onClick={() => { if (!open) showOptions() }}
           onKeyDown={onKeyDown} onFocus={event => event.target.select()} onBlur={() => setQuery(null)}
           onChange={event => {
-            if (selected) onSelect(null)
             setQuery(event.target.value)
             setActive(0)
           }} />

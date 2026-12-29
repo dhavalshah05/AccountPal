@@ -2,7 +2,10 @@
 
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
+import kotlin.js.Date
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.LocalDate
 
 @JsExport
@@ -27,8 +30,14 @@ class TransactionsActions internal constructor(
     private val repository: SampleTransactionsRepository,
     private val accountsRepository: AccountsRepository,
 ) {
-    fun createTransactionStore(): CreateTransactionStore =
-        createTransactionStore(accountsRepository, repository, viewModel.state.value.dateRange)
+    fun createTransactionStore(): TransactionFormStore =
+        openForm(TransactionFormMode.Create(todayInIndia()))
+
+    fun editTransactionStore(transaction: WebTransaction): TransactionFormStore =
+        openForm(TransactionFormMode.Edit(transaction.transaction))
+
+    private fun openForm(mode: TransactionFormMode): TransactionFormStore =
+        transactionFormStore(mode, accountsRepository, repository, viewModel.state.value.dateRange)
 
     fun applyDateRange(start: String, end: String): Boolean {
         val range = try {
@@ -64,3 +73,9 @@ class TransactionsActions internal constructor(
 }
 
 private fun String.toOptionalDate(): LocalDate? = if (isEmpty()) null else LocalDate.parse(this)
+
+private fun todayInIndia(): LocalDate {
+    val indiaOffset = 330.minutes
+    val localTime = Date(Date.now() + indiaOffset.inWholeMilliseconds.toDouble())
+    return LocalDate.parse(localTime.toISOString().substringBefore('T'))
+}

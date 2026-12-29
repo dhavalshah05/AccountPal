@@ -1,41 +1,47 @@
 import { useEffect, useState } from "react"
 import { LoaderCircle, X } from "lucide-react"
 import {
-  WebCreateTransactionStatus, type CreateTransactionStore, type TransactionsStore,
+  WebTransactionFormStatus, type TransactionFormStore, type TransactionsStore, type WebTransaction,
 } from "./kotlin"
 import { Dialog, DiscardChangesDialog } from "./Dialog"
 import { AccountPicker } from "./AccountPicker"
 import { useScreenState } from "./useScreenState"
 
-export type CreateResult = "saved" | "outside" | "discarded"
-type CloseForm = (result: CreateResult) => void
+export type TransactionFormResult = "saved" | "outside" | "discarded"
+type CloseForm = (result: TransactionFormResult) => void
 
-export default function CreateTransactionDialog({ store, onClose }: { store: TransactionsStore, onClose: CloseForm }) {
-  const [form, setForm] = useState<CreateTransactionStore>()
+export default function TransactionFormDialog({ store, original, onClose }: {
+  store: TransactionsStore
+  original: WebTransaction | null
+  onClose: CloseForm
+}) {
+  const [form, setForm] = useState<TransactionFormStore>()
 
   useEffect(() => {
-    const instance = store.actions.createTransactionStore()
+    const instance = original
+      ? store.actions.editTransactionStore(original)
+      : store.actions.createTransactionStore()
     setForm(instance)
     return () => instance.close()
-  }, [store])
+  }, [store, original])
 
-  return form && <CreateTransactionForm store={form} onClose={onClose} />
+  return form && <TransactionForm store={form} onClose={onClose} />
 }
 
-function CreateTransactionForm({ store, onClose }: { store: CreateTransactionStore, onClose: CloseForm }) {
+function TransactionForm({ store, onClose }: { store: TransactionFormStore, onClose: CloseForm }) {
   const state = useScreenState(store)
   const { actions } = store
   const { status, outsideDateRange, amountError, showDateRequiredError } = state
-  const saving = status === WebCreateTransactionStatus.SAVING
+  const saving = status === WebTransactionFormStatus.SAVING
   const cancel = () => actions.requestClose()
 
   useEffect(() => {
-    if (status === WebCreateTransactionStatus.SAVED) onClose(outsideDateRange ? "outside" : "saved")
-    if (status === WebCreateTransactionStatus.DISCARDED) onClose("discarded")
+    if (status === WebTransactionFormStatus.SAVED) onClose(outsideDateRange ? "outside" : "saved")
+    if (status === WebTransactionFormStatus.DISCARDED) onClose("discarded")
   }, [status, outsideDateRange, onClose])
 
-  if (status === WebCreateTransactionStatus.SAVED || status === WebCreateTransactionStatus.DISCARDED) return null
-  if (status === WebCreateTransactionStatus.CONFIRM_DISCARD) {
+  if (status === WebTransactionFormStatus.SAVED || status === WebTransactionFormStatus.DISCARDED) return null
+  if (status === WebTransactionFormStatus.CONFIRM_DISCARD) {
     return <DiscardChangesDialog onKeep={() => actions.keepEditing()} onDiscard={() => actions.discardChanges()} />
   }
 
@@ -46,7 +52,7 @@ function CreateTransactionForm({ store, onClose }: { store: CreateTransactionSto
         actions.save()
       }}>
         <div className="line">
-          <h2 id="editor-title">Add transaction</h2>
+          <h2 id="editor-title">{state.isEditingExistingTransaction ? "Edit transaction" : "Add transaction"}</h2>
           <button type="button" className="icon" aria-label="Close" disabled={saving} onClick={cancel}><X /></button>
         </div>
         <div className="transaction-details">
@@ -87,6 +93,9 @@ function CreateTransactionForm({ store, onClose }: { store: CreateTransactionSto
           <textarea rows={3} placeholder="What was this transaction for?" disabled={saving} value={state.description}
             onChange={event => actions.onDescriptionChanged(event.target.value)} />
         </label>
+        {state.transactionError && (
+          <p role="alert">Couldn’t save this transaction. Close the form and reopen it from the list.</p>
+        )}
         {state.submissionError && <p role="alert">Couldn’t save this transaction. Please try again.</p>}
         <div className="buttons">
           <button type="button" className="secondary" disabled={saving} onClick={cancel}>Cancel</button>

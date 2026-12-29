@@ -1,18 +1,16 @@
-import { lazy, Suspense, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import {
-  ArrowRight, CalendarDays, ChevronDown, LoaderCircle, Plus, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
+  ArrowRight, CalendarDays, ChevronDown, LoaderCircle, Pencil, Plus, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
 } from "lucide-react"
 import {
   WebTransactionsContent, type TransactionsActions, type TransactionsStore,
   type WebTransaction, type WebTransactionError,
 } from "./kotlin"
-import type { CreateResult } from "./CreateTransactionDialog"
+import TransactionFormDialog, { type TransactionFormResult } from "./TransactionFormDialog"
 import { AccountTile } from "./AccountTile"
 import { DateRangeDialog, DeleteTransactionDialog } from "./TransactionDialogs"
 import { countLabel, formatAmount, formatDate, formatRange } from "./transactionFormat"
 import { useScreenState } from "./useScreenState"
-
-const CreateTransactionDialog = lazy(() => import("./CreateTransactionDialog"))
 
 const errors: Record<WebTransactionError["name"], string> = {
   NETWORK_UNAVAILABLE: "No network connection. Check your connection and try again.",
@@ -29,15 +27,17 @@ const errors: Record<WebTransactionError["name"], string> = {
   RESTORE_UNAVAILABLE: "This transaction can no longer be restored.",
 }
 
-function TransactionRow({ transaction, onDelete, disabled }: {
+function TransactionRow({ transaction, onEdit, onDelete, disabled }: {
   transaction: WebTransaction
+  onEdit: () => void
   onDelete: () => void
   disabled: boolean
 }) {
   const { creditAccountName, debitAccountName, description } = transaction
   const amount = formatAmount(transaction.amount)
+  const label = [amount, creditAccountName, "to", debitAccountName, description].join(" ").trim()
   return (
-    <tr className="entry">
+    <tr className="entry" onClick={disabled ? undefined : onEdit}>
       <th scope="row">
         <div className="transfer">
           <AccountTile name={debitAccountName} />
@@ -46,20 +46,27 @@ function TransactionRow({ transaction, onDelete, disabled }: {
       </th>
       <td className="description">{description}</td>
       <td className="amount">{amount}</td>
-      <td>
-        <button className="icon remove" disabled={disabled} onClick={onDelete}
-          aria-label={["Delete", amount, creditAccountName, "to", debitAccountName, description].join(" ").trim()}>
-          <Trash2 size={17} />
-        </button>
+      <td onClick={event => event.stopPropagation()}>
+        <div className="entry-actions">
+          <button className="icon" aria-label={"Edit " + label} aria-haspopup="dialog"
+            disabled={disabled} onClick={onEdit}>
+            <Pencil size={17} />
+          </button>
+          <button className="icon remove" aria-label={"Delete " + label} aria-haspopup="dialog"
+            disabled={disabled} onClick={onDelete}>
+            <Trash2 size={17} />
+          </button>
+        </div>
       </td>
     </tr>
   )
 }
 
-function TransactionTable({ loaded, actions, restoring }: {
+function TransactionTable({ loaded, actions, restoring, onEdit }: {
   loaded: WebTransactionsContent.Loaded
   actions: TransactionsActions
   restoring: boolean
+  onEdit: (transaction: WebTransaction) => void
 }) {
   return (
     <table aria-label="Transactions" aria-busy={loaded.isRefreshing}>
@@ -75,8 +82,8 @@ function TransactionTable({ loaded, actions, restoring }: {
             </th>
           </tr>
           {group.transactions.map(transaction =>
-            <TransactionRow key={transaction.id} transaction={transaction} disabled={restoring}
-              onDelete={() => actions.requestDelete(transaction)} />
+            <TransactionRow key={transaction.id} transaction={transaction} disabled={restoring || loaded.isRefreshing}
+              onEdit={() => onEdit(transaction)} onDelete={() => actions.requestDelete(transaction)} />
           )}
         </tbody>
       )}
@@ -98,12 +105,12 @@ function Warning({ error, dismiss, retry }: {
   )
 }
 
-export function TransactionsPage({ store }: { store: TransactionsStore }) {
+export default function TransactionsPage({ store }: { store: TransactionsStore }) {
   const state = useScreenState(store)
   const { content, pendingDelete, deleting, restoring, actionError, hasUndo, hasDateFilter } = state
   const { actions } = store
   const [choosingDates, setChoosingDates] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [editor, setEditor] = useState<{ original: WebTransaction | null }>()
   const [notice, setNotice] = useState("")
 
   useEffect(() => {
@@ -112,8 +119,13 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
     return () => clearTimeout(timer)
   }, [notice])
 
-  function closeForm(result: CreateResult) {
-    setCreating(false)
+  function openForm(original: WebTransaction | null) {
+    setNotice("")
+    setEditor({ original })
+  }
+
+  function closeForm(result: TransactionFormResult) {
+    setEditor(undefined)
     if (result === "saved") setNotice("Transaction saved")
     if (result === "outside") setNotice("Transaction saved. It is outside the selected date range.")
   }
@@ -128,10 +140,7 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
       <section className="hero">
         <h1>Transactions</h1>
         <p>Review money moving between accounts.</p>
-        <button className="primary" aria-haspopup="dialog" disabled={!loaded} onClick={() => {
-          setNotice("")
-          setCreating(true)
-        }}>
+        <button className="primary" aria-haspopup="dialog" disabled={!loaded} onClick={() => openForm(null)}>
           <Plus size={18} />Add transaction
         </button>
         <img className="art" src="/wallet.svg" alt="" />
@@ -168,13 +177,11 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
             {hasDateFilter && <button className="secondary" onClick={clearDates}>Clear dates</button>}
           </div>
         )}
-        {loaded && loaded.count > 0 && <TransactionTable loaded={loaded} actions={actions} restoring={restoring} />}
+        {loaded && loaded.count > 0 && (
+          <TransactionTable loaded={loaded} actions={actions} restoring={restoring} onEdit={openForm} />
+        )}
       </section>
-      {creating && (
-        <Suspense fallback={<div className="notice" role="status">Opening transaction form…</div>}>
-          <CreateTransactionDialog store={store} onClose={closeForm} />
-        </Suspense>
-      )}
+      {editor && <TransactionFormDialog store={store} original={editor.original} onClose={closeForm} />}
       {choosingDates && <DateRangeDialog state={state} actions={actions} close={() => setChoosingDates(false)} />}
       {pendingDelete && <DeleteTransactionDialog transaction={pendingDelete} deleting={deleting} actions={actions} />}
       {hasUndo && (

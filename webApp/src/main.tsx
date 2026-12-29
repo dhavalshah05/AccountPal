@@ -1,13 +1,14 @@
-import { StrictMode, useEffect, useState } from "react"
+import { lazy, StrictMode, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { ArrowLeftRight, Wallet } from "lucide-react"
 import { createWebSession, type AccountsStore, type TransactionsStore } from "./kotlin"
 import { AccountsPage } from "./AccountsPage"
-import { TransactionsPage } from "./TransactionsPage"
 import { DemoControls } from "./DemoControls"
 import "@fontsource-variable/dm-sans"
 import "./styles.css"
 import "./transactions.css"
+
+const TransactionsPage = lazy(() => import("./TransactionsPage"))
 
 export type Scenario = "sample" | "empty" | "error"
 type Stores = { accounts: AccountsStore, transactions: TransactionsStore }
@@ -66,7 +67,9 @@ function App() {
           <DemoControls store={stores[page]} item={transactions ? "transaction" : "account"} restart={restart} />
         </div>
       </header>
-      {transactions ? <TransactionsPage store={stores.transactions} /> : <AccountsPage store={stores.accounts} />}
+      <Suspense fallback={<div className="message" role="status">Loading transactions…</div>}>
+        {transactions ? <TransactionsPage store={stores.transactions} /> : <AccountsPage store={stores.accounts} />}
+      </Suspense>
     </>
   )
 }

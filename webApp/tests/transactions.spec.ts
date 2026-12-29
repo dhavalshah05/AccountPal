@@ -119,11 +119,12 @@ test("retry and refresh keep the filtered list, and session resets replace it", 
   await expect(page.getByText("8 transactions")).toBeVisible()
 })
 
-test("date range and delete controls fit a narrow phone", async ({ page }) => {
+test("date range, edit and delete controls fit a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await applyDates(page, "2026-12-01", "2026-12-11")
   await expect(page.getByText("6 transactions")).toBeVisible()
   await expect(page.getByText("Metro card")).toBeVisible()
+  await expect(page.getByRole("button", { name: /Edit .*Metro card/ })).toBeInViewport()
   await expect(page.getByRole("button", { name: /Delete .*Metro card/ })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
