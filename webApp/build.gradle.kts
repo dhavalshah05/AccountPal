@@ -20,9 +20,12 @@ kotlin {
     }
 
     sourceSets {
-        jsTest.dependencies {
-            implementation(kotlin("test"))
-            implementation(libs.kotlinx.coroutines.test)
+        jsTest {
+            kotlin.srcDir(rootProject.file("implementation/src/commonTest/fixtures"))
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+            }
         }
         jsMain.dependencies {
             implementation(project(":feature:accounts"))

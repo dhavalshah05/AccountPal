@@ -1,6 +1,8 @@
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
+import dev.cwd.accountpal.api.accounts.AccountsRepository
+import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.implementation.accounts.FakeAccountsRepository
 import dev.cwd.accountpal.implementation.database.InMemoryDatabase
 import dev.cwd.accountpal.implementation.transactions.FakeTransactionsRepository
@@ -10,8 +12,8 @@ internal class SampleTransactionsSession(
     failFirstLoad: Boolean = false,
 ) {
     private val database = InMemoryDatabase(if (startEmpty) emptyList() else sampleAccounts)
-    val accountsRepository = SampleAccountsRepository(FakeAccountsRepository(database), failFirstLoad)
-    val transactionsRepository = FakeTransactionsRepository(database)
+    val accountsRepository: AccountsRepository = SampleAccountsRepository(FakeAccountsRepository(database), failFirstLoad)
+    val transactionsRepository: TransactionsRepository = FakeTransactionsRepository(database)
 
     fun createTransactionsStore(): TransactionsStore = createTransactionsStore(transactionsRepository, accountsRepository)
 }

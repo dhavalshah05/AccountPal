@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.withLock
 
-class FakeAccountsRepository(private val database: InMemoryDatabase) : AccountsRepository {
+internal class FakeAccountsRepository(private val database: InMemoryDatabase) : AccountsRepository {
     private val mutableAccountChanges = MutableSharedFlow<Unit>()
     override val accountChanges = mutableAccountChanges.asSharedFlow()
 

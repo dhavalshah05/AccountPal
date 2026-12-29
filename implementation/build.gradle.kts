@@ -45,10 +45,13 @@ kotlin {
         jsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
-        commonTest.dependencies {
-            implementation(kotlin("test"))
-            implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
+        commonTest {
+            kotlin.srcDir("src/commonTest/fixtures")
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.ktor.client.mock)
+            }
         }
     }
 }

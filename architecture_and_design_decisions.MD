@@ -45,9 +45,13 @@ The [Vite proxy](webApp/vite.config.ts) preserves the browser's Host header so S
 
 ## Data access
 
-Inject repositories through the shared contracts. The Web app uses the same Ktor client for authentication, Accounts and Transactions. Transaction forms load account choices from the same Accounts repository as the listing. Keep in-memory data in tests. A failed request never falls back to sample data.
+Inject repositories through the shared contracts. The Web app uses the same Ktor client for authentication, Accounts and Transactions. Transaction forms load account choices from the same Accounts repository as the listing. A failed request never falls back to sample data.
 
 Keep the full original transaction in Kotlin for edit and delete requests. Send amounts as integer paisa and preserve the server's exact deletion timestamp for Undo.
+
+## Test fixtures
+
+Keep the fake repositories, `InMemoryDatabase` and `TransactionRecord` in [the shared test fixtures](implementation/src/commonTest/fixtures). Only `implementation:commonTest` and `webApp:jsTest` compile these sources. Give each test a fresh database and share it between the two repositories when testing account and transaction interactions.
 
 ## DTO mapping
 

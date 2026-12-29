@@ -11,7 +11,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 
 class SampleTransactionsSessionTest {
@@ -40,6 +46,39 @@ class SampleTransactionsSessionTest {
         val empty = reset.transactionsRepository.getTransactions()
         assertTrue(assertIs<RepositoryResult.Success<List<Transaction>>>(empty).data.isEmpty())
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun savingThroughTheFormRefreshesOnlyTheListingInTheSameSession() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val listing = SampleTransactionsSession().createTransactionsStore()
+        val otherListing = SampleTransactionsSession().createTransactionsStore()
+        val form = listing.actions.createTransactionStore()
+        try {
+            advanceUntilIdle()
+            assertEquals(0, transactionCount(listing))
+            form.actions.onAmountChanged("10.50")
+            form.actions.onDateChanged(date.toString())
+            form.actions.onCreditAccountSelected("1")
+            form.actions.onDebitAccountSelected("2")
+            form.actions.save()
+            advanceUntilIdle()
+
+            assertEquals(WebTransactionFormStatus.SAVED, form.getSnapshot().status)
+            assertEquals(1, transactionCount(listing))
+            otherListing.actions.refresh()
+            advanceUntilIdle()
+            assertEquals(0, transactionCount(otherListing))
+        } finally {
+            form.close()
+            listing.close()
+            otherListing.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun transactionCount(store: TransactionsStore): Int =
+        assertIs<WebTransactionsContent.Loaded>(store.getSnapshot().content).count
 
     @Test
     fun transactionValidationDoesNotConsumeTheSimulatedAccountLoadFailure() = runTest {

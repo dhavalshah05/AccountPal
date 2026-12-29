@@ -8,7 +8,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.sync.Mutex
 
 /** One user's data. Both repositories hold the same mutex while reading or writing it. */
-class InMemoryDatabase(
+internal class InMemoryDatabase(
     initialAccounts: List<Account> = emptyList(),
     private val clock: Clock = Clock.System,
 ) {
