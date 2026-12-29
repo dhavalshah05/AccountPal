@@ -12,7 +12,8 @@
     "@fontsource-variable/dm-sans": "^5.2.0",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",

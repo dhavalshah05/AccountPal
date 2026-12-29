@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react"
 import { ChevronDown, FlaskConical } from "lucide-react"
 import type { AccountsStore, TransactionsStore } from "./kotlin"
-import type { Scenario } from "./main"
+
+export type Scenario = "sample" | "empty" | "error"
 
 export function DemoControls({ store, item, restart }: {
   store: AccountsStore | TransactionsStore

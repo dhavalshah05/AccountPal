@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./signedIn"
 
 async function openForm(page: Page, edit?: RegExp) {
   await page.getByRole("button", { name: edit ?? "Add transaction" }).click()
