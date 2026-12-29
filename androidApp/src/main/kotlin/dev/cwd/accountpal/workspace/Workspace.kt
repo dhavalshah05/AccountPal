@@ -28,6 +28,8 @@ import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthScreenState
 import dev.cwd.accountpal.navigation.Destination
 import dev.cwd.accountpal.navigation.MainTab
+import dev.cwd.accountpal.ui.accounts.AccountFormRoute
+import dev.cwd.accountpal.ui.accounts.AccountsRoute
 import dev.cwd.accountpal.ui.auth.message
 import dev.cwd.accountpal.ui.profile.ProfileScreen
 import dev.cwd.accountpal.ui.theme.Appearance
@@ -48,7 +50,6 @@ internal fun Workspace(
     dismissError: () -> Unit,
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
-    otherTab: @Composable (MainTab) -> Unit,
 ) {
     // This owner outlives tab switches, but never a sign-out.
     val owner = rememberViewModelStoreOwner()
@@ -88,14 +89,24 @@ internal fun Workspace(
                                     messages.currentSnackbarData?.dismiss()
                                     model.openTransactionForm(mode, range)
                                 }
-                                else -> otherTab(tab)
+                                MainTab.ACCOUNTS -> AccountsRoute(accounts) { original ->
+                                    messages.currentSnackbarData?.dismiss()
+                                    model.openAccountForm(original)
+                                }
+                                MainTab.OVERVIEW, MainTab.BALANCES -> TabPlaceholder(tab)
                             }
                         }
                     }
                     entry<Destination.TransactionForm> { form ->
                         TransactionFormRoute(form.mode, accounts, transactions) { savedDate ->
-                            val closed = model.closeTransactionForm(form)
+                            val closed = model.closeForm(form)
                             if (closed && savedDate != null) notifyUser(saveMessage(savedDate, form.range))
+                        }
+                    }
+                    entry<Destination.AccountForm> { form ->
+                        AccountFormRoute(form.original, accounts) { saved ->
+                            val closed = model.closeForm(form)
+                            if (closed && saved) notifyUser("Account saved")
                         }
                     }
                     entry<Destination.Profile> {

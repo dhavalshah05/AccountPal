@@ -39,9 +39,9 @@ class TransactionNavigationTest {
         model.openProfile()
         model.back()
         assertEquals(listOf(Destination.Tabs, form), model.backStack)
-        model.closeTransactionForm(form)
+        model.closeForm(form)
         model.openTransactionForm(create, range)
-        model.closeTransactionForm(form)
+        model.closeForm(form)
         assertIs<Destination.TransactionForm>(model.backStack.last())
     }
 
@@ -57,7 +57,7 @@ class TransactionNavigationTest {
         val form = assertIs<Destination.TransactionForm>(model.backStack.last())
         assertSame(original, assertIs<TransactionFormMode.Edit>(form.mode).original)
         assertEquals(range, form.range)
-        model.closeTransactionForm(form)
+        model.closeForm(form)
         assertEquals(listOf<Destination>(Destination.Tabs), model.backStack)
     }
 

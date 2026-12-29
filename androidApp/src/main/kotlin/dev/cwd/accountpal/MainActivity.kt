@@ -16,13 +16,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthViewModel
-import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.auth.AuthScreen
 import dev.cwd.accountpal.ui.auth.GoogleResult
 import dev.cwd.accountpal.ui.auth.GoogleSignInClient
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
 import dev.cwd.accountpal.ui.theme.Appearance
-import dev.cwd.accountpal.workspace.TabPlaceholder
 import dev.cwd.accountpal.workspace.Workspace
 
 class MainActivity : ComponentActivity() {
@@ -56,7 +54,6 @@ internal fun ComponentActivity.AccountPalApp(
     requestToken: suspend () -> GoogleResult,
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
-    otherTab: @Composable (MainTab) -> Unit = { TabPlaceholder(it) },
 ) {
     val appearance = remember { Appearance(applicationContext) }
     val dark = appearance.selected.useDarkTheme(isSystemInDarkTheme())
@@ -66,7 +63,7 @@ internal fun ComponentActivity.AccountPalApp(
     }
     AccountPalTheme(dark) {
         AuthScreen(auth, requestToken) { user, state ->
-            Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions, otherTab)
+            Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions)
         }
     }
 }

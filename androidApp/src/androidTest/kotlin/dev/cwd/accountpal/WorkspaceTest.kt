@@ -5,13 +5,6 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -24,12 +17,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.cwd.accountpal.api.accounts.Account
-import dev.cwd.accountpal.api.accounts.AccountsRepository
-import dev.cwd.accountpal.api.accounts.CreateAccount
-import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.auth.AuthRepository
 import dev.cwd.accountpal.api.auth.AuthState
 import dev.cwd.accountpal.api.auth.GoogleSignInRepository
@@ -37,18 +27,13 @@ import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
-import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.formatting.label
-import dev.cwd.accountpal.workspace.TabPlaceholder
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -60,7 +45,6 @@ class WorkspaceTest {
     private val session = TestSession(user)
     private val accounts = TestAccounts()
     private val transactions = TestTransactions()
-    private lateinit var accountModel: AccountsViewModel
     private val preferences get() = ui.activity.getSharedPreferences("appearance", Context.MODE_PRIVATE)
     private var previous: String? = null
 
@@ -75,26 +59,14 @@ class WorkspaceTest {
         preferences.edit().putString("theme", previous).commit()
     }
 
-    private fun show(testAccounts: Boolean = false) {
+    private fun show() {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions) { tab ->
-                    if (testAccounts && tab == MainTab.ACCOUNTS) TestAccountsTab() else TabPlaceholder(tab)
-                }
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions)
             }
         }
         ui.waitForIdle()
-    }
-
-    @Composable
-    private fun TestAccountsTab() {
-        accountModel = viewModel { AccountsViewModel(accounts) }
-        var label by rememberSaveable { mutableStateOf("Search") }
-        TextButton(onClick = {
-            accountModel.onSearchQueryChanged("Bank")
-            label = "Searching"
-        }) { Text(label) }
     }
 
     private fun tab(label: String) = ui.onNode(hasText(label) and hasClickAction())
@@ -126,11 +98,12 @@ class WorkspaceTest {
         for (destination in MainTab.entries) {
             tab(destination.label).performClick()
             tab(destination.label).assertIsSelected()
-            if (destination == MainTab.TRANSACTIONS) {
-                ui.onNodeWithText("Weekly shopping").assertIsDisplayed()
-            } else {
-                ui.onNodeWithText(destination.description).assertIsDisplayed()
+            val expected = when (destination) {
+                MainTab.TRANSACTIONS -> "Weekly shopping"
+                MainTab.ACCOUNTS -> "Search accounts"
+                else -> destination.description
             }
+            ui.onNodeWithText(expected).assertIsDisplayed()
         }
         openProfile()
         tab("Accounts").assertDoesNotExist()
@@ -229,30 +202,31 @@ class WorkspaceTest {
 
     @Test
     fun tabViewModelAndUiStateSurviveProfileSwitchesAndRecreation() {
-        show(testAccounts = true)
+        show()
         assertEquals(0, accounts.loads)
         tab("Accounts").performClick()
-        ui.onNodeWithText("Search").performClick()
-        val original = accountModel
+        ui.onNodeWithText("Search accounts").performTextReplacement("Bank")
+        ui.onNodeWithText("No matching accounts.").assertIsDisplayed()
         tab("Overview").performClick()
         openProfile()
         ui.activityRule.scenario.recreate()
-        show(testAccounts = true)
+        show()
         ui.onNodeWithText("Profile").assertIsDisplayed()
         back()
         tab("Overview").assertIsSelected()
         tab("Accounts").performClick()
-        ui.onNodeWithText("Searching").assertIsDisplayed()
-        assertSame(original, accountModel)
-        assertEquals("Bank", accountModel.state.value.searchQuery)
+        ui.onNodeWithText("Bank").assertIsDisplayed()
+        ui.onNodeWithText("No matching accounts.").assertIsDisplayed()
+        assertEquals(1, accounts.accountChanges.subscriptionCount.value)
         assertEquals(1, accounts.loads)
     }
 
     @Test
     fun expiryClearsTabModelsAndStartsANewWorkspace() {
-        show(testAccounts = true)
+        show()
         tab("Accounts").performClick()
-        ui.waitUntil { accounts.accountChanges.subscriptionCount.value == 1 }
+        ui.onNodeWithText("All 0").assertIsDisplayed()
+        assertEquals(1, accounts.accountChanges.subscriptionCount.value)
         openProfile()
         ui.runOnIdle { session.authState.value = AuthState.SignedOut }
         ui.onNodeWithContentDescription("Sign in with Google").assertIsDisplayed()
@@ -260,7 +234,8 @@ class WorkspaceTest {
         ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
         tab("Transactions").assertIsSelected()
         tab("Accounts").performClick()
-        ui.waitUntil { accounts.loads == 2 }
+        ui.onNodeWithText("All 0").assertIsDisplayed()
+        assertEquals(2, accounts.loads)
     }
 
     @Test
@@ -323,20 +298,4 @@ internal class TestSession(user: User) : AuthRepository, GoogleSignInRepository 
         authState.value = AuthState.SignedOut
         return RepositoryResult.Success(Unit)
     }
-}
-
-internal class TestAccounts : AccountsRepository {
-    override val accountChanges = MutableSharedFlow<Unit>()
-    var loads = 0
-    var rows = emptyList<Account>()
-    var loadGate: CompletableDeferred<Unit>? = null
-    var offline = false
-    override suspend fun getAccounts(): RepositoryResult<List<Account>, Nothing> {
-        loads++
-        loadGate?.await()
-        if (offline) return RepositoryResult.CommonFailure(CommonError.NETWORK_UNAVAILABLE)
-        return RepositoryResult.Success(rows)
-    }
-    override suspend fun createAccount(account: CreateAccount) = error("Unexpected create")
-    override suspend fun updateAccount(accountId: String, changes: UpdateAccount) = error("Unexpected update")
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
@@ -34,14 +35,19 @@ internal class WorkspaceViewModel : ViewModel() {
         destinations.add(Destination.TransactionForm(mode, range))
     }
 
-    fun closeTransactionForm(form: Destination.TransactionForm): Boolean {
+    fun openAccountForm(original: Account?) {
+        if (destinations.last() != Destination.Tabs || selectedTab != MainTab.ACCOUNTS) return
+        destinations.add(Destination.AccountForm(original))
+    }
+
+    fun closeForm(form: Destination.Form): Boolean {
         if (destinations.last() != form) return false
         destinations.removeAt(destinations.lastIndex)
         return true
     }
 
     fun back() {
-        if (destinations.last() is Destination.TransactionForm) return
+        if (destinations.last() is Destination.Form) return
         if (destinations.size > 1) {
             destinations.removeAt(destinations.lastIndex)
         } else {

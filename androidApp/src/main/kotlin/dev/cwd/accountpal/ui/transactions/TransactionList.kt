@@ -37,6 +37,7 @@ import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionGroup
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
+import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.formatting.label
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +73,7 @@ private fun LazyListScope.transactionContent(
 ) {
     when (val content = state.content) {
         TransactionsContent.Loading -> item { Loading() }
-        is TransactionsContent.Error -> item { TransactionErrorBanner(content.error, onRetry = onRefresh) }
+        is TransactionsContent.Error -> item { ErrorBanner(content.error.message(), onRetry = onRefresh) }
         is TransactionsContent.Loaded -> {
             if (content.groups.isEmpty()) item { EmptyList(state.hasDateFilter, onClear) }
             val enabled = state.deletion == TransactionDeletionState.Idle

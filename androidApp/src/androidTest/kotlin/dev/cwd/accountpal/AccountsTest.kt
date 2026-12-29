@@ -1,0 +1,328 @@
+package dev.cwd.accountpal
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
+import dev.cwd.accountpal.api.accounts.AccountUsage
+import dev.cwd.accountpal.api.accounts.UpdateAccount
+import dev.cwd.accountpal.api.auth.AuthState
+import dev.cwd.accountpal.api.auth.User
+import dev.cwd.accountpal.feature.auth.AuthViewModel
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class AccountsTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val user = User("123", "test@example.com")
+    private val session = TestSession(user)
+    private val bank = Account("1", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT)
+    private val food = Account("2", "Groceries", AccountType.EXPENSE, false, AccountUsage.DEBIT_ONLY)
+    private val accounts = TestAccounts().apply { rows = listOf(food, bank) }
+    private val transactions = TestTransactions()
+    private val offline = "Check your internet connection and try again."
+
+    private fun show() {
+        ui.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                val auth = viewModel { AuthViewModel(session, session) {} }
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions)
+            }
+        }
+        ui.waitForIdle()
+    }
+
+    private fun text(label: String) = ui.onNodeWithText(label)
+    private fun tap(label: String) = text(label).performScrollTo().performClick()
+    private fun name(value: String) = text("Account name").performScrollTo().performTextReplacement(value)
+    private fun search(value: String) = text("Search accounts").performTextReplacement(value)
+    private fun icon(label: String) = ui.onNodeWithContentDescription(label)
+    private fun tab(label: String) = ui.onNode(hasText(label) and hasClickAction()).performClick()
+
+    private fun openAccounts() {
+        show()
+        tab("Accounts")
+        text("Search accounts").assertIsDisplayed()
+    }
+
+    private fun newAccount() {
+        text("+ Add account").performClick()
+        text("New account").assertIsDisplayed()
+        text("Overview").assertDoesNotExist()
+    }
+
+    private fun editBank() {
+        icon("Edit HDFC Bank").performClick()
+        text("Edit account").assertIsDisplayed()
+    }
+
+    private fun choose(field: String, value: String) {
+        tap(field)
+        text(value).performClick()
+    }
+
+    private fun back() {
+        ui.waitForIdle()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+    }
+
+    @Test
+    fun filtersShowCountsAndSearchIncludesDisabledAccounts() {
+        openAccounts()
+        text("All 2").assertIsSelected()
+        text("Expense · Debit only").assertIsDisplayed()
+        text("Asset · Credit & debit").assertIsDisplayed()
+        text("Enabled 1").performClick()
+        text("Groceries").assertDoesNotExist()
+        search("  GrOC ")
+        text("1 account").assertIsDisplayed()
+        text("Disabled").assertIsDisplayed()
+        text("Groceries").assertIsDisplayed()
+        text("Enabled 1").assertDoesNotExist()
+        search("missing")
+        text("No matching accounts.").assertIsDisplayed()
+        icon("Clear search").performClick()
+        text("Enabled 1").assertIsSelected()
+        text("Disabled 1").performClick()
+        text("HDFC Bank").assertDoesNotExist()
+        text("Groceries").assertIsDisplayed()
+        assertEquals(1, accounts.loads)
+    }
+
+    @Test
+    fun initialErrorRetryAndRefreshFailureKeepRowsAndFilters() {
+        val gate = CompletableDeferred<Unit>()
+        accounts.loadGate = gate
+        accounts.offline = true
+        openAccounts()
+        ui.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        ui.runOnIdle { gate.complete(Unit) }
+        text(offline).assertIsDisplayed()
+        accounts.offline = false
+        text("Retry").performClick()
+        text("Enabled 1").performClick()
+        accounts.offline = true
+        ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        text(offline).assertIsDisplayed()
+        text("HDFC Bank").assertIsDisplayed()
+        text("Dismiss").performClick()
+        text(offline).assertDoesNotExist()
+        text("Enabled 1").assertIsSelected()
+        assertEquals(3, accounts.loads)
+    }
+
+    @Test
+    fun createRequiresTypeAndNameAndRejectsDuplicatesEvenWhenDisabled() {
+        openAccounts()
+        newAccount()
+        text("Enabled").assertIsOn()
+        text("Credit & debit").assertIsDisplayed()
+        tap("Save account")
+        text("Choose an account type.").assertIsDisplayed()
+        choose("Account type", "Expense")
+        name("   ")
+        tap("Save account")
+        text("Enter an account name.").assertIsDisplayed()
+        assertEquals(0, accounts.created.size)
+        name("groCERies")
+        tap("Save account")
+        text("An account with this name already exists.").assertIsDisplayed()
+        name("  Rent  ")
+        choose("Allowed for", "Debit only")
+        tap("Enabled")
+        text("Enabled").assertIsOff()
+        tap("Save account")
+        text("Account saved").assertIsDisplayed()
+        text("Rent").assertIsDisplayed()
+        text("Disabled 2").assertIsDisplayed()
+        assertEquals(Account("new-2", "Rent", AccountType.EXPENSE, false, AccountUsage.DEBIT_ONLY), accounts.rows.last())
+        assertEquals(2, accounts.loads)
+        newAccount()
+        text("Choose type").assertIsDisplayed()
+        text("Rent").assertDoesNotExist()
+        text("Enabled").assertIsOn()
+    }
+
+    @Test
+    fun editRequiresConfirmationOnlyForTypeChanges() {
+        openAccounts()
+        editBank()
+        text("HDFC Bank").assertIsDisplayed()
+        text("Asset").assertIsDisplayed()
+        text("Save account").assertIsNotEnabled()
+        choose("Account type", "Liability")
+        choose("Allowed for", "Credit only")
+        tap("Enabled")
+        tap("Save account")
+        text("Change account type?").assertIsDisplayed()
+        ui.onNodeWithText("Change HDFC Bank from Asset to Liability?", substring = true).assertIsDisplayed()
+        text("Cancel").performClick()
+        assertEquals(0, accounts.updates.size)
+        text("Liability").assertIsDisplayed()
+        tap("Save account")
+        text("Confirm change").performClick()
+        text("Account saved").assertIsDisplayed()
+        text("Liability · Credit only").assertIsDisplayed()
+        text("Disabled 2").assertIsDisplayed()
+        val change = UpdateAccount(AccountType.LIABILITY, AccountType.ASSET, false, AccountUsage.CREDIT_ONLY)
+        assertEquals(listOf(bank.id to change), accounts.updates)
+        assertEquals(2, accounts.loads)
+        editBank()
+        tap("Enabled")
+        tap("Save account")
+        text("Enabled 1").assertIsDisplayed()
+        assertEquals(2, accounts.updates.size)
+        assertEquals(3, accounts.loads)
+    }
+
+    @Test
+    fun staleTypeClosesTheEditorAndShowsLatestAccount() {
+        openAccounts()
+        editBank()
+        tap("Enabled")
+        accounts.rows = listOf(bank.copy(accountType = AccountType.EQUITY))
+        tap("Save account")
+        text("Account has changed").assertIsDisplayed()
+        text("Close").performClick()
+        text("Equity · Credit & debit").assertIsDisplayed()
+        assertEquals(2, accounts.loads)
+        editBank()
+        text("Equity").assertIsDisplayed()
+        text("Enabled").assertIsOn()
+    }
+
+    @Test
+    fun missingAccountCannotBeOverwritten() {
+        openAccounts()
+        editBank()
+        tap("Enabled")
+        accounts.rows = emptyList()
+        tap("Save account")
+        text("Account unavailable").assertIsDisplayed()
+        text("Close").performClick()
+        text("Create your first account to start a ledger.").assertIsDisplayed()
+        text("Account saved").assertDoesNotExist()
+    }
+
+    @Test
+    fun dirtyFormsPromptOnBackAndKeepDraftAcrossRecreation() {
+        openAccounts()
+        newAccount()
+        back()
+        text("+ Add account").assertIsDisplayed()
+        newAccount()
+        name("Bonus")
+        choose("Account type", "Income")
+        ui.activityRule.scenario.recreate()
+        show()
+        text("Bonus").assertIsDisplayed()
+        text("Income").assertIsDisplayed()
+        back()
+        text("Keep editing").performClick()
+        text("Bonus").assertIsDisplayed()
+        icon("Back").performClick()
+        text("Discard").performClick()
+        editBank()
+        tap("Enabled")
+        back()
+        text("Discard").performClick()
+        text("Enabled 1").assertIsDisplayed()
+        assertEquals(1, accounts.loads)
+        assertEquals(0, accounts.created.size)
+        assertEquals(0, accounts.updates.size)
+    }
+
+    @Test
+    fun createCanRetryAndLocksTheFormDuringSave() {
+        openAccounts()
+        newAccount()
+        name("Salary")
+        choose("Account type", "Income")
+        accounts.offline = true
+        tap("Save account")
+        text(offline).performScrollTo().assertIsDisplayed()
+        text("Salary").assertIsDisplayed()
+        accounts.offline = false
+        val saving = CompletableDeferred<Unit>()
+        accounts.saveGate = saving
+        tap("Save account")
+        text("Saving…").assertIsNotEnabled()
+        icon("Back").assertIsNotEnabled()
+        text("Account name").assertIsNotEnabled()
+        back()
+        text("Saving…").assertIsDisplayed()
+        ui.runOnIdle { saving.complete(Unit) }
+        text("Salary").assertIsDisplayed()
+        assertEquals(2, accounts.created.size)
+        assertEquals(accounts.created.first(), accounts.created.last())
+        assertEquals(2, accounts.loads)
+    }
+
+    @Test
+    fun listRetainsItsFilterAfterEditAndSearchAcrossTabs() {
+        openAccounts()
+        text("Enabled 1").performClick()
+        editBank()
+        tap("Enabled")
+        tap("Save account")
+        text("Enabled 0").assertIsSelected()
+        text("No enabled accounts.").assertIsDisplayed()
+        search("HDFC")
+        text("HDFC Bank").assertIsDisplayed()
+        tab("Transactions")
+        tab("Accounts")
+        text("HDFC Bank").assertIsDisplayed()
+        icon("Clear search").performClick()
+        text("Enabled 0").assertIsSelected()
+        assertEquals(2, accounts.loads)
+    }
+
+    @Test
+    fun signOutDropsAnyUnsavedAccount() {
+        openAccounts()
+        newAccount()
+        name("Private account")
+        ui.runOnIdle { session.authState.value = AuthState.SignedOut }
+        icon("Sign in with Google").assertIsDisplayed()
+        ui.waitUntil { accounts.accountChanges.subscriptionCount.value == 0 }
+        ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
+        tab("Accounts")
+        newAccount()
+        text("Private account").assertDoesNotExist()
+    }
+
+    @Test
+    fun scrollingIsRetainedAfterReturningFromEdit() {
+        accounts.rows = (1..30).map { bank.copy(id = "$it", name = "Account $it") }
+        openAccounts()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(16)
+        icon("Edit Account 15").performClick()
+        text("Edit account").assertIsDisplayed()
+        back()
+        text("Account 15").assertIsDisplayed()
+        assertEquals(1, accounts.loads)
+    }
+}
