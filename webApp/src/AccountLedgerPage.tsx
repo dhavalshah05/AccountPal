@@ -1,8 +1,9 @@
 import { useState } from "react"
 import { ArrowLeft, CalendarDays, LoaderCircle, ReceiptText, RefreshCw, WifiOff, X } from "lucide-react"
 import {
-  WebLedgerContent, type AccountLedgerStore, type WebLedgerDateGroup, type WebLedgerError,
+  WebLedgerContent, type WebLedgerDateGroup, type WebLedgerError,
 } from "./kotlin"
+import type { LedgerRoute } from "./ledgerNavigation"
 import { useScreenState } from "./useScreenState"
 import { DateRangeDialog } from "./DateRangeDialog"
 import { LedgerSummary } from "./LedgerSummary"
@@ -45,18 +46,17 @@ function LedgerDay({ group }: { group: WebLedgerDateGroup }) {
   )
 }
 
-export default function AccountLedgerPage({ store }: { store: AccountLedgerStore }) {
+export default function AccountLedgerPage({ store, back, label }: LedgerRoute) {
   const state = useScreenState(store)
   const { content, canFilterTotals } = state
   const { actions } = store
   const [choosingDates, setChoosingDates] = useState(false)
   const loaded = content instanceof WebLedgerContent.Loaded ? content : null
   const busy = content === WebLedgerContent.Loading || loaded?.isRefreshing
-  const origin = canFilterTotals ? "Accounts" : "Balances"
 
   return (
     <main className="wrap ledger">
-      <a className="ledger-back" href={"#" + origin.toLowerCase()}><ArrowLeft size={16} />Back to {origin}</a>
+      <a className="ledger-back" href={back}><ArrowLeft size={16} />Back to {label}</a>
       <section className="hero">
         <div className="ledger-title">
           <h1>{state.accountName}</h1>

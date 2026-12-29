@@ -31,6 +31,7 @@ kotlin {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.datetime)
+            implementation(libs.bignum)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

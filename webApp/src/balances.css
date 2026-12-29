@@ -6,17 +6,6 @@
   flex-wrap: wrap;
 }
 .balances .hero p { max-width: none; margin-bottom: 0; }
-.period-options {
-  display: flex;
-  background: #ffffffb3;
-  border: 1px solid white;
-  border-radius: 14px;
-  padding: 4px;
-  gap: 3px;
-}
-.period-options button { padding: 10px 16px; color: #545273; }
-.period-options button:hover { background: white; color: var(--violet); }
-.period-options [aria-pressed=true] { color: white; background: var(--violet); box-shadow: 0 2px 4px #39259626; }
 .balance-sort { display: flex; align-items: center; color: var(--muted); margin-left: auto; white-space: nowrap; }
 .balance-sort select { width: auto; cursor: pointer; }
 .balance-list { padding: 0; margin: 0; list-style: none; }
@@ -41,8 +30,6 @@
 }
 @media (max-width: 650px) {
   .balances .hero { padding: 18px 14px; gap: 15px; }
-  .period-options { width: 100%; }
-  .period-options button { flex: 1 0 auto; padding: 10px 3px; font-size: 13px; gap: 5px; }
   .balance-sort { margin: 0 auto 0 0; }
   .balance-list a { padding: 14px; gap: 10px; font-size: 14px; }
   .balance-list strong { font-size: 15px; }

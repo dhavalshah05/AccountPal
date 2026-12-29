@@ -238,15 +238,19 @@ header a {
   border-radius: 10px;
 }
 header a:hover, header a[aria-current] { color: #5638ca; background: #f1efff; }
-@media(max-width: 730px) {
+@media(max-width: 900px) {
   header .wrap { flex-wrap: wrap; padding-block: 12px; }
   header nav { order: 1; width: 100%; }
   header a { flex: 1; padding-inline: 5px; }
 }
-@media(max-width: 430px) {
+@media(max-width: 530px) {
   header nav { gap: 3px; }
   header a { padding-inline: 3px; font-size: 13px; gap: 4px; }
 }
-@media(max-width: 375px) {
-  header a svg { display: none; }
+@media(max-width: 430px) {
+  header a { flex-direction: column; padding: 6px 2px; font-size: 12px; }
+}
+@media(max-width: 350px) {
+  header nav { gap: 0; }
+  header a { font-size: 11px; }
 }

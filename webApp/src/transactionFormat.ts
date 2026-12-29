@@ -20,6 +20,10 @@ export function formatAmount(amount: string, compact = false) {
   return compact && fraction === "00" ? formatted : formatted + "." + fraction
 }
 
+export function signedAmount(amount: string) {
+  return amount.startsWith("-") ? "−" + formatAmount(amount.slice(1), true) : formatAmount(amount, true)
+}
+
 export function countLabel(count: number) {
   return count + (count === 1 ? " transaction" : " transactions")
 }

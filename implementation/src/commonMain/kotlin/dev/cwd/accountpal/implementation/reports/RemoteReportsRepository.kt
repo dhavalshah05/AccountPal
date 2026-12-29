@@ -5,8 +5,10 @@ import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountBalance
 import dev.cwd.accountpal.api.reports.AccountLedger
+import dev.cwd.accountpal.api.reports.FinancialSummary
 import dev.cwd.accountpal.api.reports.LedgerError
 import dev.cwd.accountpal.api.reports.LedgerHistory
+import dev.cwd.accountpal.api.reports.ReportError
 import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.implementation.networking.ApiClient
 import dev.cwd.accountpal.implementation.networking.ApiError
@@ -14,10 +16,23 @@ import dev.cwd.accountpal.implementation.networking.ApiResult
 import dev.cwd.accountpal.implementation.networking.toCommonError
 import dev.cwd.accountpal.implementation.reports.dto.AccountBalanceDto
 import dev.cwd.accountpal.implementation.reports.dto.AccountLedgerDto
+import dev.cwd.accountpal.implementation.reports.dto.FinancialSummaryDto
 import dev.cwd.accountpal.implementation.reports.dto.toDomain
 import kotlinx.datetime.LocalDate
 
 internal class RemoteReportsRepository(private val apiClient: ApiClient) : ReportsRepository {
+    override suspend fun getFinancialSummary(range: DateRange): RepositoryResult<FinancialSummary, ReportError> {
+        if (!range.isValid()) return RepositoryResult.Failure(ReportError.INVALID_DATE_RANGE)
+        val query = mapOf("start" to range.start?.toString(), "end" to range.end?.toString())
+        return when (val result = apiClient.get<FinancialSummaryDto>("summary", query)) {
+            is ApiResult.Success -> {
+                val summary = result.data.toDomain() ?: return RepositoryResult.CommonFailure(CommonError.UNKNOWN)
+                RepositoryResult.Success(summary)
+            }
+            is ApiResult.Failure -> RepositoryResult.CommonFailure(result.error.toCommonError())
+        }
+    }
+
     override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
         val query = mapOf("end" to end?.toString())
         return when (val result = apiClient.get<List<AccountBalanceDto>>("balances", query)) {

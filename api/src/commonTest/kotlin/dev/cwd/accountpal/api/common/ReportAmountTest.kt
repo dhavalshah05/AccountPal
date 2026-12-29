@@ -27,6 +27,20 @@ class ReportAmountTest {
     }
 
     @Test
+    fun signedArithmeticIsExactBeyondLongAndNormalizesZero() {
+        val max = ReportAmount.fromPaisa(Long.MAX_VALUE)
+        val beyond = max + amount("1")
+        assertEquals("9223372036854775808", beyond.paisa)
+        assertEquals(-beyond, ReportAmount.fromPaisa(Long.MIN_VALUE))
+        assertEquals("18446744073709551616", (beyond - -beyond).paisa)
+        assertEquals("0", (beyond + -beyond).paisa)
+        assertEquals("0", (-ReportAmount.ZERO).paisa)
+        assertTrue(-beyond < -max)
+        assertTrue(-max < ReportAmount.ZERO)
+        assertEquals("-0.05", (amount("5") - amount("10")).toRupeeDecimal())
+    }
+
+    @Test
     fun rejectsMalformedPaisa() {
         for (invalid in listOf("", "-", "+1", " 12", "12 ", "1.0", "--1", "1e2", "1,000", "₹50")) {
             assertNull(ReportAmount.parse(invalid), invalid)

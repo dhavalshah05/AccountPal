@@ -49,6 +49,8 @@ class AccountLedgerViewModelTest {
     private val requests = mutableListOf<Request>()
     private var load: suspend () -> RepositoryResult<AccountLedger, LedgerError> = { RepositoryResult.Success(ledger) }
     private val reports = object : ReportsRepository {
+        override suspend fun getFinancialSummary(range: DateRange) = error("Unexpected summary request")
+
         override suspend fun getBalances(end: LocalDate?) = error("Unexpected balances request")
 
         override suspend fun getAccountLedger(accountName: String, range: DateRange, history: LedgerHistory):

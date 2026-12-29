@@ -32,6 +32,21 @@ class WebWorkspace internal constructor(private val dependencies: AppDependencie
         return createLedgerStore(name, AccountLedgerMode.Report(range), dependencies.reportsRepository, totalsRange)
     }
 
+    fun createOverviewStore(): OverviewStore = createOverviewStore(
+        dependencies.reportsRepository,
+        dependencies.accountsRepository,
+        dependencies.transactionsRepository,
+        reportPeriods,
+    )
+
+    fun useCurrentMonth() = reportPeriods.selectThisMonth()
+
+    fun restoreReportPeriod(start: String, end: String) {
+        val range = parseDateRange(start, end) ?: return
+        if (range.start == null && range.end == null) reportPeriods.selectLifetime()
+        else reportPeriods.applyCustomRange(range.start ?: return, range.end ?: return)
+    }
+
     fun createAccountsStore(): AccountsStore = createAccountsStore(dependencies.accountsRepository)
 
     fun createTransactionsStore(): TransactionsStore =

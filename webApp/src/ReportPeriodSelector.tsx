@@ -2,6 +2,7 @@ import { useState } from "react"
 import { CalendarDays } from "lucide-react"
 import { WebReportPeriodKind, type WebReportPeriod } from "./kotlin"
 import { DateRangeDialog } from "./DateRangeDialog"
+import "./reportPeriod.css"
 
 type PeriodActions = {
   selectThisMonth(): void

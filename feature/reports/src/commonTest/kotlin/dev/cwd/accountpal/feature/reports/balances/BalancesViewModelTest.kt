@@ -52,6 +52,8 @@ class BalancesViewModelTest {
 
     private var load: suspend () -> RepositoryResult<List<AccountBalance>, Nothing> = { RepositoryResult.Success(rows) }
     private val reports = object : ReportsRepository {
+        override suspend fun getFinancialSummary(range: DateRange) = error("Unexpected summary request")
+
         override suspend fun getAccountLedger(
             accountName: String,
             range: DateRange,
