@@ -10,6 +10,9 @@ class WebApp {
 
     fun createAccountsStore(): AccountsStore = createAccountsStore(dependencies.accountsRepository)
 
+    fun createTransactionsStore(): TransactionsStore =
+        createTransactionsStore(dependencies.transactionsRepository, dependencies.accountsRepository)
+
     fun close() {
         auth.close()
         dependencies.close()

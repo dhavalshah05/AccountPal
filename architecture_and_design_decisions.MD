@@ -45,9 +45,9 @@ The [Vite proxy](webApp/vite.config.ts) preserves the browser's Host header so S
 
 ## Data access
 
-Inject repositories through the shared contracts. The Web app uses the same Ktor client for authentication and Accounts. Listing, creating and editing accounts use Spring’s mobile endpoints. A failed request never falls back to sample data.
+Inject repositories through the shared contracts. The Web app uses the same Ktor client for authentication, Accounts and Transactions. Transaction forms load account choices from the same Accounts repository as the listing. Keep in-memory data in tests. A failed request never falls back to sample data.
 
-Until Transactions uses Spring, keep its sample transactions and account picker together in a separate in-memory database. Changes there last until reload or sign-out.
+Keep the full original transaction in Kotlin for edit and delete requests. Send amounts as integer paisa and preserve the server's exact deletion timestamp for Undo.
 
 ## DTO mapping
 

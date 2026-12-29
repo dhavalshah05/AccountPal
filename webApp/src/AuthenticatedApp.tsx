@@ -1,70 +1,56 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { ArrowLeftRight, Wallet } from "lucide-react"
-import {
-  createSampleTransactionsSession, type AccountsStore, type AuthSnapshot, type TransactionsStore, type WebApp,
-} from "./kotlin"
+import type { AccountsStore, AuthSnapshot, TransactionsStore, WebApp } from "./kotlin"
 import { AccountsPage } from "./AccountsPage"
-import { DemoControls, type Scenario } from "./DemoControls"
 import { LogoutButton } from "./LogoutButton"
 
 const TransactionsPage = lazy(() => import("./TransactionsPage"))
 
-function currentPage(): "accounts" | "transactions" {
-  return location.hash === "#transactions" ? "transactions" : "accounts"
-}
+type Page =
+  | { name: "accounts", store: AccountsStore }
+  | { name: "transactions", store: TransactionsStore }
 
 export function AuthenticatedApp({ user, app }: {
   user: AuthSnapshot.SignedIn
   app: WebApp
 }) {
-  const [page, setPage] = useState(currentPage)
-  const [demo, setDemo] = useState({ scenario: "sample" as Scenario })
-  const [accounts, setAccounts] = useState<AccountsStore>()
-  const [sample, setSample] = useState<TransactionsStore>()
+  const [page, setPage] = useState<Page>()
 
   useEffect(() => {
-    const navigate = () => setPage(currentPage())
+    let accountsStore: AccountsStore | undefined
+    let transactionsStore: TransactionsStore | undefined
+
+    function navigate() {
+      if (location.hash === "#transactions") {
+        transactionsStore ??= app.createTransactionsStore()
+        setPage({ name: "transactions", store: transactionsStore })
+      } else {
+        accountsStore ??= app.createAccountsStore()
+        setPage({ name: "accounts", store: accountsStore })
+      }
+    }
+
+    navigate()
     window.addEventListener("hashchange", navigate)
-    return () => window.removeEventListener("hashchange", navigate)
-  }, [])
-
-  useEffect(() => {
-    const store = app.createAccountsStore()
-    setAccounts(store)
-    return () => store.close()
+    return () => {
+      window.removeEventListener("hashchange", navigate)
+      accountsStore?.close()
+      transactionsStore?.close()
+    }
   }, [app])
 
-  useEffect(() => {
-    let closed = false
-    let store: TransactionsStore | undefined
-    createSampleTransactionsSession(demo.scenario === "empty", demo.scenario === "error").then(session => {
-      if (closed) return
-      store = session.createTransactionsStore()
-      setSample(store)
-    })
-    return () => {
-      closed = true
-      store?.close()
-    }
-  }, [demo])
-
-  function restart(scenario: Scenario) {
-    setSample(undefined)
-    setDemo({ scenario })
-  }
-
-  const transactions = page === "transactions"
   const loading = <div className="message" role="status">Loading AccountPal…</div>
-  if (!accounts) return loading
+  if (!page) return loading
+  const showingTransactions = page.name === "transactions"
   return (
     <>
-      <title>{transactions ? "Transactions · AccountPal" : "Accounts · AccountPal"}</title>
+      <title>{showingTransactions ? "Transactions · AccountPal" : "Accounts · AccountPal"}</title>
       <header>
         <div className="wrap line">
           <div className="brand"><img src="/logo.svg" alt="" width="36" />AccountPal</div>
           <nav aria-label="Main">
-            <a href="#accounts" aria-current={!transactions ? "page" : undefined}><Wallet size={17} />Accounts</a>
-            <a href="#transactions" aria-current={transactions ? "page" : undefined}>
+            <a href="#accounts" aria-current={!showingTransactions ? "page" : undefined}><Wallet size={17} />Accounts</a>
+            <a href="#transactions" aria-current={showingTransactions ? "page" : undefined}>
               <ArrowLeftRight size={17} />Transactions
             </a>
           </nav>
@@ -74,17 +60,9 @@ export function AuthenticatedApp({ user, app }: {
           </div>
         </div>
       </header>
-      {!transactions && <AccountsPage store={accounts} />}
-      {transactions && !sample && loading}
-      {transactions && sample && <>
-        <div className="wrap sample-note">
-          <span>Transactions use sample accounts. Changes last until reload or sign-out.</span>
-          {import.meta.env.MODE === "test" && <DemoControls store={sample} restart={restart} />}
-        </div>
-        <Suspense fallback={loading}>
-          <TransactionsPage store={sample} />
-        </Suspense>
-      </>}
+      <Suspense fallback={loading}>
+        {showingTransactions ? <TransactionsPage store={page.store} /> : <AccountsPage store={page.store} />}
+      </Suspense>
     </>
   )
 }

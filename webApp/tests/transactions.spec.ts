@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "./signedIn"
-
-async function demo(page: Page, action: string) {
-  await page.getByText("Demo controls").click()
-  await page.getByRole("button", { name: action }).click()
-}
+import { transactionsUrl } from "./transactionsApi"
 
 async function applyDates(page: Page, start: string, end: string) {
   await page.getByRole("button", { name: /All dates|Dec 2026/ }).click()
@@ -99,24 +95,26 @@ test("dismissing undo leaves the transaction deleted on refresh", async ({ page 
   await expect(page.getByText("Transaction deleted")).toHaveCount(0)
 })
 
-test("retry and refresh keep the filtered list, and session resets replace it", async ({ page }) => {
-  await demo(page, "Initial load error")
+test("retry and refresh keep the filtered list, and reload accepts an empty ledger", async ({ page, transactions }) => {
+  await page.route(transactionsUrl, route => route.fulfill({ status: 503 }), { times: 1 })
+  await page.reload()
   await expect(page.getByText("Couldn’t load transactions")).toBeVisible()
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(page.getByText("8 transactions")).toBeVisible()
   await applyDates(page, "2026-12-11", "")
   await expect(page.getByText("3 transactions")).toBeVisible()
-  await demo(page, "Refresh error")
-  await expect(page.getByRole("alert")).toContainText("No network")
+  await page.route(transactionsUrl, route => route.fulfill({ status: 503 }), { times: 1 })
+  await page.getByRole("button", { name: "Refresh transactions" }).click()
+  await expect(page.getByRole("alert")).toContainText("server is unavailable")
   await expect(page.getByText("3 transactions")).toBeVisible()
   await page.getByRole("button", { name: "Retry" }).click()
   await expect(page.getByRole("table")).toHaveAttribute("aria-busy", "false")
   await expect(page.getByRole("alert")).toHaveCount(0)
   await expect(page.getByText("3 transactions")).toBeVisible()
-  await demo(page, "Empty transaction list")
+  transactions.length = 0
+  await page.reload()
   await expect(page.getByText("No transactions yet")).toBeVisible()
-  await demo(page, "Reset sample transactions")
-  await expect(page.getByText("8 transactions")).toBeVisible()
+  await expect(page.getByText("Demo controls")).toHaveCount(0)
 })
 
 test("date range, edit and delete controls fit a narrow phone", async ({ page }) => {
@@ -127,4 +125,25 @@ test("date range, edit and delete controls fit a narrow phone", async ({ page })
   await expect(page.getByRole("button", { name: /Edit .*Metro card/ })).toBeInViewport()
   await expect(page.getByRole("button", { name: /Delete .*Metro card/ })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test("expired transaction requests clear the authenticated workspace", async ({ page }) => {
+  await page.route(transactionsUrl, route => route.fulfill({ status: 401 }))
+  await page.getByRole("button", { name: "Refresh transactions" }).click()
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
+  await expect(page.getByText("Weekly groceries")).toHaveCount(0)
+  await expect(page.getByRole("navigation")).toHaveCount(0)
+})
+
+test("a rejected undo removes the expired receipt and keeps the row deleted", async ({ page }) => {
+  await page.getByRole("button", { name: /Delete .*Taxi fare/ }).click()
+  await confirmDelete(page)
+  await page.route("**/api/mobile/transactions/*/restore", route =>
+    route.fulfill({ status: 400, json: { message: "This deletion is no longer available to undo." } }))
+  const undo = page.getByRole("button", { name: "Undo", exact: true })
+  await undo.click()
+  await expect(page.getByRole("alert")).toContainText("can no longer be restored")
+  await expect(undo).toHaveCount(0)
+  await expect(page.getByText("7 transactions")).toBeVisible()
+  await expect(page.getByText("Taxi fare")).toHaveCount(0)
 })

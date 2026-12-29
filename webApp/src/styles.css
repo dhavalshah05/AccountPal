@@ -9,13 +9,13 @@
 * { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }
 button, input, select, dialog { font: inherit; color: inherit; }
-button, summary { cursor: pointer; border: 0; background: transparent; padding: 0; }
-button, summary, .line, .toolbar, .brand, .buttons, .warning, .usage, .badge, .search {
+button { cursor: pointer; border: 0; background: transparent; padding: 0; }
+button, .line, .toolbar, .brand, .buttons, .warning, .usage, .badge, .search {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-button, summary {
+button {
   font-size: 14px;
   font-weight: 620;
   border-radius: 10px;
@@ -30,24 +30,6 @@ svg { flex-shrink: 0; }
 header { background: white; border-bottom: 1px solid var(--line); }
 header .wrap { min-height: 74px; }
 .brand { font-size: 23px; font-weight: 805; letter-spacing: -1px; }
-details { position: relative; z-index: 1; }
-summary { list-style: none; color: #50536c; padding: 9px 12px; border: 1px solid #dfe0eb; }
-summary::-webkit-details-marker { display: none; }
-summary svg:first-child { color: var(--violet); }
-.menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background: white;
-  width: 246px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 12px 35px #25214b1a;
-}
-.menu button { width: 100%; justify-content: start; padding: 9px 10px; }
-.menu strong, .menu p { display: block; font-size: 12px; margin: 4px 10px; color: var(--muted); }
-.menu hr { border: none; border-top: 1px solid var(--line); margin: 8px 0 12px; }
 .hero {
   position: relative;
   overflow: hidden;
@@ -78,7 +60,7 @@ h1 { font-size: 38px; font-weight: 760; line-height: 1.15; letter-spacing: -1.6p
 .primary { color: white; background: var(--violet); box-shadow: 0 2px 4px #39259626; }
 .primary:enabled:hover { background: #5031c1; }
 .secondary { border: 1px solid #dfe0eb; background: white; color: #414760; }
-.secondary:enabled:hover, summary:hover, details[open] summary, .menu button:hover, .icon:hover {
+.secondary:enabled:hover, .icon:hover {
   background: #f1efff;
   color: #5638ca;
 }
@@ -201,7 +183,6 @@ input:disabled { opacity: .62; }
   header .wrap { min-height: 64px; }
   .brand { font-size: 20px; gap: 7px; }
   .brand img { width: 30px; }
-  summary { font-size: 12px; padding: 8px; gap: 6px; }
   .hero { padding: 21px; margin: 18px 0; border-radius: 16px; }
   h1 { font-size: 29px; }
   .hero p { font-size: 13px; margin: 6px 0 14px; max-width: 60%; }
@@ -256,7 +237,4 @@ header a:hover, header a[aria-current] { color: #5638ca; background: #f1efff; }
   header .wrap { flex-wrap: wrap; padding-block: 12px; }
   header nav { order: 1; width: 100%; }
   header a { flex: 1; padding-inline: 5px; }
-}
-@media(max-width: 360px) {
-  summary svg:last-child { display: none; }
 }

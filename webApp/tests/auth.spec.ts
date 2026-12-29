@@ -1,3 +1,4 @@
+import { mockTransactions } from "./transactionsApi"
 import { accountsUrl, mockAccounts } from "./accountsApi"
 import { expect, test, type Page } from "@playwright/test"
 import { profile } from "./signedIn"
@@ -8,7 +9,8 @@ const logoutUrl = "**/api/mobile/logout"
 const csrf = { token: "session-token", authenticated: true }
 
 test.beforeEach(async ({ page }) => {
-  await mockAccounts(page)
+  const accounts = await mockAccounts(page)
+  await mockTransactions(page, accounts)
 })
 
 async function openWorkspace(page: Page) {

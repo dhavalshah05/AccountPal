@@ -1,3 +1,4 @@
+import { transactionsUrl } from "./transactionsApi"
 import { expect, test, type Page } from "./signedIn"
 
 async function openForm(page: Page, edit?: RegExp) {
@@ -133,27 +134,28 @@ test("phone keyboard selection, Escape and discard preserve unsaved changes unti
   await expect(form.getByLabel("Description")).toHaveValue("")
 })
 
-test("sample transactions stay separate from newly created live accounts", async ({ page }) => {
+test("a newly created account becomes available when the transaction form reopens", async ({ page, accounts, transactions }) => {
   await page.setViewportSize({ width: 360, height: 740 })
-  await page.getByText("Demo controls").click()
-  await page.getByRole("button", { name: "Empty transaction list" }).click()
+  transactions.length = 0
+  accounts.length = 0
+  await page.reload()
   await expect(page.getByText("No transactions yet")).toBeVisible()
   const form = await openForm(page)
-  await expect(form.getByText("No sample accounts are available for credit.")).toBeVisible()
-  await expect(form.getByText("No sample accounts are available for debit.")).toBeVisible()
+  await expect(form.getByText("Enable an account for credit in Accounts.")).toBeVisible()
+  await expect(form.getByText("Enable an account for debit in Accounts.")).toBeVisible()
   await expect(form.getByRole("button", { name: "Save transaction" })).toBeDisabled()
   await form.getByRole("button", { name: "Cancel" }).click()
   await page.getByRole("link", { name: "Accounts" }).click()
   await page.getByRole("button", { name: "Add account" }).click()
-  await page.getByLabel("Account name", { exact: true }).fill("New bank")
+  await page.getByLabel("Account name", { exact: true }).fill("Cash")
   await page.getByLabel("Account type").selectOption("ASSET")
   await page.getByRole("button", { name: "Save account" }).click()
   await expect(page.getByText("Account saved")).toBeVisible()
   await page.getByRole("link", { name: "Transactions" }).click()
-  await expect(page.getByText(/Transactions use sample accounts/)).toBeVisible()
-  const reopened = await openForm(page)
-  await expect(reopened.getByText("No sample accounts are available for credit.")).toBeVisible()
-  await expect(reopened.getByRole("button", { name: "Save transaction" })).toBeDisabled()
+  await createCashTransaction(page, "2026-12-01")
+  await expect(page.getByText("₹0.05")).toBeVisible()
+  await page.reload()
+  await expect(page.getByText("₹0.05")).toBeVisible()
 })
 
 test("row opens a prefilled editor and equivalent edits leave Save disabled", async ({ page }) => {
@@ -265,4 +267,54 @@ test("phone editor keeps a draft or discards it without affecting Delete", async
   await page.getByRole("button", { name: "Cancel" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByText("8 transactions")).toBeVisible()
+})
+
+test("the editor keeps exact paisa above JavaScript’s safe integer limit", async ({ page }) => {
+  const body = `[{"id":"8","date":"2026-12-12","amountInPaisa":9223372036854775807,
+    "creditAccountId":"3","creditAccountName":"HDFC Bank","debitAccountId":"2",
+    "debitAccountName":"Groceries","description":"Large payment"}]`
+  await page.route(transactionsUrl, route => route.fulfill({ contentType: "application/json", body }))
+  await page.getByRole("button", { name: "Refresh transactions" }).click()
+  const form = await openForm(page, /^Edit .*Large payment/)
+  await expect(form.getByLabel("Amount (₹)")).toHaveValue("92233720368547758.07")
+  await form.getByLabel("Description").fill("Corrected payment")
+  const edit = "**/api/mobile/transactions/8/edit"
+  await page.route(edit, route => route.fulfill({ status: 204 }))
+  const request = page.waitForRequest(edit)
+  await form.getByRole("button", { name: "Save transaction" }).click()
+  const sent = await request
+  expect(sent.headers()["x-csrf-token"]).toBe("test-token")
+  expect(sent.postData()?.match(/"amountInPaisa":9223372036854775807/g)).toHaveLength(2)
+  await expect(form).toHaveCount(0)
+})
+
+test("a stale edit preserves the draft and refreshes the row behind it", async ({ page, transactions }) => {
+  const form = await openForm(page, /^Edit .*Weekly groceries/)
+  await form.getByLabel("Description").fill("Draft")
+  transactions[0].description = "Updated elsewhere"
+  await page.route("**/api/mobile/transactions/*/edit", route =>
+    route.fulfill({ status: 400, json: { message: "This transaction has changed." } }))
+  await form.getByRole("button", { name: "Save transaction" }).click()
+  await expect(form.getByRole("alert")).toContainText("reopen it from the list")
+  await expect(form.getByLabel("Description")).toHaveValue("Draft")
+  await form.getByRole("button", { name: "Cancel" }).click()
+  await page.getByRole("button", { name: "Discard" }).click()
+  await expect(page.getByText("Updated elsewhere")).toBeVisible()
+  await expect(page.getByText("Weekly groceries")).toHaveCount(0)
+})
+
+test("rejected credit reloads eligible accounts without clearing the draft", async ({ page, accounts }) => {
+  const form = await openForm(page)
+  await form.getByLabel("Amount (₹)").fill("123.45")
+  await form.getByLabel("Credit account").click()
+  await form.getByRole("option", { name: "Cash" }).click()
+  await form.getByLabel("Debit account").click()
+  await form.getByRole("option", { name: "Groceries" }).click()
+  accounts[0].enabled = false
+  await page.route(transactionsUrl, route => route.fulfill({ status: 400, json: { message: "Rejected" } }), { times: 1 })
+  await form.getByRole("button", { name: "Save transaction" }).click()
+  await expect(form.getByRole("alert")).toContainText("Choose a valid credit account")
+  await expect(form.getByLabel("Credit account")).toHaveValue("")
+  await expect(form.getByLabel("Debit account")).toHaveValue("Groceries")
+  await expect(form.getByLabel("Amount (₹)")).toHaveValue("123.45")
 })

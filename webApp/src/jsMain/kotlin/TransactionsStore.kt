@@ -2,6 +2,7 @@
 
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
 import kotlin.js.Date
@@ -12,7 +13,7 @@ import kotlinx.datetime.LocalDate
 typealias TransactionsStore = ScreenStore<TransactionsSnapshot, TransactionsActions>
 
 internal fun createTransactionsStore(
-    repository: SampleTransactionsRepository,
+    repository: TransactionsRepository,
     accountsRepository: AccountsRepository,
 ): TransactionsStore {
     val viewModel = TransactionsViewModel(repository)
@@ -27,7 +28,7 @@ internal fun createTransactionsStore(
 @JsExport
 class TransactionsActions internal constructor(
     private val viewModel: TransactionsViewModel,
-    private val repository: SampleTransactionsRepository,
+    private val repository: TransactionsRepository,
     private val accountsRepository: AccountsRepository,
 ) {
     fun createTransactionStore(): TransactionFormStore =
@@ -60,16 +61,6 @@ class TransactionsActions internal constructor(
     fun undoDelete() = viewModel.undoDelete()
     fun dismissUndo() = viewModel.dismissUndo()
     fun dismissActionError() = viewModel.dismissActionError()
-
-    fun simulateRefreshError() {
-        repository.failNextLoad = true
-        refresh()
-    }
-
-    fun simulateSlowRefresh() {
-        repository.slowNextLoad = true
-        refresh()
-    }
 }
 
 private fun String.toOptionalDate(): LocalDate? = if (isEmpty()) null else LocalDate.parse(this)
