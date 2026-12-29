@@ -19,6 +19,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -36,6 +38,7 @@ import dev.cwd.accountpal.ui.Brand
 internal fun MainTabs(
     model: WorkspaceViewModel,
     user: User,
+    messages: SnackbarHostState,
     content: @Composable (MainTab) -> Unit,
 ) {
     val tabs = rememberSaveableStateHolder()
@@ -43,7 +46,12 @@ internal fun MainTabs(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { WorkspaceHeader(user, model::openProfile) },
-        bottomBar = { TabBar(selected, model::selectTab) },
+        bottomBar = {
+            Column {
+                SnackbarHost(messages)
+                TabBar(selected, model::selectTab)
+            }
+        },
     ) { padding ->
         Box(Modifier.padding(padding)) {
             tabs.SaveableStateProvider(selected.name) { content(selected) }

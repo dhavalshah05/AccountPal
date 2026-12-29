@@ -21,14 +21,23 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.auth.User
+import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthScreenState
 import dev.cwd.accountpal.navigation.Destination
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.auth.message
 import dev.cwd.accountpal.ui.profile.ProfileScreen
 import dev.cwd.accountpal.ui.theme.Appearance
+import dev.cwd.accountpal.ui.transactions.TransactionsRoute
+import dev.cwd.accountpal.ui.transactions.form.TransactionFormRoute
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+
+internal fun saveMessage(date: LocalDate, range: DateRange): String =
+    if (range.includes(date)) "Transaction saved" else "Transaction saved. It is outside the selected date range."
 
 @Composable
 internal fun Workspace(
@@ -37,13 +46,20 @@ internal fun Workspace(
     appearance: Appearance,
     logout: () -> Unit,
     dismissError: () -> Unit,
-    tabContent: @Composable (MainTab) -> Unit,
+    accounts: AccountsRepository,
+    transactions: TransactionsRepository,
+    otherTab: @Composable (MainTab) -> Unit,
 ) {
     // This owner outlives tab switches, but never a sign-out.
     val owner = rememberViewModelStoreOwner()
     val model = viewModel<WorkspaceViewModel>(owner) { WorkspaceViewModel() }
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    fun notifyUser(message: String) {
+        messages.currentSnackbarData?.dismiss()
+        scope.launch { messages.showSnackbar(message) }
+    }
 
     fun closeProfile() {
         if (auth.isLoggingOut || model.backStack.last() != Destination.Profile) return
@@ -66,7 +82,21 @@ internal fun Workspace(
                 ),
                 entryProvider = entryProvider {
                     entry<Destination.Tabs> {
-                        MainTabs(model, user, tabContent)
+                        MainTabs(model, user, messages) { tab ->
+                            when (tab) {
+                                MainTab.TRANSACTIONS -> TransactionsRoute(transactions) { mode, range ->
+                                    messages.currentSnackbarData?.dismiss()
+                                    model.openTransactionForm(mode, range)
+                                }
+                                else -> otherTab(tab)
+                            }
+                        }
+                    }
+                    entry<Destination.TransactionForm> { form ->
+                        TransactionFormRoute(form.mode, accounts, transactions) { savedDate ->
+                            val closed = model.closeTransactionForm(form)
+                            if (closed && savedDate != null) notifyUser(saveMessage(savedDate, form.range))
+                        }
                     }
                     entry<Destination.Profile> {
                         ProfileScreen(
@@ -74,8 +104,7 @@ internal fun Workspace(
                             selected = appearance.selected,
                             onSelect = { preference ->
                                 appearance.select(preference)
-                                messages.currentSnackbarData?.dismiss()
-                                scope.launch { messages.showSnackbar("Appearance set to ${preference.label}") }
+                                notifyUser("Appearance set to ${preference.label}")
                             },
                             signingOut = auth.isLoggingOut,
                             error = auth.error?.message(),
@@ -85,10 +114,12 @@ internal fun Workspace(
                     }
                 },
             )
-            SnackbarHost(
-                hostState = messages,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
-            )
+            if (model.backStack.last() == Destination.Profile) {
+                SnackbarHost(
+                    hostState = messages,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
+                )
+            }
         }
     }
 }

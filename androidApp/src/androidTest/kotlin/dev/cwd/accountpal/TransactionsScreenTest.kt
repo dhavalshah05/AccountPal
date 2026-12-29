@@ -29,7 +29,7 @@ class TransactionsScreenTest {
 
     private fun show() {
         ui.setContent {
-            AccountPalTheme(dark = false) { TransactionsRoute(repository) }
+            AccountPalTheme(dark = false) { TransactionsRoute(repository) { _, _ -> error("Unexpected form") } }
         }
         ui.waitForIdle()
     }

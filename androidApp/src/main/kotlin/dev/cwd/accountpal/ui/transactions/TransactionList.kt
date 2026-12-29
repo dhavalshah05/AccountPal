@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -45,14 +46,18 @@ internal fun TransactionList(
     onFilter: () -> Unit,
     onClear: () -> Unit,
     onRefresh: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (Transaction) -> Unit,
     onDelete: (Transaction) -> Unit,
 ) {
     val loaded = state.content as? TransactionsContent.Loaded
     PullToRefreshBox(isRefreshing = loaded?.isRefreshing == true, onRefresh = onRefresh) {
         key(state.dateRange) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                item(key = "filter") { ListHeader(state.dateRange.label(), loaded?.count, onFilter) }
-                transactionContent(state, onClear, onRefresh, onDelete)
+                item(key = "filter") {
+                    ListHeader(state.dateRange.label(), loaded?.count, onFilter, state.deletion == TransactionDeletionState.Idle, onCreate)
+                }
+                transactionContent(state, onClear, onRefresh, onEdit, onDelete)
             }
         }
     }
@@ -62,6 +67,7 @@ private fun LazyListScope.transactionContent(
     state: TransactionsScreenState,
     onClear: () -> Unit,
     onRefresh: () -> Unit,
+    onEdit: (Transaction) -> Unit,
     onDelete: (Transaction) -> Unit,
 ) {
     when (val content = state.content) {
@@ -70,25 +76,43 @@ private fun LazyListScope.transactionContent(
         is TransactionsContent.Loaded -> {
             if (content.groups.isEmpty()) item { EmptyList(state.hasDateFilter, onClear) }
             val enabled = state.deletion == TransactionDeletionState.Idle
-            content.groups.forEach { group -> dateGroup(group, enabled, onDelete) }
+            content.groups.forEach { group -> dateGroup(group, enabled, onEdit, onDelete) }
         }
     }
 }
 
-private fun LazyListScope.dateGroup(group: TransactionGroup, enabled: Boolean, onDelete: (Transaction) -> Unit) {
+private fun LazyListScope.dateGroup(
+    group: TransactionGroup,
+    enabled: Boolean,
+    onEdit: (Transaction) -> Unit,
+    onDelete: (Transaction) -> Unit,
+) {
     stickyHeader(key = "date-${group.date}") { DateHeader(group) }
     itemsIndexed(group.transactions, key = { _, transaction -> "transaction-${transaction.id}" }) { index, transaction ->
-        TransactionRow(transaction, last = index == group.transactions.lastIndex, enabled = enabled) {
-            onDelete(transaction)
-        }
+        TransactionRow(
+            transaction = transaction,
+            last = index == group.transactions.lastIndex,
+            enabled = enabled,
+            onEdit = { onEdit(transaction) },
+            onDelete = { onDelete(transaction) },
+        )
     }
 }
 
 @Composable
-private fun ListHeader(range: String, count: Int?, onFilter: () -> Unit) {
+private fun ListHeader(range: String, count: Int?, onFilter: () -> Unit, enabled: Boolean, onCreate: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Transactions", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Transactions", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+            Button(onClick = onCreate, enabled = enabled, shape = MaterialTheme.shapes.medium) {
+                Text("+ New")
+            }
+        }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

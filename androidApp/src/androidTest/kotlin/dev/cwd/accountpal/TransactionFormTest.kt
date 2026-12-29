@@ -1,0 +1,325 @@
+package dev.cwd.accountpal
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
+import dev.cwd.accountpal.api.accounts.AccountUsage
+import dev.cwd.accountpal.api.auth.AuthState
+import dev.cwd.accountpal.api.auth.User
+import dev.cwd.accountpal.api.transactions.TransactionError
+import dev.cwd.accountpal.api.transactions.TransactionInput
+import dev.cwd.accountpal.feature.auth.AuthViewModel
+import dev.cwd.accountpal.ui.formatting.label
+import dev.cwd.accountpal.ui.transactions.form.todayInIndia
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TransactionFormTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val user = User("123", "test@example.com")
+    private val session = TestSession(user)
+    private val bank = Account("bank", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_ONLY)
+    private val food = Account("food", "Groceries", AccountType.EXPENSE, true, AccountUsage.DEBIT_ONLY)
+    private val accounts = TestAccounts().apply { rows = listOf(bank, food) }
+    private val transactions = TestTransactions(accounts.rows)
+    private val offline = "Check your internet connection and try again."
+
+    private fun show() {
+        ui.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                val auth = viewModel { AuthViewModel(session, session) {} }
+                activity.AccountPalApp(auth, { error("Unexpected Google sign-in") }, accounts, transactions)
+            }
+        }
+        ui.waitForIdle()
+    }
+
+    private fun text(label: String) = ui.onNodeWithText(label)
+    private fun tap(label: String) = text(label).performScrollTo().performClick()
+    private fun type(label: String, value: String) = text(label).performScrollTo().performTextReplacement(value)
+
+    private fun newTransaction() {
+        text("+ New").performClick()
+        text("New transaction").assertIsDisplayed()
+        text("Overview").assertDoesNotExist()
+    }
+
+    private fun editTransaction() {
+        text("Weekly shopping").performClick()
+        text("Edit transaction").assertIsDisplayed()
+    }
+
+    private fun back() {
+        ui.waitForIdle()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+    }
+
+    @Test
+    fun createUsesEligibleAccountsAndRefreshesTheListingOnce() {
+        show()
+        newTransaction()
+        val date = todayInIndia()
+        text(date.label()).assertIsDisplayed()
+        type("Amount", "125.05")
+        tap("Credit account")
+        text("Groceries").assertDoesNotExist()
+        text("Find an account").performTextReplacement("cash")
+        text("No matching accounts.").assertIsDisplayed()
+        text("Find an account").performTextReplacement(" hdfc ")
+        text("HDFC Bank").performClick()
+        tap("Debit account")
+        text("Groceries").performClick()
+        type("Description (optional)", "Dinner")
+        tap("Save transaction")
+        text("Transaction saved").assertIsDisplayed()
+        text("Dinner").assertIsDisplayed()
+        assertEquals(listOf(TransactionInput(date, 12505, "bank", "food", "Dinner")), transactions.created)
+        assertEquals(2, transactions.loads.size)
+        assertEquals(1, accounts.loads)
+        newTransaction()
+        text("Dinner").assertDoesNotExist()
+        assertEquals(2, accounts.loads)
+    }
+
+    @Test
+    fun editPrefillsFieldsKeepsOriginalAccountAndUsesExactSnapshot() {
+        accounts.rows = listOf(bank.copy(enabled = false), food)
+        show()
+        editTransaction()
+        text("1250.00").assertIsDisplayed()
+        text("HDFC Bank").assertIsDisplayed()
+        text("Groceries").assertIsDisplayed()
+        text("Weekly shopping").performScrollTo().assertIsDisplayed()
+        text("Save changes").assertIsNotEnabled()
+        type("Amount", "1250")
+        text("Save changes").assertIsNotEnabled()
+        tap("Transaction date")
+        text("Saturday, December 5, 2026").performClick()
+        text("OK").performClick()
+        text("5 Dec 2026").assertIsDisplayed()
+        tap("Save changes")
+        text("Transaction saved").assertIsDisplayed()
+        val changes = TransactionInput(LocalDate(2026, 12, 5), 125000, "bank", "food", "Weekly shopping")
+        assertEquals(listOf(transactions.groceries to changes), transactions.updated)
+        assertEquals(2, transactions.loads.size)
+    }
+
+    @Test
+    fun menuEditAndBothBackActionsProtectTheDraftAcrossRecreation() {
+        show()
+        ui.onNodeWithContentDescription("Transaction actions").performClick()
+        text("Edit").performClick()
+        type("Amount", "1.05")
+        ui.activityRule.scenario.recreate()
+        show()
+        text("1.05").assertIsDisplayed()
+        assertEquals(1, accounts.loads)
+        back()
+        text("Discard changes?").assertIsDisplayed()
+        text("Keep editing").performClick()
+        text("1.05").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick()
+        text("Discard").performClick()
+        text("Weekly shopping").assertIsDisplayed()
+        assertEquals(1, transactions.loads.size)
+        editTransaction()
+        text("1250.00").assertIsDisplayed()
+        back()
+        text("+ New").assertIsDisplayed()
+    }
+
+    @Test
+    fun validationRejectsInvalidMoneyAndMissingAccountsWithoutSubmitting() {
+        show()
+        newTransaction()
+        type("Amount", "5.678")
+        tap("Save transaction")
+        text("Enter a positive amount with up to two decimal places.").assertIsDisplayed()
+        text("Select a credit account.").assertIsDisplayed()
+        text("Select a debit account.").assertIsDisplayed()
+        type("Amount", ".05")
+        text("Enter a positive amount with up to two decimal places.").assertDoesNotExist()
+        text("Select a debit account.").assertIsDisplayed()
+        assertEquals(0, transactions.created.size)
+    }
+
+    @Test
+    fun retryAccountsPreservesTypedTextAndBlocksSaveIfOneSideIsMissing() {
+        accounts.offline = true
+        val loading = CompletableDeferred<Unit>()
+        accounts.loadGate = loading
+        show()
+        newTransaction()
+        text("Loading accounts…").assertIsDisplayed()
+        text("Save transaction").assertIsNotEnabled()
+        type("Amount", "18.50")
+        ui.runOnIdle { loading.complete(Unit) }
+        text(offline).assertIsDisplayed()
+        text("Save transaction").assertIsNotEnabled()
+        accounts.offline = false
+        accounts.rows = listOf(bank)
+        tap("Retry")
+        text("18.50").assertIsDisplayed()
+        text("No eligible debit account is available.").assertIsDisplayed()
+        text("Save transaction").assertIsNotEnabled()
+        assertEquals(2, accounts.loads)
+    }
+
+    @Test
+    fun saveLocksTheFormAndBackUntilTheWriteFinishes() {
+        val saving = CompletableDeferred<Unit>()
+        transactions.saveGate = saving
+        show()
+        editTransaction()
+        type("Amount", "1200")
+        tap("Save changes")
+        text("Saving…").assertIsNotEnabled()
+        text("Amount").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Back").assertIsNotEnabled()
+        back()
+        text("Saving…").assertIsDisplayed()
+        ui.runOnIdle { saving.complete(Unit) }
+        text("Transaction saved").assertIsDisplayed()
+        assertEquals(1, transactions.updated.size)
+        assertEquals(2, transactions.loads.size)
+    }
+
+    @Test
+    fun rejectedReplacementReloadsAccountsAndKeepsTheDraft() {
+        accounts.rows = listOf(bank, food, bank.copy(id = "cash", name = "Cash"))
+        transactions.saveError = TransactionError.INVALID_CREDIT_ACCOUNT
+        show()
+        editTransaction()
+        type("Amount", "10")
+        tap("Credit account")
+        text("Cash").performClick()
+        tap("Save changes")
+        text("Select a credit account.").assertIsDisplayed()
+        text("10").assertIsDisplayed()
+        text("Groceries").assertIsDisplayed()
+        assertEquals(2, accounts.loads)
+    }
+
+    @Test
+    fun failedEditKeepsDraftAndCanBeRetried() {
+        show()
+        editTransaction()
+        type("Amount", "90.10")
+        transactions.offline = true
+        tap("Save changes")
+        text(offline).performScrollTo().assertIsDisplayed()
+        text("90.10").assertIsDisplayed()
+        transactions.offline = false
+        tap("Save changes")
+        text("₹90.10").assertIsDisplayed()
+        assertEquals(2, transactions.updated.size)
+        assertEquals(transactions.updated.first(), transactions.updated.last())
+        assertEquals(2, transactions.loads.size)
+    }
+
+    @Test
+    fun conflictAndMissingTransactionNeverSilentlyCloseOrOverwrite() {
+        show()
+        editTransaction()
+        type("Amount", "15")
+        transactions.saveError = TransactionError.TRANSACTION_CONFLICT
+        tap("Save changes")
+        ui.onNodeWithText("This transaction changed.", substring = true).performScrollTo().assertIsDisplayed()
+        text("15").assertIsDisplayed()
+        transactions.saveError = TransactionError.TRANSACTION_NOT_FOUND
+        tap("Save changes")
+        ui.onNodeWithText("This transaction no longer exists.", substring = true).performScrollTo().assertIsDisplayed()
+        text("15").assertIsDisplayed()
+        assertEquals(transactions.groceries, transactions.rows.single())
+    }
+
+    @Test
+    fun sessionExpiryRemovesTheFormAndDraft() {
+        show()
+        editTransaction()
+        type("Amount", "500.55")
+        ui.runOnIdle { session.authState.value = AuthState.SignedOut }
+        ui.onNodeWithContentDescription("Sign in with Google").assertIsDisplayed()
+        ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
+        newTransaction()
+        text("500.55").assertDoesNotExist()
+        assertEquals(2, accounts.loads)
+    }
+
+    @Test
+    fun saveOutsideFilterKeepsThePeriodAndExplainsWhyTheRowIsHidden() {
+        show()
+        text("All dates").performClick()
+        text("End date").performClick()
+        ui.onNodeWithContentDescription("Change to previous month").performClick()
+        // The calendar can keep adjacent months composed offscreen.
+        val days = ui.onAllNodesWithText(" 1,", substring = true)
+        val visibleDay = days.fetchSemanticsNodes().indices.single { days[it].isDisplayed() }
+        days[visibleDay].performClick()
+        text("OK").performClick()
+        text("Apply dates").performClick()
+        ui.waitForIdle()
+        val range = transactions.loads.last()
+        newTransaction()
+        type("Amount", "22")
+        tap("Credit account")
+        text("HDFC Bank").performClick()
+        tap("Debit account")
+        text("Groceries").performClick()
+        tap("Save transaction")
+        text("Transaction saved. It is outside the selected date range.").assertIsDisplayed()
+        text(range.label()).assertIsDisplayed()
+        text("₹22.00").assertDoesNotExist()
+        assertEquals(3, transactions.loads.size)
+        assertEquals(range, transactions.loads.last())
+    }
+
+    @Test
+    fun cancellingPickersLeavesTheOriginalUnchanged() {
+        show()
+        editTransaction()
+        tap("Transaction date")
+        text("Saturday, December 5, 2026").performClick()
+        text("Cancel").performClick()
+        text("28 Dec 2026").assertIsDisplayed()
+        tap("Credit account")
+        text("Find an account").assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        text("Save changes").assertIsNotEnabled()
+        back()
+        text("+ New").assertIsDisplayed()
+        assertEquals(0, transactions.updated.size)
+    }
+
+    @Test
+    fun descriptionInputAndSaveAreReachableWithTheKeyboardOpen() {
+        show()
+        editTransaction()
+        val description = text("Description (optional)")
+        description.performScrollTo().performClick()
+        description.performTextInput(" list")
+        tap("Save changes")
+        text("Transaction saved").assertIsDisplayed()
+        assertTrue(transactions.updated.single().second.description.contains("list"))
+    }
+}

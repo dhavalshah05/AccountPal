@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.ui.transactions
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,20 +29,29 @@ import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.ui.formatting.formatMoney
 
 @Composable
-internal fun TransactionRow(transaction: Transaction, last: Boolean, enabled: Boolean, onDelete: () -> Unit) {
+internal fun TransactionRow(
+    transaction: Transaction,
+    last: Boolean,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val shape = if (last) RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp) else RectangleShape
     Surface(Modifier.fillMaxWidth(), shape = shape) {
         Column {
             Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
-                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Column(
+                    Modifier.weight(1f).clickable(enabled = enabled, onClickLabel = "Edit transaction", onClick = onEdit)
+                        .padding(vertical = 6.dp),
+                ) {
                     Text(formatMoney(transaction.amountInPaisa), style = MaterialTheme.typography.titleMedium)
                     Text(transaction.accountNames(), style = MaterialTheme.typography.bodyMedium)
                     if (transaction.description.isNotBlank()) {
                         Text(transaction.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }
-                TransactionMenu(enabled, onDelete)
+                TransactionMenu(enabled, onEdit, onDelete)
             }
             if (!last) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         }
@@ -51,13 +61,21 @@ internal fun TransactionRow(transaction: Transaction, last: Boolean, enabled: Bo
 internal fun Transaction.accountNames() = "$creditAccountName → $debitAccountName"
 
 @Composable
-private fun TransactionMenu(enabled: Boolean, onDelete: () -> Unit) {
+private fun TransactionMenu(enabled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }, enabled = enabled) {
             Icon(painterResource(R.drawable.ic_more), "Transaction actions")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Edit") },
+                enabled = enabled,
+                onClick = {
+                    expanded = false
+                    onEdit()
+                },
+            )
             DropdownMenuItem(
                 text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                 enabled = enabled,

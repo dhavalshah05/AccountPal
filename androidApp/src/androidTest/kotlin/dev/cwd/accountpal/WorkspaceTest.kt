@@ -41,9 +41,11 @@ import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.formatting.label
-import kotlinx.datetime.LocalDate
+import dev.cwd.accountpal.workspace.TabPlaceholder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -77,8 +79,8 @@ class WorkspaceTest {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, requestToken = { error("Unexpected Google picker") }) { tab ->
-                    if (testAccounts && tab == MainTab.ACCOUNTS) TestAccountsTab() else AccountPalTab(tab, transactions)
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions) { tab ->
+                    if (testAccounts && tab == MainTab.ACCOUNTS) TestAccountsTab() else TabPlaceholder(tab)
                 }
             }
         }
@@ -308,7 +310,7 @@ class WorkspaceTest {
     }
 }
 
-private class TestSession(user: User) : AuthRepository, GoogleSignInRepository {
+internal class TestSession(user: User) : AuthRepository, GoogleSignInRepository {
     override val authState = MutableStateFlow<AuthState>(AuthState.SignedIn(user))
     var logouts = 0
     var failLogout = false
@@ -323,12 +325,17 @@ private class TestSession(user: User) : AuthRepository, GoogleSignInRepository {
     }
 }
 
-private class TestAccounts : AccountsRepository {
+internal class TestAccounts : AccountsRepository {
     override val accountChanges = MutableSharedFlow<Unit>()
     var loads = 0
+    var rows = emptyList<Account>()
+    var loadGate: CompletableDeferred<Unit>? = null
+    var offline = false
     override suspend fun getAccounts(): RepositoryResult<List<Account>, Nothing> {
         loads++
-        return RepositoryResult.Success(emptyList())
+        loadGate?.await()
+        if (offline) return RepositoryResult.CommonFailure(CommonError.NETWORK_UNAVAILABLE)
+        return RepositoryResult.Success(rows)
     }
     override suspend fun createAccount(account: CreateAccount) = error("Unexpected create")
     override suspend fun updateAccount(accountId: String, changes: UpdateAccount) = error("Unexpected update")

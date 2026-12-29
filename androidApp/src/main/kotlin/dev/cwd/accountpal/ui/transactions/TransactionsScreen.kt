@@ -29,15 +29,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.listing.TransactionActionError
 import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
 import dev.cwd.accountpal.ui.components.DateRangeSheet
+import dev.cwd.accountpal.ui.transactions.form.todayInIndia
 
 @Composable
-internal fun TransactionsRoute(repository: TransactionsRepository) {
+internal fun TransactionsRoute(
+    repository: TransactionsRepository,
+    openForm: (TransactionFormMode, DateRange) -> Unit,
+) {
     val model = viewModel { TransactionsViewModel(repository) }
     val state by model.state.collectAsStateWithLifecycle()
     TransactionsScreen(
@@ -47,6 +52,8 @@ internal fun TransactionsRoute(repository: TransactionsRepository) {
         onRefresh = model::refresh,
         onDismissRefreshError = model::dismissRefreshError,
         onDismissActionError = model::dismissActionError,
+        onCreate = { openForm(TransactionFormMode.Create(todayInIndia()), state.dateRange) },
+        onEdit = { openForm(TransactionFormMode.Edit(it), state.dateRange) },
         onDelete = model::requestDelete,
         onUndo = model::undoDelete,
         onDismissUndo = model::dismissUndo,
@@ -65,6 +72,8 @@ private fun TransactionsScreen(
     onRefresh: () -> Unit,
     onDismissRefreshError: () -> Unit,
     onDismissActionError: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (Transaction) -> Unit,
     onDelete: (Transaction) -> Unit,
     onUndo: () -> Unit,
     onDismissUndo: () -> Unit,
@@ -79,7 +88,7 @@ private fun TransactionsScreen(
             val loaded = state.content as? TransactionsContent.Loaded
             loaded?.refreshError?.let { TransactionErrorBanner(it, onRefresh, onDismissRefreshError) }
             Box(Modifier.weight(1f)) {
-                TransactionList(state, onFilter = { filtering = true }, onClear, onRefresh, onDelete)
+                TransactionList(state, onFilter = { filtering = true }, onClear, onRefresh, onCreate, onEdit, onDelete)
             }
             if (state.undoDeletion != null) {
                 TransactionUndoBar(state.deletion, onUndo, onDismissUndo)

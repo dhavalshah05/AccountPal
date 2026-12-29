@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.navigation.MainTab
@@ -21,7 +22,6 @@ import dev.cwd.accountpal.ui.auth.GoogleResult
 import dev.cwd.accountpal.ui.auth.GoogleSignInClient
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
 import dev.cwd.accountpal.ui.theme.Appearance
-import dev.cwd.accountpal.ui.transactions.TransactionsRoute
 import dev.cwd.accountpal.workspace.TabPlaceholder
 import dev.cwd.accountpal.workspace.Workspace
 
@@ -40,18 +40,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            AccountPalApp(auth, requestToken = { google.requestToken(this) }) { tab ->
-                AccountPalTab(tab, dependencies.transactionsRepository)
-            }
+            AccountPalApp(
+                auth = auth,
+                requestToken = { google.requestToken(this) },
+                accounts = dependencies.accountsRepository,
+                transactions = dependencies.transactionsRepository,
+            )
         }
-    }
-}
-
-@Composable
-internal fun AccountPalTab(tab: MainTab, transactions: TransactionsRepository) {
-    when (tab) {
-        MainTab.TRANSACTIONS -> TransactionsRoute(transactions)
-        MainTab.OVERVIEW, MainTab.BALANCES, MainTab.ACCOUNTS -> TabPlaceholder(tab)
     }
 }
 
@@ -59,7 +54,9 @@ internal fun AccountPalTab(tab: MainTab, transactions: TransactionsRepository) {
 internal fun ComponentActivity.AccountPalApp(
     auth: AuthViewModel,
     requestToken: suspend () -> GoogleResult,
-    tabContent: @Composable (MainTab) -> Unit,
+    accounts: AccountsRepository,
+    transactions: TransactionsRepository,
+    otherTab: @Composable (MainTab) -> Unit = { TabPlaceholder(it) },
 ) {
     val appearance = remember { Appearance(applicationContext) }
     val dark = appearance.selected.useDarkTheme(isSystemInDarkTheme())
@@ -69,7 +66,7 @@ internal fun ComponentActivity.AccountPalApp(
     }
     AccountPalTheme(dark) {
         AuthScreen(auth, requestToken) { user, state ->
-            Workspace(user, state, appearance, auth::logout, auth::dismissError, tabContent)
+            Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions, otherTab)
         }
     }
 }

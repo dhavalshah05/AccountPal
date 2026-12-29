@@ -1,5 +1,6 @@
 package dev.cwd.accountpal
 
+import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
@@ -12,7 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.datetime.LocalDate
 
-internal class TestTransactions : TransactionsRepository {
+internal class TestTransactions(private val accounts: List<Account> = emptyList()) : TransactionsRepository {
     override val transactionChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val groceries = Transaction(
         "1", LocalDate(2026, 12, 28), 125000,
@@ -61,6 +62,36 @@ internal class TestTransactions : TransactionsRepository {
         return RepositoryResult.Success(Unit)
     }
 
-    override suspend fun createTransaction(transaction: TransactionInput) = error("Unexpected create")
-    override suspend fun updateTransaction(original: Transaction, changes: TransactionInput) = error("Unexpected edit")
+    val created = mutableListOf<TransactionInput>()
+    val updated = mutableListOf<Pair<Transaction, TransactionInput>>()
+    var saveGate: CompletableDeferred<Unit>? = null
+    var saveError: TransactionError? = null
+
+    override suspend fun createTransaction(transaction: TransactionInput): RepositoryResult<Unit, TransactionError> {
+        created.add(transaction)
+        return save(transaction, null)
+    }
+
+    override suspend fun updateTransaction(
+        original: Transaction,
+        changes: TransactionInput,
+    ): RepositoryResult<Unit, TransactionError> {
+        updated.add(original to changes)
+        return save(changes, original)
+    }
+
+    private suspend fun save(input: TransactionInput, original: Transaction?): RepositoryResult<Unit, TransactionError> {
+        saveGate?.await()
+        if (offline) return RepositoryResult.CommonFailure(CommonError.NETWORK_UNAVAILABLE)
+        saveError?.let { return RepositoryResult.Failure(it) }
+        val saved = Transaction(
+            original?.id ?: "new-${created.size}", input.date, input.amountInPaisa,
+            input.creditAccountId, accounts.first { it.id == input.creditAccountId }.name,
+            input.debitAccountId, accounts.first { it.id == input.debitAccountId }.name,
+            input.trimmedDescription,
+        )
+        rows = listOf(saved) + rows.filterNot { it.id == saved.id }
+        transactionChanges.emit(Unit)
+        return RepositoryResult.Success(Unit)
+    }
 }
