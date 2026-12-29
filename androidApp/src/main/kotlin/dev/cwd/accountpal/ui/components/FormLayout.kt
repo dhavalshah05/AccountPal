@@ -31,7 +31,7 @@ internal fun FormLayout(title: String, enabled: Boolean, onBack: () -> Unit, con
             modifier = Modifier.safeDrawingPadding().imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            FormHeader(title, enabled, onBack)
+            ScreenHeader(title, enabled, onBack)
             Column(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                     .verticalScroll(rememberScrollState()).padding(20.dp),
@@ -44,7 +44,7 @@ internal fun FormLayout(title: String, enabled: Boolean, onBack: () -> Unit, con
 }
 
 @Composable
-private fun FormHeader(title: String, enabled: Boolean, onBack: () -> Unit) {
+internal fun ScreenHeader(title: String, enabled: Boolean, onBack: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

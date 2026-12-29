@@ -1,6 +1,8 @@
 package dev.cwd.accountpal.ui.formatting
 
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.common.ReportAmount
+import dev.cwd.accountpal.ui.reports.balanceLabel
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,6 +21,16 @@ class FormatterTest {
     fun preservesEveryPaisaAtLongLimits() {
         assertEquals("₹92,23,37,20,36,85,47,758.07", formatMoney(Long.MAX_VALUE))
         assertEquals("−₹92,23,37,20,36,85,47,758.08", formatMoney(Long.MIN_VALUE))
+    }
+
+    @Test
+    fun reportBalancesKeepExactPaisaBeyondLongAndShowSideInsteadOfSign() {
+        val value = requireNotNull(ReportAmount.parse("9223372036854775809"))
+        val amount = "₹92,23,37,20,36,85,47,758.09"
+        assertEquals(amount, formatMagnitude(-value))
+        assertEquals("$amount Credit", (-value).balanceLabel())
+        assertEquals("$amount Debit", value.balanceLabel())
+        assertEquals("₹0.00", ReportAmount.ZERO.balanceLabel())
     }
 
     @Test

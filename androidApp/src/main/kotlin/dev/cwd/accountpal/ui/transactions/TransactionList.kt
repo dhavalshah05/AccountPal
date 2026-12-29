@@ -1,11 +1,9 @@
 package dev.cwd.accountpal.ui.transactions
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,7 +34,9 @@ import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionGroup
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
+import dev.cwd.accountpal.ui.components.DateHeader
 import dev.cwd.accountpal.ui.components.ErrorBanner
+import dev.cwd.accountpal.ui.components.transactionCount
 import dev.cwd.accountpal.ui.formatting.label
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,7 +87,7 @@ private fun LazyListScope.dateGroup(
     onEdit: (Transaction) -> Unit,
     onDelete: (Transaction) -> Unit,
 ) {
-    stickyHeader(key = "date-${group.date}") { DateHeader(group) }
+    stickyHeader(key = "date-${group.date}") { DateHeader(group.date, group.count) }
     itemsIndexed(group.transactions, key = { _, transaction -> "transaction-${transaction.id}" }) { index, transaction ->
         TransactionRow(
             transaction = transaction,
@@ -133,23 +132,6 @@ private fun ListHeader(range: String, count: Int?, onFilter: () -> Unit, enabled
         }
     }
 }
-
-@Composable
-private fun DateHeader(group: TransactionGroup) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
-    Row(
-        Modifier.fillMaxWidth().background(colors.background).padding(top = 12.dp)
-            .background(colors.primaryContainer, shape).padding(horizontal = 16.dp, vertical = 10.dp)
-            .semantics(mergeDescendants = true) { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(group.date.label(), Modifier.weight(1f), color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleSmall)
-        Text(transactionCount(group.count), color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-private fun transactionCount(count: Int) = if (count == 1) "1 transaction" else "$count transactions"
 
 @Composable
 private fun Loading() {

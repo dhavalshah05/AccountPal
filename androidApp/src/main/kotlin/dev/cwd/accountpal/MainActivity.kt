@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.cwd.accountpal.api.accounts.AccountsRepository
+import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.ui.auth.AuthScreen
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
                 requestToken = { google.requestToken(this) },
                 accounts = dependencies.accountsRepository,
                 transactions = dependencies.transactionsRepository,
+                reports = dependencies.reportsRepository,
             )
         }
     }
@@ -54,6 +56,7 @@ internal fun ComponentActivity.AccountPalApp(
     requestToken: suspend () -> GoogleResult,
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
+    reports: ReportsRepository,
 ) {
     val appearance = remember { Appearance(applicationContext) }
     val dark = appearance.selected.useDarkTheme(isSystemInDarkTheme())
@@ -63,7 +66,7 @@ internal fun ComponentActivity.AccountPalApp(
     }
     AccountPalTheme(dark) {
         AuthScreen(auth, requestToken) { user, state ->
-            Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions)
+            Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions, reports)
         }
     }
 }

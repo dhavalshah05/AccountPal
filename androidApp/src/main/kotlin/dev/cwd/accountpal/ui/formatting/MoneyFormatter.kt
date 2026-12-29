@@ -1,12 +1,16 @@
 package dev.cwd.accountpal.ui.formatting
 
+import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.toRupeeDecimal
 
-internal fun formatMoney(paisa: Long): String {
-    val decimal = paisa.toRupeeDecimal()
+internal fun formatMoney(paisa: Long): String = formatDecimal(paisa.toRupeeDecimal())
+
+internal fun formatMagnitude(amount: ReportAmount): String = formatDecimal(amount.toRupeeDecimal().removePrefix("-"))
+
+private fun formatDecimal(decimal: String): String {
     val rupees = decimal.substringBefore('.').removePrefix("-")
     val fraction = decimal.substringAfter('.')
-    val sign = if (paisa < 0) "−" else ""
+    val sign = if (decimal.startsWith("-")) "−" else ""
     return "${sign}₹${groupRupees(rupees)}.$fraction"
 }
 

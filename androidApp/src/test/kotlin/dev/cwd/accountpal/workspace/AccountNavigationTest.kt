@@ -18,7 +18,7 @@ class AccountNavigationTest {
     private val account = Account("bank", "Bank", AccountType.ASSET, true, AccountUsage.CREDIT_ONLY)
 
     @Test
-    fun accountFormsOnlyOpenFromTheAccountsRoot() {
+    fun accountsRootOpensFormsAndIgnoresRepeatedNavigation() {
         model.openAccountForm(null)
         assertEquals(1, model.backStack.size)
         model.selectTab(MainTab.ACCOUNTS)
@@ -36,6 +36,18 @@ class AccountNavigationTest {
         assertTrue(model.closeForm(form))
         assertEquals(MainTab.ACCOUNTS, model.selectedTab)
         assertSame(Destination.Tabs, model.backStack.single())
+    }
+
+    @Test
+    fun balancesAllowsCreationOnlyAndReturnsToBalances() {
+        model.selectTab(MainTab.BALANCES)
+        model.openAccountForm(account)
+        assertSame(Destination.Tabs, model.backStack.single())
+        model.openAccountForm(null)
+        val form = assertIs<Destination.AccountForm>(model.backStack.last())
+        assertNull(form.original)
+        assertTrue(model.closeForm(form))
+        assertEquals(MainTab.BALANCES, model.selectedTab)
     }
 
     @Test

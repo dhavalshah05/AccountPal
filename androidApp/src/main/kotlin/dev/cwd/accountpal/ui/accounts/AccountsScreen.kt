@@ -50,7 +50,11 @@ import dev.cwd.accountpal.ui.components.formFieldColors
 import dev.cwd.accountpal.ui.message
 
 @Composable
-internal fun AccountsRoute(repository: AccountsRepository, openForm: (Account?) -> Unit) {
+internal fun AccountsRoute(
+    repository: AccountsRepository,
+    openForm: (Account?) -> Unit,
+    openLedger: (String) -> Unit,
+) {
     val model = viewModel { AccountsViewModel(repository) }
     val state by model.state.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
@@ -60,6 +64,10 @@ internal fun AccountsRoute(repository: AccountsRepository, openForm: (Account?) 
         onFilter = model::onFilterChanged,
         onRefresh = model::refresh,
         onDismiss = model::dismissRefreshError,
+        openLedger = {
+            focus.clearFocus()
+            openLedger(it)
+        },
         openForm = {
             focus.clearFocus()
             openForm(it)
@@ -76,6 +84,7 @@ private fun AccountsScreen(
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     openForm: (Account?) -> Unit,
+    openLedger: (String) -> Unit,
 ) {
     val loaded = state.content as? AccountsContent.Loaded
     val list = rememberLazyListState()
@@ -96,7 +105,7 @@ private fun AccountsScreen(
                             onSearch(it)
                         }
                     }
-                    accountContent(state, onRefresh, openForm) {
+                    accountContent(state, onRefresh, openForm, openLedger) {
                         list.requestScrollToItem(0)
                         onFilter(it)
                     }
@@ -110,12 +119,13 @@ private fun LazyListScope.accountContent(
     state: AccountsScreenState,
     onRefresh: () -> Unit,
     onEdit: (Account) -> Unit,
+    openLedger: (String) -> Unit,
     onFilter: (AccountFilter) -> Unit,
 ) {
     when (val content = state.content) {
         AccountsContent.Loading -> item { LoadingAccounts() }
         is AccountsContent.Error -> item { ErrorBanner(content.error.message(), onRetry = onRefresh) }
-        is AccountsContent.Loaded -> loadedAccounts(content, state, onFilter, onEdit)
+        is AccountsContent.Loaded -> loadedAccounts(content, state, onFilter, onEdit, openLedger)
     }
 }
 
@@ -131,6 +141,7 @@ private fun LazyListScope.loadedAccounts(
     state: AccountsScreenState,
     onFilter: (AccountFilter) -> Unit,
     onEdit: (Account) -> Unit,
+    openLedger: (String) -> Unit,
 ) {
     item("filters") {
         if (state.showFilters) {
@@ -156,7 +167,7 @@ private fun LazyListScope.loadedAccounts(
     }
     val showStatus = !state.showFilters || state.selectedFilter == AccountFilter.ALL
     items(content.accounts, key = { "account-${it.id}" }) { account ->
-        AccountRow(account, showStatus) { onEdit(account) }
+        AccountRow(account, showStatus, onOpenLedger = { openLedger(account.name) }, onEdit = { onEdit(account) })
     }
 }
 

@@ -48,7 +48,7 @@ class AccountsTest {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions)
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions, TestReports())
             }
         }
         ui.waitForIdle()
@@ -92,21 +92,21 @@ class AccountsTest {
     @Test
     fun filtersShowCountsAndSearchIncludesDisabledAccounts() {
         openAccounts()
-        text("All 2").assertIsSelected()
+        ui.onFilterTab("All", 2).assertIsSelected()
         text("Expense · Debit only").assertIsDisplayed()
         text("Asset · Credit & debit").assertIsDisplayed()
-        text("Enabled 1").performClick()
+        ui.onFilterTab("Enabled", 1).performClick()
         text("Groceries").assertDoesNotExist()
         search("  GrOC ")
         text("1 account").assertIsDisplayed()
         text("Disabled").assertIsDisplayed()
         text("Groceries").assertIsDisplayed()
-        text("Enabled 1").assertDoesNotExist()
+        ui.onFilterTab("Enabled", 1).assertDoesNotExist()
         search("missing")
         text("No matching accounts.").assertIsDisplayed()
         icon("Clear search").performClick()
-        text("Enabled 1").assertIsSelected()
-        text("Disabled 1").performClick()
+        ui.onFilterTab("Enabled", 1).assertIsSelected()
+        ui.onFilterTab("Disabled", 1).performClick()
         text("HDFC Bank").assertDoesNotExist()
         text("Groceries").assertIsDisplayed()
         assertEquals(1, accounts.loads)
@@ -123,14 +123,14 @@ class AccountsTest {
         text(offline).assertIsDisplayed()
         accounts.offline = false
         text("Retry").performClick()
-        text("Enabled 1").performClick()
+        ui.onFilterTab("Enabled", 1).performClick()
         accounts.offline = true
         ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
         text(offline).assertIsDisplayed()
         text("HDFC Bank").assertIsDisplayed()
         text("Dismiss").performClick()
         text(offline).assertDoesNotExist()
-        text("Enabled 1").assertIsSelected()
+        ui.onFilterTab("Enabled", 1).assertIsSelected()
         assertEquals(3, accounts.loads)
     }
 
@@ -157,7 +157,7 @@ class AccountsTest {
         tap("Save account")
         text("Account saved").assertIsDisplayed()
         text("Rent").assertIsDisplayed()
-        text("Disabled 2").assertIsDisplayed()
+        ui.onFilterTab("Disabled", 2).assertIsDisplayed()
         assertEquals(Account("new-2", "Rent", AccountType.EXPENSE, false, AccountUsage.DEBIT_ONLY), accounts.rows.last())
         assertEquals(2, accounts.loads)
         newAccount()
@@ -186,14 +186,14 @@ class AccountsTest {
         text("Confirm change").performClick()
         text("Account saved").assertIsDisplayed()
         text("Liability · Credit only").assertIsDisplayed()
-        text("Disabled 2").assertIsDisplayed()
+        ui.onFilterTab("Disabled", 2).assertIsDisplayed()
         val change = UpdateAccount(AccountType.LIABILITY, AccountType.ASSET, false, AccountUsage.CREDIT_ONLY)
         assertEquals(listOf(bank.id to change), accounts.updates)
         assertEquals(2, accounts.loads)
         editBank()
         tap("Enabled")
         tap("Save account")
-        text("Enabled 1").assertIsDisplayed()
+        ui.onFilterTab("Enabled", 1).assertIsDisplayed()
         assertEquals(2, accounts.updates.size)
         assertEquals(3, accounts.loads)
     }
@@ -249,7 +249,7 @@ class AccountsTest {
         tap("Enabled")
         back()
         text("Discard").performClick()
-        text("Enabled 1").assertIsDisplayed()
+        ui.onFilterTab("Enabled", 1).assertIsDisplayed()
         assertEquals(1, accounts.loads)
         assertEquals(0, accounts.created.size)
         assertEquals(0, accounts.updates.size)
@@ -284,11 +284,11 @@ class AccountsTest {
     @Test
     fun listRetainsItsFilterAfterEditAndSearchAcrossTabs() {
         openAccounts()
-        text("Enabled 1").performClick()
+        ui.onFilterTab("Enabled", 1).performClick()
         editBank()
         tap("Enabled")
         tap("Save account")
-        text("Enabled 0").assertIsSelected()
+        ui.onFilterTab("Enabled", 0).assertIsSelected()
         text("No enabled accounts.").assertIsDisplayed()
         search("HDFC")
         text("HDFC Bank").assertIsDisplayed()
@@ -296,7 +296,7 @@ class AccountsTest {
         tab("Accounts")
         text("HDFC Bank").assertIsDisplayed()
         icon("Clear search").performClick()
-        text("Enabled 0").assertIsSelected()
+        ui.onFilterTab("Enabled", 0).assertIsSelected()
         assertEquals(2, accounts.loads)
     }
 

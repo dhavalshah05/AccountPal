@@ -21,9 +21,11 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthScreenState
 import dev.cwd.accountpal.navigation.Destination
@@ -32,6 +34,8 @@ import dev.cwd.accountpal.ui.accounts.AccountFormRoute
 import dev.cwd.accountpal.ui.accounts.AccountsRoute
 import dev.cwd.accountpal.ui.auth.message
 import dev.cwd.accountpal.ui.profile.ProfileScreen
+import dev.cwd.accountpal.ui.reports.BalancesRoute
+import dev.cwd.accountpal.ui.reports.LedgerRoute
 import dev.cwd.accountpal.ui.theme.Appearance
 import dev.cwd.accountpal.ui.transactions.TransactionsRoute
 import dev.cwd.accountpal.ui.transactions.form.TransactionFormRoute
@@ -50,6 +54,7 @@ internal fun Workspace(
     dismissError: () -> Unit,
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
+    reports: ReportsRepository,
 ) {
     // This owner outlives tab switches, but never a sign-out.
     val owner = rememberViewModelStoreOwner()
@@ -60,6 +65,16 @@ internal fun Workspace(
     fun notifyUser(message: String) {
         messages.currentSnackbarData?.dismiss()
         scope.launch { messages.showSnackbar(message) }
+    }
+
+    fun openAccountForm(account: Account?) {
+        messages.currentSnackbarData?.dismiss()
+        model.openAccountForm(account)
+    }
+
+    fun openLedger(name: String) {
+        messages.currentSnackbarData?.dismiss()
+        model.openLedger(name)
     }
 
     fun closeProfile() {
@@ -76,7 +91,9 @@ internal fun Workspace(
         Box(Modifier.fillMaxSize()) {
             NavDisplay(
                 backStack = model.backStack,
-                onBack = ::closeProfile,
+                onBack = {
+                    if (model.backStack.last() is Destination.AccountLedger) model.back() else closeProfile()
+                },
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
@@ -89,11 +106,13 @@ internal fun Workspace(
                                     messages.currentSnackbarData?.dismiss()
                                     model.openTransactionForm(mode, range)
                                 }
-                                MainTab.ACCOUNTS -> AccountsRoute(accounts) { original ->
-                                    messages.currentSnackbarData?.dismiss()
-                                    model.openAccountForm(original)
-                                }
-                                MainTab.OVERVIEW, MainTab.BALANCES -> TabPlaceholder(tab)
+                                MainTab.ACCOUNTS -> AccountsRoute(accounts, ::openAccountForm, ::openLedger)
+                                MainTab.BALANCES -> BalancesRoute(
+                                    reports, accounts, transactions, model.reportPeriods,
+                                    onAddAccount = { openAccountForm(null) },
+                                    onOpenLedger = ::openLedger,
+                                )
+                                MainTab.OVERVIEW -> TabPlaceholder(tab)
                             }
                         }
                     }
@@ -107,6 +126,11 @@ internal fun Workspace(
                         AccountFormRoute(form.original, accounts) { saved ->
                             val closed = model.closeForm(form)
                             if (closed && saved) notifyUser("Account saved")
+                        }
+                    }
+                    entry<Destination.AccountLedger> { ledger ->
+                        LedgerRoute(ledger.name, ledger.mode, reports, model.ledgerTotalsRange) {
+                            if (model.backStack.last() == ledger) model.back()
                         }
                     }
                     entry<Destination.Profile> {

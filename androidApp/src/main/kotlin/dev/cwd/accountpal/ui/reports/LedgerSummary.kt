@@ -1,0 +1,108 @@
+package dev.cwd.accountpal.ui.reports
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.common.ReportAmount
+import dev.cwd.accountpal.api.reports.BalanceSide
+import dev.cwd.accountpal.api.reports.balanceSide
+import dev.cwd.accountpal.feature.reports.ledger.LedgerSummary
+import dev.cwd.accountpal.ui.formatting.formatMagnitude
+import dev.cwd.accountpal.ui.formatting.label
+
+@Composable
+internal fun LedgerHeader(name: String, enabled: Boolean?, range: DateRange, fullHistory: Boolean, onFilter: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        if (enabled != null) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = if (enabled) colors.secondaryContainer else colors.surfaceContainerHigh,
+            ) {
+                Text(
+                    if (enabled) "Active account" else "Disabled account",
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(range.label(), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleSmall)
+            if (fullHistory) {
+                FilledTonalButton(onClick = onFilter, shape = MaterialTheme.shapes.medium) { Text("Filter totals") }
+            }
+        }
+        if (fullHistory) {
+            Text(
+                "Dates apply to totals only. History shows all transactions.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LedgerTotals(summary: LedgerSummary) {
+    Surface(shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (summary) {
+                is LedgerSummary.Report -> {
+                    Total("Opening balance", summary.opening.balanceLabel())
+                    DebitAndCredit(summary.debit, summary.credit)
+                    Total("Closing balance", summary.closing.balanceLabel(), highlight = true)
+                }
+                is LedgerSummary.Totals -> {
+                    DebitAndCredit(summary.debit, summary.credit)
+                    Total("Net balance", summary.net.balanceLabel(), highlight = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebitAndCredit(debit: ReportAmount, credit: ReportAmount) {
+    Total("Total debit", formatMagnitude(debit))
+    Total("Total credit", formatMagnitude(credit))
+    HorizontalDivider()
+}
+
+internal fun ReportAmount.balanceLabel(): String = when (balanceSide) {
+    BalanceSide.DEBIT -> "${formatMagnitude(this)} Debit"
+    BalanceSide.CREDIT -> "${formatMagnitude(this)} Credit"
+    BalanceSide.SETTLED -> formatMagnitude(this)
+}
+
+@Composable
+private fun Total(label: String, amount: String, highlight: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Text(amount, style = MaterialTheme.typography.titleMedium, color = if (highlight) colors.primary else colors.onSurface)
+    }
+}

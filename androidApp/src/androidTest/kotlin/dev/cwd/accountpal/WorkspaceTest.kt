@@ -63,7 +63,7 @@ class WorkspaceTest {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions)
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions, TestReports())
             }
         }
         ui.waitForIdle()
@@ -101,7 +101,8 @@ class WorkspaceTest {
             val expected = when (destination) {
                 MainTab.TRANSACTIONS -> "Weekly shopping"
                 MainTab.ACCOUNTS -> "Search accounts"
-                else -> destination.description
+                MainTab.BALANCES -> "Account balances"
+                MainTab.OVERVIEW -> destination.description
             }
             ui.onNodeWithText(expected).assertIsDisplayed()
         }
@@ -225,7 +226,7 @@ class WorkspaceTest {
     fun expiryClearsTabModelsAndStartsANewWorkspace() {
         show()
         tab("Accounts").performClick()
-        ui.onNodeWithText("All 0").assertIsDisplayed()
+        ui.onFilterTab("All", 0).assertIsDisplayed()
         assertEquals(1, accounts.accountChanges.subscriptionCount.value)
         openProfile()
         ui.runOnIdle { session.authState.value = AuthState.SignedOut }
@@ -234,7 +235,7 @@ class WorkspaceTest {
         ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
         tab("Transactions").assertIsSelected()
         tab("Accounts").performClick()
-        ui.onNodeWithText("All 0").assertIsDisplayed()
+        ui.onFilterTab("All", 0).assertIsDisplayed()
         assertEquals(2, accounts.loads)
     }
 

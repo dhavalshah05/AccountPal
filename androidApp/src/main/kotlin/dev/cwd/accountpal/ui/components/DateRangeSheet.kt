@@ -39,10 +39,12 @@ internal fun DateRangeSheet(
     range: DateRange,
     onApply: (DateRange) -> Unit,
     onDismiss: () -> Unit,
+    requireBothDates: Boolean = false,
 ) {
     var start by rememberSaveable { mutableStateOf(range.start?.pickerMillis()) }
     var end by rememberSaveable { mutableStateOf(range.end?.pickerMillis()) }
     val draft = DateRange(start?.let(::dateFromPicker), end?.let(::dateFromPicker))
+    val missingDate = requireBothDates && (start == null || end == null)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -55,12 +57,14 @@ internal fun DateRangeSheet(
             Text("Date range", style = MaterialTheme.typography.headlineSmall)
             DateField("Start date", start) { start = it }
             DateField("End date", end) { end = it }
-            if (!draft.isValid()) {
+            if (missingDate) {
+                Text("Choose both dates for a custom period.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (!draft.isValid()) {
                 Text("End date must be on or after start date.", color = MaterialTheme.colorScheme.error)
             }
             Button(
                 onClick = { onApply(draft) },
-                enabled = draft.isValid(),
+                enabled = !missingDate && draft.isValid(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
             ) { Text("Apply dates") }

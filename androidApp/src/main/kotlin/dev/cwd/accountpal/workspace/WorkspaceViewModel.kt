@@ -9,6 +9,7 @@ import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
+import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerMode
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.navigation.Destination
 import dev.cwd.accountpal.navigation.MainTab
@@ -36,8 +37,20 @@ internal class WorkspaceViewModel : ViewModel() {
     }
 
     fun openAccountForm(original: Account?) {
-        if (destinations.last() != Destination.Tabs || selectedTab != MainTab.ACCOUNTS) return
+        if (destinations.last() != Destination.Tabs) return
+        val addingFromBalances = selectedTab == MainTab.BALANCES && original == null
+        if (selectedTab != MainTab.ACCOUNTS && !addingFromBalances) return
         destinations.add(Destination.AccountForm(original))
+    }
+
+    fun openLedger(name: String) {
+        if (destinations.last() != Destination.Tabs) return
+        val mode = when (selectedTab) {
+            MainTab.ACCOUNTS -> AccountLedgerMode.FullHistory
+            MainTab.BALANCES -> AccountLedgerMode.Report(reportPeriods.period.value.range)
+            else -> return
+        }
+        destinations.add(Destination.AccountLedger(name, mode))
     }
 
     fun closeForm(form: Destination.Form): Boolean {
