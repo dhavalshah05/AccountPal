@@ -25,8 +25,8 @@ start_server() {
   export SERVER_SSL_KEY_STORE="$keystore" SERVER_SSL_KEY_STORE_TYPE=PKCS12
   export SERVER_SSL_KEY_STORE_PASSWORD
   SERVER_SSL_KEY_STORE_PASSWORD=$(cat "$password_file")
-  export VAADIN_LAUNCH_BROWSER=false ACCOUNTPAL_TRIAL_WEB=true ACCOUNTPAL_SMS_ENABLED=true
-  exec ./gradlew :ui-vaadin:bootRun --console=plain
+  export ACCOUNTPAL_TRIAL_WEB=true ACCOUNTPAL_SMS_ENABLED=true
+  exec ./gradlew bootRun --console=plain
 }
 
 app=mobile-rn/android/app

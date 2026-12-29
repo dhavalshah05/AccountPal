@@ -1,13 +1,14 @@
-# AccountPal
+# AccountPal Server
 
-AccountPal is a personal accounting web app. Sign in with Google to open your own ledger. Enter a transaction once by choosing its credit and debit accounts. The entry appears in Transactions and in both account ledgers.
+This Spring Boot application serves the AccountPal REST API, handles Google sign-in and stores ledger data in PostgreSQL. The React client runs separately during development.
 
 ## Project structure
 
 | Path | Responsibility |
 | --- | --- |
 | [`src/main/kotlin`](src/main/kotlin) | Kotlin and Spring services, account and transaction logic, and PostgreSQL access through `JdbcClient` |
-| [`ui-vaadin`](ui-vaadin) | Vaadin views and the Spring Boot application entry point |
+| [`src/main/kotlin/dev/cwd/accountpal/mobile`](src/main/kotlin/dev/cwd/accountpal/mobile) | REST controllers and session handling for web and mobile clients |
+| [`src/test/kotlin`](src/test/kotlin) | Server tests, including PostgreSQL integration tests |
 | [`src/main/resources/db/migration`](src/main/resources/db/migration) | Flyway SQL migrations |
 
 ## Configure each environment
@@ -32,7 +33,7 @@ Use the development Supabase database and Google OAuth client on your computer. 
    ACCOUNTPAL_GOOGLE_CLIENT_SECRET=your-google-web-client-secret
    ```
 
-`ACCOUNTPAL_PORT` sets Docker's published port and defaults to `8080`. Spring Boot reads the database and Google credentials from `.env` during local development. Docker passes them to the container at startup. Keep the real `.env` in each checkout. Git and the Docker build context exclude it. [Spring Boot configuration](ui-vaadin/src/main/resources/application.properties) · [Git ignore rules](.gitignore) · [Docker build exclusions](.dockerignore)
+`ACCOUNTPAL_PORT` sets Docker's published port and defaults to `8080`. Spring Boot reads the database and Google credentials from `.env` during local development. Docker passes them to the container at startup. Keep the real `.env` in each checkout. Git and the Docker build context exclude it. [Spring Boot configuration](src/main/resources/application.properties) · [Git ignore rules](.gitignore) · [Docker build exclusions](.dockerignore)
 
 Flyway applies pending migrations to the `accountpal` schema at startup. The database named in your `.env` is where the app reads and writes accounts and transactions. [Migrations](src/main/resources/db/migration)
 
@@ -49,28 +50,28 @@ In each Google Cloud project, open **Google Auth Platform → Clients**, select 
 
 On startup, Flyway applies [V4](src/main/resources/db/migration/V4__add_ledger_ownership.sql) automatically. Existing rows are hidden until an owner claims them. New entries belong to the signed-in user immediately. Skip the manual assignment for an empty database.
 
-1. Sign in to the upgraded app as the ledger owner and copy the **Google user ID** from **Profile**.
+1. Sign in as the ledger owner and copy `googleId` from the authenticated response to `GET /api/mobile/profile`.
 2. Open the matching Supabase project's **SQL Editor**. Paste the assignment script, fill in `owner_google_id` in the editor, and run the whole block before creating accounts with the same names. It assigns only unclaimed accounts and transactions, including deleted transactions, in one database transaction. [Assignment script](src/main/resources/db/manual/assign_existing_ledger.sql)
-3. Refresh **Accounts** and **Transactions** to see the assigned ledger. You can sign out from **Profile**.
+3. Refresh **Accounts** and **Transactions** to see the assigned ledger.
 
 ## Local development
 
 ### Set up and run
 
-Install a **Java 21 JDK**, clone the repository, and configure the development credentials and Google callback above. Use the included Gradle wrapper for the project's Gradle version. [Java toolchain](ui-vaadin/build.gradle.kts) · [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties)
+Install a **Java 21 JDK**, clone the repository, and configure the development credentials and Google callback above. Use the included Gradle wrapper for the project's Gradle version. [Java toolchain](build.gradle.kts) · [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties)
 
 ```sh
 java -version
-./gradlew :ui-vaadin:bootRun
+./gradlew bootRun
 ```
 
-Open [Transactions](http://localhost:8080/transactions) or [Accounts](http://localhost:8080/accounts). Press `Ctrl+C` in the terminal to stop the app. To use another local development port on macOS or Linux, run `SERVER_PORT=9090 ./gradlew :ui-vaadin:bootRun`. [Spring Boot environment variables](https://docs.spring.io/spring-boot/reference/features/external-config.html)
+Check [the session endpoint](http://localhost:8080/api/mobile/csrf) for a JSON response. The server runs without a bundled frontend. Press `Ctrl+C` in the terminal to stop the app. To use another local development port on macOS or Linux, run `SERVER_PORT=9090 ./gradlew bootRun`. [Spring Boot environment variables](https://docs.spring.io/spring-boot/reference/features/external-config.html)
 
 ### Run from IntelliJ IDEA
 
 1. Open the repository root as a Gradle project.
 2. Set the **Project SDK** and **Gradle JVM** to Java 21. Use the Gradle wrapper as the Gradle distribution.
-3. Run the Gradle task `:ui-vaadin:bootRun` from the Gradle tool window or create a Gradle run configuration for that task. The task uses the repository root as its working directory and reads `.env` there. [IntelliJ Gradle setup](https://www.jetbrains.com/help/idea/gradle.html) · [AccountPal bootRun configuration](ui-vaadin/build.gradle.kts)
+3. Run the Gradle task `bootRun` from the Gradle tool window or create a Gradle run configuration for that task. The task uses the repository root as its working directory and reads `.env` there. [IntelliJ Gradle setup](https://www.jetbrains.com/help/idea/gradle.html) · [AccountPal bootRun configuration](build.gradle.kts)
 
 ### Build and test
 
@@ -78,15 +79,17 @@ Open [Transactions](http://localhost:8080/transactions) or [Accounts](http://loc
 ./gradlew build
 ```
 
-### Prepare a production release
+Docker is required for the PostgreSQL integration tests. Testcontainers skips them when Docker is unavailable.
+
+### Build the server JAR
 
 On your development machine, build the source you intend to release:
 
 ```sh
-./gradlew :ui-vaadin:test :ui-vaadin:bootJar
+./gradlew test bootJar
 ```
 
-The `bootJar` task packages the production frontend and server, then automatically copies the executable JAR from `ui-vaadin/build/libs/` to `deploy/accountpal.jar`. Commit that file with the corresponding source changes and include both in `releases/production`. The Pi receives the JAR on its next Git pull. [Gradle build configuration](ui-vaadin/build.gradle.kts) · [Vaadin production packaging](https://vaadin.com/docs/latest/getting-started/starters/gradle#building-for-production)
+The `bootJar` task copies the executable server JAR from `build/libs/` to `deploy/accountpal.jar`. This build contains only the backend. Keep the existing production release on the Pi until the React frontend is packaged. [Gradle build configuration](build.gradle.kts)
 
 ## Production on Linux with Docker
 
@@ -107,11 +110,7 @@ The `bootJar` task packages the production frontend and server, then automatical
 git pull --ff-only && ./start-docker.sh
 ```
 
-The startup script reads the host port and recreates the container so it opens the JAR from the new checkout. Compose mounts `deploy/accountpal.jar` read-only in a Java 21 runtime container and loads credentials from the Pi's `.env`. Docker downloads the runtime image on first use. Look for `Vaadin is running in production mode` and `Started AccountpalApplicationKt` in the startup logs. [Startup script](start-docker.sh) · [Compose configuration](compose.yaml)
-
-### Open the app
-
-Connect your device to Tailscale, open the Pi's Transactions page, and select **Sign in with Google**. After Google returns you to AccountPal, open **Profile** to confirm the account. If this is the first deployment of V4 over an existing ledger, complete the assignment above. [Production Transactions](https://accountpal.tail5a5ebd.ts.net/transactions) · [Assign an existing ledger](#assign-an-existing-ledger-after-upgrading)
+The startup script reads the host port and recreates the container so it opens the JAR from the new checkout. Compose mounts `deploy/accountpal.jar` read-only in a Java 21 runtime container and loads credentials from the Pi's `.env`. Docker downloads the runtime image on first use. Look for `Started AccountpalApplicationKt` in the startup logs. [Startup script](start-docker.sh) · [Compose configuration](compose.yaml)
 
 ### Update, check logs, and stop
 
@@ -163,12 +162,12 @@ Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` to check t
 
 ### Review SMS expenses locally
 
-Use the development Supabase project in `.env`. The trial server runs Flyway (including [V5](src/main/resources/db/migration/V5__sms_imports.sql) and [V6](src/main/resources/db/migration/V6__distinguish_live_sms_receipts.sql)), enables SMS processing, and listens on loopback for [Vaadin](http://localhost:8080/inbox) and Android HTTPS on port 8443.
+Use the development Supabase project in `.env`. The trial server runs Flyway (including [V5](src/main/resources/db/migration/V5__sms_imports.sql) and [V6](src/main/resources/db/migration/V6__distinguish_live_sms_receipts.sql)), enables SMS processing, and serves the API on loopback over HTTP on port 8080 and HTTPS on port 8443.
 
 1. Set `ACCOUNTPAL_AI_API_KEY` in the ignored `.env` to a client key for the home AI proxy. Set `ACCOUNTPAL_SMS_KEY` once to the output of `openssl rand -hex 32`. Keep this encryption key stable while messages are queued. The optional model and endpoint settings are in [.env.example](.env.example).
-2. Start, build and install the trial as above. Sign in on both devices with the same Google account. After reconnecting a phone, run `adb reverse tcp:8443 tcp:8443` again.
+2. Start, build and install the trial as above. Sign in on the phone. After reconnecting a phone, run `adb reverse tcp:8443 tcp:8443` again.
 3. In Messages, select a single expense alert and share it as **plain text** to **AccountPal Dev**. For a synthetic test, use “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Choosing the app immediately queues the full text without an import prompt or content checks. Share only messages you intend to send to the backend.
-4. Review the suggested date, amount, credit account (payment source) and debit account (expense) in either Inbox. Refresh the web page after extraction. Approve once or ignore. Leave **Remember choices** selected to reuse the payment source and merchant mappings. Change or forget mappings in either client. Sharing the same SMS again should produce no new transaction.
+4. Review the suggested date, amount, credit account (payment source) and debit account (expense) in the Android Inbox. Approve once or ignore. Leave **Remember choices** selected to reuse the payment source and merchant mappings. Change or forget mappings in the app. Sharing the same SMS again should produce no new transaction.
 
 The app encrypts shared text in the signed-in account’s offline queue. WorkManager retries connection failures. After a session expires, sign in with the original Google account to resume. The backend accepts shared text without content checks, including messages containing OTPs. Only share expenses. It checks for duplicates by payment reference or normalized text. AI suggests fields for review. If it cannot extract the amount, enter it during review. An identical manual share cannot distinguish two payments without distinct references or message text. A server rejection clears that share from the upload queue and leaves a notice in Inbox.
 

@@ -46,7 +46,7 @@ case "${1:-}" in
             --user 10001:10001 --workdir /app \
             --mount "type=bind,source=$PWD/deploy/accountpal.jar,target=/app/accountpal.jar,readonly" \
             -p "127.0.0.1:$ACCOUNTPAL_PORT:8080" eclipse-temurin:21-jre \
-            java -jar /app/accountpal.jar --vaadin.launch-browser=false
+            java -jar /app/accountpal.jar
         ;;
     *)
         printf '%s\n' 'Usage: ./start-docker.sh [--engine-only]' >&2

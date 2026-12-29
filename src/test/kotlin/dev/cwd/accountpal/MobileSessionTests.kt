@@ -17,9 +17,13 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.security.core.context.SecurityContextImpl
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
+import org.springframework.security.oauth2.core.user.DefaultOAuth2User
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -30,7 +34,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.ObjectMapper
 import java.time.Instant
+import java.net.URI
+import java.net.URLDecoder
 import java.util.UUID
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -75,6 +82,36 @@ class MobileSessionTests {
 		val session = result.request.getSession(false) as MockHttpSession
 		assertNotEquals(old.id, session.id)
 		return session
+	}
+
+	@Test
+	fun `Google login uses the browser origin for its callback`() {
+		val response = mvc.perform(get("http://localhost:8080/oauth2/authorization/google"))
+			.andExpect(status().is3xxRedirection).andReturn().response
+		val redirect = URI.create(requireNotNull(response.redirectedUrl))
+		assertEquals("accounts.google.com", redirect.host)
+		val query = URLDecoder.decode(redirect.rawQuery, Charsets.UTF_8)
+		assertTrue("redirect_uri=http://localhost:8080/login/oauth2/code/google" in query.split("&"))
+	}
+
+	@Test
+	fun `failed Google callback returns to the browser login error page`() {
+		mvc.perform(get("/login/oauth2/code/google").param("error", "access_denied").param("state", "invalid"))
+			.andExpect(redirectedUrl("/login?error"))
+	}
+
+	@Test
+	fun `the API accepts the browser OAuth session and invalidates it on logout`() {
+		val user = DefaultOAuth2User(emptyList(), mapOf("sub" to "browser-user"), "sub")
+		val auth = OAuth2AuthenticationToken(user, user.authorities, "google")
+		val session = MockHttpSession()
+		session.setAttribute(SPRING_SECURITY_CONTEXT_KEY, SecurityContextImpl(auth))
+
+		mvc.perform(get("/api/mobile/profile").session(session))
+			.andExpect(status().isOk).andExpect(jsonPath("$.googleId").value("browser-user"))
+		mvc.perform(post("/api/mobile/logout").session(session).header("X-CSRF-TOKEN", csrf(session)))
+			.andExpect(status().isNoContent)
+		assertTrue(session.isInvalid)
 	}
 
 	@Test

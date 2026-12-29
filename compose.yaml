@@ -3,7 +3,7 @@ services:
     image: eclipse-temurin:21-jre
     working_dir: /app
     user: "10001:10001"
-    command: ["java", "-jar", "/app/accountpal.jar", "--vaadin.launch-browser=false"]
+    command: ["java", "-jar", "/app/accountpal.jar"]
     volumes:
       - type: bind
         source: ./deploy/accountpal.jar

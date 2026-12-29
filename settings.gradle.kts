@@ -1,2 +1,1 @@
-rootProject.name = "accountpal"
-include("ui-vaadin")
+rootProject.name = "accountPal-server"

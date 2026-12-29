@@ -35,7 +35,7 @@ import kotlin.test.assertNotEquals
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = [
 	"accountpal.sms.enabled=true", "accountpal.sms.delay=3600000", "ACCOUNTPAL_AI_API_KEY=test",
 	"ACCOUNTPAL_SMS_KEY=0000000000000000000000000000000000000000000000000000000000000000",
-	"ACCOUNTPAL_GOOGLE_CLIENT_ID=test-client", "ACCOUNTPAL_GOOGLE_CLIENT_SECRET=test-secret", "vaadin.launch-browser=false", "vaadin.productionMode=true",
+	"ACCOUNTPAL_GOOGLE_CLIENT_ID=test-client", "ACCOUNTPAL_GOOGLE_CLIENT_SECRET=test-secret",
 ])
 class MobileLedgerFlowTests {
 	companion object {
