@@ -108,7 +108,24 @@ Include the tested JAR and its corresponding server changes in `releases/product
    SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_REDIRECTURI=https://accountpal.tail5a5ebd.ts.net/login/oauth2/code/google
    ```
 
-### Pull and start on the Pi
+### Deploy directly from the Mac
+
+After pushing the release to `releases/production`, connect to Tailscale and run the following commands in a terminal from the server project. The Mac needs OpenSSH and `sshpass`.
+
+```sh
+./deploy.sh check
+./deploy.sh
+```
+
+The [deployment script](deploy.sh) connects directly to the AccountPal container using its [pinned public SSH key](scripts/accountpal-known-hosts). The first command checks the login. The second asks the container to fetch the production branch, fast-forward and restart the app if needed. It does not push local edits or upload the Mac's JAR.
+
+Keep the private `.deploy-credentials` file in the project root. Line one contains `accountpal-deploy` and line two contains its password in plaintext. The file must belong to the current user with mode `600`. Keep it out of Git, shared folders and logs. Use a unique password. Rotate it in the container and update the local file together.
+
+The [SSH configuration](scripts/deployment/accountpal-ssh.conf) restricts this login to the Tailscale IPv4 range and disables shells and forwarding. The [command handler](scripts/deployment/accountpal-ssh.py) accepts only `check` and `deploy`. The [socket](scripts/deployment/accountpal-deploy.socket) starts a [fixed service](scripts/deployment/accountpal-deploy@.service) inside the container. The account has no Docker group membership. The container administrator installs these files separately from Git releases.
+
+The [release command](scripts/deployment/accountpal-release) requires a clean production checkout and rejects changes to `start-docker.sh` or `compose.yaml` for separate review. It checks the web entry point and the signed-out profile response. If startup fails, it attempts to restore the last commit in detached mode. An administrator must review the failure and switch the checkout back to the corrected production branch before the next deploy.
+
+### Pull and start inside the AccountPal container
 
 ```sh
 git pull --ff-only && ./start-docker.sh

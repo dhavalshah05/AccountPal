@@ -1,0 +1,9 @@
+[Socket]
+ListenStream=/run/accountpal-deploy.sock
+SocketGroup=accountpal-deploy
+SocketMode=0660
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

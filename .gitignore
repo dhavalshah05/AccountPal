@@ -40,3 +40,6 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+# Local deployment credentials
+/.deploy-credentials*
