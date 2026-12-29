@@ -14,7 +14,7 @@ web=$(cd "${ACCOUNTPAL_WEB_DIR:-../accountPal-kmp/webApp}" && pwd)
     cd "$web"
     npm ci
     npm test
-    ../gradlew jsBrowserTest
+    ../gradlew -p .. jsBrowserTest
 )
 
 ./gradlew test bootJar -PwebDist="$web/dist" \
