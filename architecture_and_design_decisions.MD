@@ -38,7 +38,7 @@ Use a single browser origin for React, Spring OAuth and the REST API. Spring han
 
 For local development, run these commands from `webApp` in separate terminals.
 
-1. `npm run dev:backend` starts the Spring JAR from the sibling `accountPal-server/deploy` directory on `127.0.0.1:18082`. Spring reads the development Google and Supabase settings from the sibling `accountpal/.env` and applies pending Flyway migrations. Set `JAVA_21_HOME` to select a JDK explicitly.
+1. `npm run dev:backend` builds and starts the Spring JAR from the sibling `accountPal-server/build/libs` directory on `127.0.0.1:18082`. Spring reads the development Google and Supabase settings from the sibling `accountpal/.env` and applies pending Flyway migrations. Set `JAVA_21_HOME` to select a JDK explicitly.
 2. `npm run dev` builds the shared library and serves React at [http://localhost:8080](http://localhost:8080). Use this exact origin for the registered Google callback at `http://localhost:8080/login/oauth2/code/google`.
 
 The [Vite proxy](webApp/vite.config.ts) preserves the browser's Host header so Spring generates the registered callback URL. React handles `/login?error`. Keep the backend credentials out of Vite and the web bundle.
