@@ -3,6 +3,7 @@ import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.feature.accounts.create.CreateAccountStatus
+import dev.cwd.accountpal.feature.accounts.edit.EditAccountStatus
 import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
 import dev.cwd.accountpal.feature.accounts.listing.AccountsEmptyReason
 import kotlin.test.Test
@@ -12,6 +13,11 @@ class AccountsSnapshotTest {
     @Test
     fun createAccountStatusesMatch() {
         assertSameNames(CreateAccountStatus.entries, WebCreateAccountStatus.entries)
+    }
+
+    @Test
+    fun editAccountStatusesMatch() {
+        assertSameNames(EditAccountStatus.entries, WebEditAccountStatus.entries)
     }
 
     @Test

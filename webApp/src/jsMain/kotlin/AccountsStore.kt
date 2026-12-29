@@ -1,8 +1,5 @@
 @file:OptIn(ExperimentalJsExport::class)
 
-import dev.cwd.accountpal.api.accounts.AccountUsage
-import dev.cwd.accountpal.api.accounts.UpdateAccount
-import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
 import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 
@@ -47,12 +44,5 @@ class AccountsActions internal constructor(
 
     fun createAccountStore(): CreateAccountStore = createAccountStore(repository)
 
-    suspend fun updateAccount(id: String, enabled: Boolean, usage: WebAccountUsage): WebAccountError? {
-        val changes = UpdateAccount(enabled, AccountUsage.valueOf(usage.name))
-        return when (val result = repository.updateAccount(id, changes)) {
-            is RepositoryResult.Success -> null
-            is RepositoryResult.Failure -> WebAccountError.valueOf(result.error.name)
-            is RepositoryResult.CommonFailure -> error(result.error.name)
-        }
-    }
+    fun editAccountStore(account: WebAccount): EditAccountStore = editAccountStore(account.account, repository)
 }

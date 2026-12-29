@@ -9,7 +9,8 @@ import {
   type WebAccountCounts, type WebCommonError,
 } from "./kotlin"
 import { useScreenState } from "./useScreenState"
-import { AccountEditor, typeLabels, usageLabels } from "./AccountEditor"
+import { typeLabels, usageLabels } from "./AccountForm"
+import { EditAccountDialog } from "./EditAccountDialog"
 import { CreateAccountDialog } from "./CreateAccountDialog"
 import { DemoControls } from "./DemoControls"
 import type { Scenario } from "./main"
@@ -101,6 +102,16 @@ export function AccountsPage({ store, restart }: {
     return () => clearTimeout(timer)
   }, [showSaved])
 
+  function openEditor(account: WebAccount | null) {
+    setShowSaved(false)
+    setEditing(account)
+  }
+
+  function closeEditor(saved: boolean) {
+    setEditing(undefined)
+    setShowSaved(saved)
+  }
+
   const loaded = content instanceof WebAccountsContent.Loaded ? content : null
   const rows = loaded?.accounts
   const busy = content === WebAccountsContent.Loading || loaded?.isRefreshing
@@ -118,7 +129,7 @@ export function AccountsPage({ store, restart }: {
         <section className="hero">
           <h1>Accounts</h1>
           <p>Manage your accounts and how you use them.</p>
-          <button className="primary" disabled={!loaded} onClick={() => { setShowSaved(false); setEditing(null) }}>
+          <button className="primary" disabled={!loaded} onClick={() => openEditor(null)}>
             <Plus size={18} />Add account
           </button>
           <img className="art" src="/wallet.svg" alt="" />
@@ -187,7 +198,7 @@ export function AccountsPage({ store, restart }: {
               <thead><tr><th>Account name</th><th>Type</th><th>Usage</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 {rows.map(account =>
-                  <AccountRow key={account.id} account={account} edit={() => setEditing(account)} />
+                  <AccountRow key={account.id} account={account} edit={() => openEditor(account)} />
                 )}
               </tbody>
             </table>
@@ -195,15 +206,8 @@ export function AccountsPage({ store, restart }: {
         </section>
       </main>
       {showSaved && <div role="status" className="notice">Account saved</div>}
-      {editing === null && (
-        <CreateAccountDialog store={store} onClose={saved => {
-          setEditing(undefined)
-          setShowSaved(saved)
-        }} />
-      )}
-      {editing && (
-        <AccountEditor store={store} account={editing} onClose={() => setEditing(undefined)} />
-      )}
+      {editing === null && <CreateAccountDialog store={store} onClose={closeEditor} />}
+      {editing && <EditAccountDialog store={store} account={editing} onClose={closeEditor} />}
     </>
   )
 }

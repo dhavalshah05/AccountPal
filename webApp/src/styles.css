@@ -159,7 +159,11 @@ h2 { font-size: 21px; color: #1d2039; letter-spacing: -.5px; }
 @keyframes rotate { to { transform: rotate(360deg); } }
 dialog { padding: 26px; width: min(420px, 94%); border: none; border-radius: 20px; }
 dialog::backdrop { background: #19193455; }
-form, .discard { display: grid; gap: 20px; }
+form, .confirmation { display: grid; gap: 20px; }
+.confirmation { overflow-wrap: anywhere; }
+.confirmation p { line-height: 1.5; color: var(--muted); }
+.confirmation strong { color: #1d2039; }
+.confirmation .buttons { flex-wrap: wrap; }
 .field { display: grid; gap: 7px; }
 .field [role=alert] { font-size: 13px; }
 .field [aria-invalid=true] { border-color: #be4354; }

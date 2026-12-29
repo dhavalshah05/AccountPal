@@ -24,7 +24,7 @@ class FakeAccountsRepositoryTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun notifiesActiveObserversOnlyAfterSuccessfulWrites() = runTest {
+    fun notifiesActiveObserversAfterWritesButSkipsInvalidNamesAndUnknownAccounts() = runTest {
         repository.createAccount(CreateAccount("Cash", AccountType.ASSET))
         val snapshots = mutableListOf<List<Account>>()
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
@@ -36,7 +36,7 @@ class FakeAccountsRepositoryTest {
             repository.accountChanges.collect { otherObserverCount++ }
         }
 
-        val changes = UpdateAccount(enabled = false, usage = AccountUsage.DEBIT_ONLY)
+        val changes = UpdateAccount(AccountType.ASSET, AccountType.ASSET, false, AccountUsage.DEBIT_ONLY)
         repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
         val created = accounts()
         repository.createAccount(CreateAccount("wallet", AccountType.EXPENSE))
@@ -45,6 +45,29 @@ class FakeAccountsRepositoryTest {
         repository.updateAccount(created.last().id, changes)
         assertEquals(listOf(created, accounts()), snapshots)
         assertEquals(2, otherObserverCount)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun typeChangeAndConflictBothNotifyButOnlyTheFirstEditIsStored() = runTest {
+        repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
+        val original = accounts().single()
+        val snapshots = mutableListOf<Account>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.accountChanges.collect { snapshots.add(accounts().single()) }
+        }
+
+        val edit = UpdateAccount(AccountType.EXPENSE, AccountType.ASSET, false, AccountUsage.DEBIT_ONLY)
+        assertEquals(RepositoryResult.Success(Unit), repository.updateAccount(original.id, edit))
+        val updated = original.copy(accountType = AccountType.EXPENSE, enabled = false, usage = AccountUsage.DEBIT_ONLY)
+        assertEquals(updated, accounts().single())
+
+        val stale = UpdateAccount(AccountType.INCOME, AccountType.ASSET, true, AccountUsage.CREDIT_ONLY)
+        val conflict = RepositoryResult.Failure(AccountError.ACCOUNT_CONFLICT)
+        assertEquals(conflict, repository.updateAccount(original.id, stale))
+        assertEquals(conflict, repository.updateAccount(original.id, stale.copy(accountType = AccountType.ASSET)))
+        assertEquals(updated, accounts().single())
+        assertEquals(listOf(updated, updated, updated), snapshots)
     }
 
     @Test
@@ -72,7 +95,7 @@ class FakeAccountsRepositoryTest {
     fun disablingAnAccountDoesNotReleaseItsName() = runTest {
         repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
         val original = accounts().single()
-        val changes = UpdateAccount(enabled = false, usage = AccountUsage.DEBIT_ONLY)
+        val changes = UpdateAccount(AccountType.ASSET, AccountType.ASSET, false, AccountUsage.DEBIT_ONLY)
         repository.updateAccount(original.id, changes)
 
         val result = repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
@@ -108,7 +131,7 @@ class FakeAccountsRepositoryTest {
 
     @Test
     fun updatingAnUnknownAccountReturnsNotFound() = runTest {
-        val changes = UpdateAccount(enabled = false, usage = AccountUsage.CREDIT_ONLY)
+        val changes = UpdateAccount(AccountType.ASSET, AccountType.ASSET, false, AccountUsage.CREDIT_ONLY)
         val result = repository.updateAccount("missing", changes)
 
         assertEquals(RepositoryResult.Failure(AccountError.ACCOUNT_NOT_FOUND), result)

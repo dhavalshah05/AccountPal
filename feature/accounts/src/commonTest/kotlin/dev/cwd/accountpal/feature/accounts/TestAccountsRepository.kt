@@ -14,6 +14,8 @@ internal class TestAccountsRepository(
     override val accountChanges = MutableSharedFlow<Unit>()
     var loadCount = 0
         private set
+    val updates = mutableListOf<Pair<String, UpdateAccount>>()
+    var update: suspend () -> RepositoryResult<Unit, AccountError> = { RepositoryResult.Success(Unit) }
     val submissions = mutableListOf<CreateAccount>()
     var create: suspend () -> RepositoryResult<Unit, AccountError> = { RepositoryResult.Success(Unit) }
 
@@ -27,6 +29,11 @@ internal class TestAccountsRepository(
         return create()
     }
 
-    override suspend fun updateAccount(accountId: String, changes: UpdateAccount): Nothing =
-        error("Unexpected update")
+    override suspend fun updateAccount(
+        accountId: String,
+        changes: UpdateAccount,
+    ): RepositoryResult<Unit, AccountError> {
+        updates.add(accountId to changes)
+        return update()
+    }
 }

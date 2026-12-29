@@ -15,7 +15,7 @@ enum class WebAccountFilter { ALL, ENABLED, DISABLED }
 enum class WebAccountUsage { CREDIT_ONLY, DEBIT_ONLY, CREDIT_AND_DEBIT }
 
 @JsExport
-enum class WebAccountError { EMPTY_NAME, DUPLICATE_NAME, ACCOUNT_NOT_FOUND }
+enum class WebAccountError { EMPTY_NAME, DUPLICATE_NAME, ACCOUNT_NOT_FOUND, ACCOUNT_CONFLICT }
 
 @JsExport
 enum class WebCommonError { NETWORK_UNAVAILABLE, TIMEOUT, UNAUTHORIZED, SERVER_ERROR, UNKNOWN }
@@ -31,7 +31,7 @@ class WebAccountCounts internal constructor(counts: AccountCounts) {
 }
 
 @JsExport
-class WebAccount internal constructor(account: Account) {
+class WebAccount internal constructor(internal val account: Account) {
     val id = account.id
     val name = account.name
     val accountType = WebAccountType.valueOf(account.accountType.name)

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { X } from "lucide-react"
-import { WebAccountType, WebAccountUsage, type WebAccount, type WebAccountError, type AccountsStore } from "./kotlin"
+import { WebAccountType, WebAccountUsage, type WebAccountError } from "./kotlin"
 
 export const typeLabels: Record<WebAccountType["name"], string> = {
   ASSET: "Asset",
@@ -19,43 +19,8 @@ export const usageLabels: Record<WebAccountUsage["name"], string> = {
 export const messages: Record<WebAccountError["name"], string> = {
   DUPLICATE_NAME: "An account with this name already exists.",
   EMPTY_NAME: "Enter an account name.",
+  ACCOUNT_CONFLICT: "This account changed elsewhere. Reopen it to review the latest type.",
   ACCOUNT_NOT_FOUND: "This account no longer exists.",
-}
-
-export function AccountEditor({ store, account, onClose }: {
-  store: AccountsStore
-  account: WebAccount
-  onClose: () => void
-}) {
-  const [usage, setUsage] = useState(account.usage)
-  const [enabled, setEnabled] = useState(account.enabled)
-  const [error, setError] = useState("")
-  const [saving, setSaving] = useState(false)
-
-  async function submit() {
-    if (saving) return
-    setSaving(true)
-    try {
-      const failure = await store.actions.updateAccount(account.id, enabled, usage)
-      if (failure) setError(messages[failure.name])
-      else onClose()
-    } catch {
-      setError("Could not save this account. Please try again.")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <AccountForm title="Edit account" saving={saving} onSave={submit} onClose={onClose}
-      usage={usage} onUsageChanged={setUsage} enabled={enabled} onEnabledChanged={setEnabled}
-      error={error}>
-      <label>Account name<input disabled value={account.name} /></label>
-      <label>Account type<select disabled value={account.accountType.name}>
-        <option value={account.accountType.name}>{typeLabels[account.accountType.name]}</option>
-      </select></label>
-    </AccountForm>
-  )
 }
 
 export function AccountDialog({ onClose, children }: { onClose: () => void, children: ReactNode }) {
@@ -78,13 +43,14 @@ export function AccountDialog({ onClose, children }: { onClose: () => void, chil
   )
 }
 
-export function AccountForm({ title, children, usage, enabled, saving, error, onUsageChanged,
+export function AccountForm({ title, children, usage, enabled, saving, canSave = true, error, onUsageChanged,
   onEnabledChanged, onClose, onSave }: {
   title: string
   children: ReactNode
   usage: WebAccountUsage
   enabled: boolean
   saving: boolean
+  canSave?: boolean
   error?: string
   onUsageChanged: (usage: WebAccountUsage) => void
   onEnabledChanged: (enabled: boolean) => void
@@ -122,9 +88,49 @@ export function AccountForm({ title, children, usage, enabled, saving, error, on
         {error && <p role="alert">{error}</p>}
         <div className="buttons">
           <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
-          <button className="primary" disabled={saving}>{saving ? "Saving…" : "Save account"}</button>
+          <button className="primary" disabled={saving || !canSave}>{saving ? "Saving…" : "Save account"}</button>
         </div>
       </form>
+    </AccountDialog>
+  )
+}
+
+export function AccountTypeField({ value, disabled, showError = false, onSelect }: {
+  value: WebAccountType | null | undefined
+  disabled: boolean
+  showError?: boolean
+  onSelect: (type: WebAccountType) => void
+}) {
+  return (
+    <div className="field">
+      <label htmlFor="account-type">Account type</label>
+      <select id="account-type" required disabled={disabled} value={value?.name ?? ""}
+        aria-invalid={showError} aria-describedby={showError ? "type-error" : undefined}
+        onChange={event => onSelect(WebAccountType.valueOf(event.target.value))}>
+        {!value && <option value="" disabled>Choose type</option>}
+        {WebAccountType.values().map(type =>
+          <option key={type.name} value={type.name}>{typeLabels[type.name]}</option>
+        )}
+      </select>
+      {showError && <p id="type-error" role="alert">Choose an account type.</p>}
+    </div>
+  )
+}
+
+export function DiscardChangesDialog({ onKeep, onDiscard }: {
+  onKeep: () => void
+  onDiscard: () => void
+}) {
+  return (
+    <AccountDialog onClose={onKeep}>
+      <div className="confirmation">
+        <h2 id="editor-title">Discard changes?</h2>
+        <p>Your changes haven’t been saved.</p>
+        <div className="buttons">
+          <button className="secondary" onClick={onKeep}>Keep editing</button>
+          <button className="primary" onClick={onDiscard}>Discard</button>
+        </div>
+      </div>
     </AccountDialog>
   )
 }

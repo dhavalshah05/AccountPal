@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { WebAccountType, WebCreateAccountStatus, type AccountsStore, type CreateAccountStore } from "./kotlin"
-import { AccountDialog, AccountForm, messages, typeLabels } from "./AccountEditor"
+import { WebCreateAccountStatus, type AccountsStore, type CreateAccountStore } from "./kotlin"
+import { AccountForm, AccountTypeField, DiscardChangesDialog, messages } from "./AccountForm"
 import { useScreenState } from "./useScreenState"
 
 type CreateAccountProps = {
@@ -38,16 +38,7 @@ function CreateAccountForm({ store, onClose }: {
 
   if (status === WebCreateAccountStatus.CONFIRM_DISCARD) {
     return (
-      <AccountDialog onClose={() => actions.keepEditing()}>
-        <div className="discard">
-          <h2 id="editor-title">Discard changes?</h2>
-          <p>Your changes haven’t been saved.</p>
-          <div className="buttons">
-            <button className="secondary" onClick={() => actions.keepEditing()}>Keep editing</button>
-            <button className="primary" onClick={() => actions.discardChanges()}>Discard</button>
-          </div>
-        </div>
-      </AccountDialog>
+      <DiscardChangesDialog onKeep={() => actions.keepEditing()} onDiscard={() => actions.discardChanges()} />
     )
   }
 
@@ -64,18 +55,8 @@ function CreateAccountForm({ store, onClose }: {
           onChange={event => actions.onNameChanged(event.target.value)} />
         {nameError && <p id="name-error" role="alert">{messages[nameError.name]}</p>}
       </div>
-      <div className="field">
-        <label htmlFor="account-type">Account type</label>
-        <select id="account-type" required disabled={saving} value={state.selectedType?.name ?? ""}
-          aria-invalid={showTypeRequiredError} aria-describedby={showTypeRequiredError ? "type-error" : undefined}
-          onChange={event => actions.onAccountTypeSelected(WebAccountType.valueOf(event.target.value))}>
-          <option value="" disabled>Choose type</option>
-          {WebAccountType.values().map(type =>
-            <option key={type.name} value={type.name}>{typeLabels[type.name]}</option>
-          )}
-        </select>
-        {showTypeRequiredError && <p id="type-error" role="alert">Choose an account type.</p>}
-      </div>
+      <AccountTypeField value={state.selectedType} disabled={saving} showError={showTypeRequiredError}
+        onSelect={type => actions.onAccountTypeSelected(type)} />
     </AccountForm>
   )
 }

@@ -45,12 +45,22 @@ class FakeAccountsRepository(initialAccounts: List<Account> = emptyList()) : Acc
         accountId: String,
         changes: UpdateAccount,
     ): RepositoryResult<Unit, AccountError> {
-        mutex.withLock {
+        val result = mutex.withLock {
             val account = accounts[accountId]
                 ?: return RepositoryResult.Failure(AccountError.ACCOUNT_NOT_FOUND)
-            accounts[accountId] = account.copy(enabled = changes.enabled, usage = changes.usage)
+            if (account.accountType != changes.previousType) {
+                return@withLock RepositoryResult.Failure(AccountError.ACCOUNT_CONFLICT)
+            }
+
+            accounts[accountId] = account.copy(
+                accountType = changes.accountType,
+                enabled = changes.enabled,
+                usage = changes.usage,
+            )
+            RepositoryResult.Success(Unit)
         }
+        // A conflict also means observers may have a stale copy.
         mutableAccountChanges.emit(Unit)
-        return RepositoryResult.Success(Unit)
+        return result
     }
 }

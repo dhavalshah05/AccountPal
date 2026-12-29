@@ -4,7 +4,7 @@ import dev.cwd.accountpal.api.common.RepositoryResult
 import kotlinx.coroutines.flow.Flow
 
 interface AccountsRepository {
-    /** Signals successful writes to active observers. Load the current list on first use. */
+    /** Refresh after a successful write or a type conflict. Load the current list on first use. */
     val accountChanges: Flow<Unit>
 
     /** Lists the current user's accounts in name order, including disabled accounts. */
@@ -17,7 +17,11 @@ interface AccountsRepository {
      */
     suspend fun createAccount(account: CreateAccount): RepositoryResult<Unit, AccountError>
 
-    /** Returns [AccountError.ACCOUNT_NOT_FOUND] if the current user has no such account. */
+    /**
+     * Returns [AccountError.ACCOUNT_NOT_FOUND] for an unknown account.
+     * If the stored type differs from [UpdateAccount.previousType], leave all fields unchanged
+     * and return [AccountError.ACCOUNT_CONFLICT].
+     */
     suspend fun updateAccount(
         accountId: String,
         changes: UpdateAccount,
