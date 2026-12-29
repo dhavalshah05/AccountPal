@@ -48,7 +48,7 @@ internal class ApiClient(
         path: String,
         noinline setRequestBody: HttpRequestBuilder.() -> Unit,
     ): ApiResult<Response> = safeApiCall {
-        val url = endpoint(path)
+        val url = endpoint(path, emptyMap())
         val first = when (val result = sendPost(url, setRequestBody)) {
             is ApiResult.Failure -> return@safeApiCall result
             is ApiResult.Success -> result.data
@@ -95,7 +95,7 @@ internal class ApiClient(
         return ApiResult.Failure(ApiError.Http(401))
     }
 
-    private fun endpoint(path: String, query: Map<String, String?> = emptyMap()): Url {
+    private fun endpoint(path: String, query: Map<String, String?>): Url {
         val url = URLBuilder(config.baseUrl)
         url.appendPathSegments(path)
         for ((name, value) in query) {
