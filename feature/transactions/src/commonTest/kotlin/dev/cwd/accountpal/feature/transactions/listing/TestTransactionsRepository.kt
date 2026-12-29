@@ -12,11 +12,15 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 internal class TestTransactionsRepository : TransactionsRepository {
     override val transactionChanges = MutableSharedFlow<Unit>()
     val loads = mutableListOf<DateRange>()
+    val submissions = mutableListOf<TransactionInput>()
     val deletes = mutableListOf<Transaction>()
     val restores = mutableListOf<TransactionDeletion>()
 
     var load: suspend (DateRange) -> RepositoryResult<List<Transaction>, TransactionError> = {
         RepositoryResult.Success(emptyList())
+    }
+    var create: suspend (TransactionInput) -> RepositoryResult<Unit, TransactionError> = {
+        error("Unexpected create")
     }
     var delete: suspend (Transaction) -> RepositoryResult<TransactionDeletion, TransactionError> = {
         error("Unexpected delete")
@@ -40,7 +44,10 @@ internal class TestTransactionsRepository : TransactionsRepository {
         return restore(deletion)
     }
 
-    override suspend fun createTransaction(transaction: TransactionInput): Nothing = error("Unexpected create")
+    override suspend fun createTransaction(transaction: TransactionInput): RepositoryResult<Unit, TransactionError> {
+        submissions.add(transaction)
+        return create(transaction)
+    }
 
     override suspend fun updateTransaction(original: Transaction, changes: TransactionInput): Nothing =
         error("Unexpected update")
