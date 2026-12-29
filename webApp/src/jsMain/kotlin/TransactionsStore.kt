@@ -1,7 +1,6 @@
 @file:OptIn(ExperimentalJsExport::class)
 
 import dev.cwd.accountpal.api.accounts.AccountsRepository
-import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
@@ -41,12 +40,7 @@ class TransactionsActions internal constructor(
         transactionFormStore(mode, accountsRepository, repository, viewModel.state.value.dateRange)
 
     fun applyDateRange(start: String, end: String): Boolean {
-        val range = try {
-            DateRange(start.toOptionalDate(), end.toOptionalDate())
-        } catch (_: IllegalArgumentException) {
-            return false
-        }
-        if (!range.isValid()) return false
+        val range = parseDateRange(start, end) ?: return false
         viewModel.applyDateRange(range)
         return true
     }
@@ -62,8 +56,6 @@ class TransactionsActions internal constructor(
     fun dismissUndo() = viewModel.dismissUndo()
     fun dismissActionError() = viewModel.dismissActionError()
 }
-
-private fun String.toOptionalDate(): LocalDate? = if (isEmpty()) null else LocalDate.parse(this)
 
 private fun todayInIndia(): LocalDate {
     val indiaOffset = 330.minutes

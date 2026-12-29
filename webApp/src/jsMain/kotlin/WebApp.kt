@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalJsExport::class)
 
+import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
+import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerMode
 import dev.cwd.accountpal.implementation.AppDependencies
 import dev.cwd.accountpal.implementation.networking.ApiConfig
 
@@ -20,6 +22,15 @@ class WebApp {
 @JsExport
 class WebWorkspace internal constructor(private val dependencies: AppDependencies) {
     private val reportPeriods = ReportPeriodState()
+    private val totalsRange = LedgerTotalsRange()
+
+    fun createAccountLedgerStore(name: String): AccountLedgerStore =
+        createLedgerStore(name, AccountLedgerMode.FullHistory, dependencies.reportsRepository, totalsRange)
+
+    fun createReportLedgerStore(name: String, start: String, end: String): AccountLedgerStore? {
+        val range = parseDateRange(start, end) ?: return null
+        return createLedgerStore(name, AccountLedgerMode.Report(range), dependencies.reportsRepository, totalsRange)
+    }
 
     fun createAccountsStore(): AccountsStore = createAccountsStore(dependencies.accountsRepository)
 

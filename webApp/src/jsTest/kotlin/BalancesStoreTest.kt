@@ -1,9 +1,13 @@
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.CreateAccount
+import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountBalance
 import dev.cwd.accountpal.api.reports.BalanceSide
+import dev.cwd.accountpal.api.reports.AccountLedger
+import dev.cwd.accountpal.api.reports.LedgerError
+import dev.cwd.accountpal.api.reports.LedgerHistory
 import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.api.transactions.TransactionInput
 import dev.cwd.accountpal.feature.reports.balances.BalanceSortOrder
@@ -41,6 +45,12 @@ class BalancesStoreTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val calls = mutableListOf<LocalDate?>()
         val reports = object : ReportsRepository {
+            override suspend fun getAccountLedger(
+                accountName: String,
+                range: DateRange,
+                history: LedgerHistory,
+            ): RepositoryResult<AccountLedger, LedgerError> = error("Unexpected ledger request")
+
             override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
                 calls.add(end)
                 return RepositoryResult.Success(emptyList())

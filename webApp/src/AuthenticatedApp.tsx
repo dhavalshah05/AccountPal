@@ -1,21 +1,25 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { ArrowLeftRight, Scale, Wallet } from "lucide-react"
-import type { AccountsStore, AuthSnapshot, BalancesStore, TransactionsStore, WebApp } from "./kotlin"
+import type { AccountLedgerStore, AccountsStore, AuthSnapshot, BalancesStore, TransactionsStore, WebApp } from "./kotlin"
 import { AccountsPage } from "./AccountsPage"
 import { LogoutButton } from "./LogoutButton"
+import { openLedger } from "./ledgerNavigation"
 
+const AccountLedgerPage = lazy(() => import("./AccountLedgerPage"))
 const BalancesPage = lazy(() => import("./BalancesPage"))
 const TransactionsPage = lazy(() => import("./TransactionsPage"))
 
 type Page =
+  | { name: "ledger", store: AccountLedgerStore }
   | { name: "accounts", store: AccountsStore }
   | { name: "transactions", store: TransactionsStore }
   | { name: "balances", store: BalancesStore }
 
-const titles = { accounts: "Accounts", transactions: "Transactions", balances: "Balances" }
+const titles = { ledger: "Account ledger", accounts: "Accounts", transactions: "Transactions", balances: "Balances" }
 
 function CurrentPage({ page }: { page: Page }) {
   switch (page.name) {
+    case "ledger": return <AccountLedgerPage store={page.store} />
     case "accounts": return <AccountsPage store={page.store} />
     case "transactions": return <TransactionsPage store={page.store} />
     case "balances": return <BalancesPage store={page.store} />
@@ -30,11 +34,18 @@ export function AuthenticatedApp({ user, app }: {
 
   useEffect(() => {
     const workspace = app.createWorkspace()
+    let ledgerStore: AccountLedgerStore | undefined
     let balancesStore: BalancesStore | undefined
     let accountsStore: AccountsStore | undefined
     let transactionsStore: TransactionsStore | undefined
 
     function navigate() {
+      ledgerStore?.close()
+      ledgerStore = openLedger(location.hash, workspace) ?? undefined
+      if (ledgerStore) {
+        setPage({ name: "ledger", store: ledgerStore })
+        return
+      }
       switch (location.hash) {
         case "#transactions":
           transactionsStore ??= workspace.createTransactionsStore()
@@ -54,6 +65,7 @@ export function AuthenticatedApp({ user, app }: {
     window.addEventListener("hashchange", navigate)
     return () => {
       window.removeEventListener("hashchange", navigate)
+      ledgerStore?.close()
       balancesStore?.close()
       accountsStore?.close()
       transactionsStore?.close()

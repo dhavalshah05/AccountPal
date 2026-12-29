@@ -5,6 +5,7 @@ import {
   type BalancesStore, type WebBalanceCounts, type WebCommonError,
 } from "./kotlin"
 import { useScreenState } from "./useScreenState"
+import { ledgerLink } from "./ledgerNavigation"
 import { AccountTile } from "./AccountTile"
 import { CreateAccountDialog } from "./CreateAccountDialog"
 import { ReportPeriodSelector } from "./ReportPeriodSelector"
@@ -121,9 +122,11 @@ export default function BalancesPage({ store }: { store: BalancesStore }) {
           <ul className="balance-list" aria-label="Account balances">
             {loaded.balances.map(balance =>
               <li key={balance.name}>
-                <AccountTile name={balance.name} />
-                <span>{balance.name}</span>
-                <strong>{formatAmount(balance.amount, true)}</strong>
+                <a href={ledgerLink(balance.name, period)}>
+                  <AccountTile name={balance.name} />
+                  <span>{balance.name}</span>
+                  <strong>{formatAmount(balance.amount, true)}</strong>
+                </a>
               </li>
             )}
           </ul>

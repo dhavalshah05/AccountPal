@@ -8,6 +8,7 @@ import {
   WebAccountFilter, WebAccountsContent, WebEmptyReason, type WebAccount, type AccountsStore,
   type WebAccountCounts, type WebCommonError,
 } from "./kotlin"
+import { ledgerLink } from "./ledgerNavigation"
 import { AccountTile } from "./AccountTile"
 import { useScreenState } from "./useScreenState"
 import { typeLabels, usageLabels } from "./AccountForm"
@@ -56,9 +57,9 @@ function AccountRow({ account, edit }: { account: WebAccount, edit: () => void }
   return (
     <tr>
       <th scope="row">
-        <button className="name" onClick={edit}>
+        <a className="name" href={ledgerLink(account.name)}>
           <AccountTile name={account.name} />{account.name}
-        </button>
+        </a>
       </th>
       <td className="account-type">{type}</td>
       <td className="account-usage">

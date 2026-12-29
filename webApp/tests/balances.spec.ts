@@ -43,7 +43,7 @@ test("loads on first visit, sorts exact magnitudes and switches sides locally", 
   await expect(list).toHaveText(["Old Wallet₹0"])
   await page.getByRole("button", { name: "Debit 1" }).click()
   await expect(list).toHaveText(["Groceries₹1,245.50"])
-  await expect(list.getByRole("link")).toHaveCount(0)
+  await expect(list.getByRole("link")).toHaveAttribute("href", /#balances\/ledger\?account=Groceries/)
   expect(queries).toEqual(["?end=2026-12-15"])
 })
 

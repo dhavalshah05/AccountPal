@@ -20,7 +20,11 @@
 .balance-sort { display: flex; align-items: center; color: var(--muted); margin-left: auto; white-space: nowrap; }
 .balance-sort select { width: auto; cursor: pointer; }
 .balance-list { padding: 0; margin: 0; list-style: none; }
-.balance-list li {
+.balance-list a:hover { background: #f8f7ff; color: var(--violet); }
+.balance-list a:focus-visible { outline-offset: -3px; }
+.balance-list a {
+  color: inherit;
+  text-decoration: none;
   display: grid;
   grid-template-columns: 40px 1fr fit-content(54%);
   gap: 14px;
@@ -40,6 +44,6 @@
   .period-options { width: 100%; }
   .period-options button { flex: 1 0 auto; padding: 10px 3px; font-size: 13px; gap: 5px; }
   .balance-sort { margin: 0 auto 0 0; }
-  .balance-list li { padding: 14px; gap: 10px; font-size: 14px; }
+  .balance-list a { padding: 14px; gap: 10px; font-size: 14px; }
   .balance-list strong { font-size: 15px; }
 }

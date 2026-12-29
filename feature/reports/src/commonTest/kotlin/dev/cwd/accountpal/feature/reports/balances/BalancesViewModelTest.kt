@@ -1,10 +1,14 @@
 package dev.cwd.accountpal.feature.reports.balances
 
 import dev.cwd.accountpal.api.common.CommonError
+import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountBalance
 import dev.cwd.accountpal.api.reports.BalanceSide
+import dev.cwd.accountpal.api.reports.AccountLedger
+import dev.cwd.accountpal.api.reports.LedgerError
+import dev.cwd.accountpal.api.reports.LedgerHistory
 import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
@@ -48,6 +52,12 @@ class BalancesViewModelTest {
 
     private var load: suspend () -> RepositoryResult<List<AccountBalance>, Nothing> = { RepositoryResult.Success(rows) }
     private val reports = object : ReportsRepository {
+        override suspend fun getAccountLedger(
+            accountName: String,
+            range: DateRange,
+            history: LedgerHistory,
+        ): RepositoryResult<AccountLedger, LedgerError> = error("Unexpected ledger request")
+
         override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
             calls.add(end)
             return load()

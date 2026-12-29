@@ -1,13 +1,19 @@
 package dev.cwd.accountpal.implementation.reports
 
 import dev.cwd.accountpal.api.common.CommonError
+import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountBalance
+import dev.cwd.accountpal.api.reports.AccountLedger
+import dev.cwd.accountpal.api.reports.LedgerError
+import dev.cwd.accountpal.api.reports.LedgerHistory
 import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.implementation.networking.ApiClient
+import dev.cwd.accountpal.implementation.networking.ApiError
 import dev.cwd.accountpal.implementation.networking.ApiResult
 import dev.cwd.accountpal.implementation.networking.toCommonError
 import dev.cwd.accountpal.implementation.reports.dto.AccountBalanceDto
+import dev.cwd.accountpal.implementation.reports.dto.AccountLedgerDto
 import dev.cwd.accountpal.implementation.reports.dto.toDomain
 import kotlinx.datetime.LocalDate
 
@@ -18,6 +24,35 @@ internal class RemoteReportsRepository(private val apiClient: ApiClient) : Repor
             is ApiResult.Success -> mapBalances(result.data)
             is ApiResult.Failure -> RepositoryResult.CommonFailure(result.error.toCommonError())
         }
+    }
+
+    override suspend fun getAccountLedger(
+        accountName: String,
+        range: DateRange,
+        history: LedgerHistory,
+    ): RepositoryResult<AccountLedger, LedgerError> {
+        if (!range.isValid()) return RepositoryResult.Failure(LedgerError.INVALID_DATE_RANGE)
+        if (accountName.isBlank()) return RepositoryResult.Failure(LedgerError.ACCOUNT_UNAVAILABLE)
+        val query = mapOf(
+            "account" to accountName,
+            "start" to range.start?.toString(),
+            "end" to range.end?.toString(),
+            "filterHistory" to (history == LedgerHistory.WITHIN_RANGE).toString(),
+        )
+        return when (val result = apiClient.get<AccountLedgerDto>("ledger", query)) {
+            is ApiResult.Success -> {
+                val ledger = result.data.toDomain() ?: return RepositoryResult.CommonFailure(CommonError.UNKNOWN)
+                RepositoryResult.Success(ledger)
+            }
+            is ApiResult.Failure -> ledgerFailure(result.error)
+        }
+    }
+
+    private fun ledgerFailure(error: ApiError): RepositoryResult<Nothing, LedgerError> {
+        if (error is ApiError.Http && error.status == 400) {
+            return RepositoryResult.Failure(LedgerError.ACCOUNT_UNAVAILABLE)
+        }
+        return RepositoryResult.CommonFailure(error.toCommonError())
     }
 
     private fun mapBalances(rows: List<AccountBalanceDto>): RepositoryResult<List<AccountBalance>, Nothing> {
