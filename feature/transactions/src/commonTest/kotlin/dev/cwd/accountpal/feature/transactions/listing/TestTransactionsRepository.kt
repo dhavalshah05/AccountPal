@@ -13,6 +13,7 @@ internal class TestTransactionsRepository : TransactionsRepository {
     override val transactionChanges = MutableSharedFlow<Unit>()
     val loads = mutableListOf<DateRange>()
     val submissions = mutableListOf<TransactionInput>()
+    val updates = mutableListOf<Pair<Transaction, TransactionInput>>()
     val deletes = mutableListOf<Transaction>()
     val restores = mutableListOf<TransactionDeletion>()
 
@@ -21,6 +22,9 @@ internal class TestTransactionsRepository : TransactionsRepository {
     }
     var create: suspend (TransactionInput) -> RepositoryResult<Unit, TransactionError> = {
         error("Unexpected create")
+    }
+    var update: suspend (Transaction, TransactionInput) -> RepositoryResult<Unit, TransactionError> = { _, _ ->
+        error("Unexpected update")
     }
     var delete: suspend (Transaction) -> RepositoryResult<TransactionDeletion, TransactionError> = {
         error("Unexpected delete")
@@ -49,6 +53,11 @@ internal class TestTransactionsRepository : TransactionsRepository {
         return create(transaction)
     }
 
-    override suspend fun updateTransaction(original: Transaction, changes: TransactionInput): Nothing =
-        error("Unexpected update")
+    override suspend fun updateTransaction(
+        original: Transaction,
+        changes: TransactionInput,
+    ): RepositoryResult<Unit, TransactionError> {
+        updates.add(original to changes)
+        return update(original, changes)
+    }
 }

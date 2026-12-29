@@ -3,7 +3,7 @@ import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.transactions.Transaction
-import dev.cwd.accountpal.feature.transactions.create.CreateTransactionStatus
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,7 +41,7 @@ class CreateTransactionStoreTest {
 
     @Test
     fun statusesMatchSharedForm() {
-        assertEquals(CreateTransactionStatus.entries.map { it.name }, WebCreateTransactionStatus.entries.map { it.name })
+        assertEquals(TransactionFormStatus.entries.map { it.name }, WebCreateTransactionStatus.entries.map { it.name })
     }
 
     @Test

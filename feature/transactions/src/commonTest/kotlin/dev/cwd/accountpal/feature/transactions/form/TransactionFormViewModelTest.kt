@@ -1,10 +1,11 @@
-package dev.cwd.accountpal.feature.transactions.create
+package dev.cwd.accountpal.feature.transactions.form
 
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.api.transactions.TransactionError
 import dev.cwd.accountpal.api.transactions.TransactionInput
 import dev.cwd.accountpal.feature.transactions.listing.TestTransactionsRepository
@@ -12,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,7 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CreateTransactionViewModelTest {
+class TransactionFormViewModelTest {
     private val today = LocalDate(2026, 12, 12)
     private val yesterday = LocalDate(2026, 12, 11)
     private val bank = Account("1", "Bank", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT)
@@ -33,12 +35,18 @@ class CreateTransactionViewModelTest {
     private val accounts = listOf(bank, food, salary, wallet)
     private val accountsRepository = TestAccountsRepository { RepositoryResult.Success(accounts) }
     private val transactionsRepository = TestTransactionsRepository()
-    private lateinit var viewModel: CreateTransactionViewModel
+    private lateinit var viewModel: TransactionFormViewModel
     private val state get() = viewModel.state.value
 
-    private fun runViewModelTest(test: suspend TestScope.() -> Unit) = runTest {
-        viewModel = CreateTransactionViewModel(
-            accountsRepository, transactionsRepository, today, StandardTestDispatcher(testScheduler),
+    private val original = Transaction("tx", yesterday, 125000L, bank.id, bank.name, food.id, food.name, "Lunch")
+    private val editMode = TransactionFormMode.Edit(original)
+
+    private fun runViewModelTest(
+        mode: TransactionFormMode = TransactionFormMode.Create(today),
+        test: suspend TestScope.() -> Unit,
+    ) = runTest {
+        viewModel = TransactionFormViewModel(
+            mode, accountsRepository, transactionsRepository, StandardTestDispatcher(testScheduler),
         )
         try {
             test()
@@ -57,8 +65,9 @@ class CreateTransactionViewModelTest {
 
     @Test
     fun loadsOnceWithoutObservingAccountChanges() = runViewModelTest {
-        assertEquals(CreateTransactionScreenState(today), state)
-        assertEquals(today, state.date)
+        assertEquals(TransactionFormScreenState(TransactionFormMode.Create(today)), state)
+        assertEquals(today, state.data.date)
+        assertFalse(state.isEditingExistingTransaction)
         assertFalse(state.isDirty)
         assertFalse(state.canSave)
         runCurrent()
@@ -84,8 +93,8 @@ class CreateTransactionViewModelTest {
         runCurrent()
         assertEquals(TransactionAccountsState.Error(CommonError.NETWORK_UNAVAILABLE), state.accounts)
         assertFalse(state.canSave)
-        assertNull(state.creditAccountId)
-        assertNull(state.debitAccountId)
+        assertNull(state.data.creditAccountId)
+        assertNull(state.data.debitAccountId)
         viewModel.save()
 
         accountsRepository.load = { RepositoryResult.Success(accounts) }
@@ -96,9 +105,9 @@ class CreateTransactionViewModelTest {
         runCurrent()
         assertEquals(2, accountsRepository.loadCount)
         assertTrue(state.canSave)
-        assertEquals("1250.50", state.amount)
-        assertEquals(yesterday, state.date)
-        assertEquals("Updated while loading", state.description)
+        assertEquals("1250.50", state.data.amount)
+        assertEquals(yesterday, state.data.date)
+        assertEquals("Updated while loading", state.data.description)
         assertTrue(transactionsRepository.submissions.isEmpty())
     }
 
@@ -137,22 +146,22 @@ class CreateTransactionViewModelTest {
         runCurrent()
         viewModel.onDateChanged(null)
         viewModel.save()
-        assertEquals(TransactionError.INVALID_AMOUNT, state.amountError)
-        assertTrue(state.showDateRequiredError)
-        assertEquals(TransactionError.INVALID_CREDIT_ACCOUNT, state.creditAccountError)
-        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.debitAccountError)
+        assertEquals(TransactionError.INVALID_AMOUNT, state.errors.amount)
+        assertTrue(state.errors.dateRequired)
+        assertEquals(TransactionError.INVALID_CREDIT_ACCOUNT, state.errors.creditAccount)
+        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.errors.debitAccount)
 
         viewModel.onAmountChanged("10.")
-        assertEquals("10.", state.amount)
-        assertNull(state.amountError)
-        assertTrue(state.showDateRequiredError)
+        assertEquals("10.", state.data.amount)
+        assertNull(state.errors.amount)
+        assertTrue(state.errors.dateRequired)
         viewModel.onDateChanged(today)
-        assertFalse(state.showDateRequiredError)
+        assertFalse(state.errors.dateRequired)
         viewModel.onCreditAccountSelected(salary.id)
-        assertNull(state.creditAccountError)
-        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.debitAccountError)
+        assertNull(state.errors.creditAccount)
+        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.errors.debitAccount)
         viewModel.onDebitAccountSelected(bank.id)
-        assertNull(state.debitAccountError)
+        assertNull(state.errors.debitAccount)
         runCurrent()
         assertTrue(transactionsRepository.submissions.isEmpty())
     }
@@ -164,8 +173,8 @@ class CreateTransactionViewModelTest {
         for (amount in listOf("", ".", "0", "-1", "1.001", "abc", "92233720368547758.08")) {
             viewModel.onAmountChanged(amount)
             viewModel.save()
-            assertEquals(TransactionError.INVALID_AMOUNT, state.amountError, amount)
-            assertEquals(amount, state.amount)
+            assertEquals(TransactionError.INVALID_AMOUNT, state.errors.amount, amount)
+            assertEquals(amount, state.data.amount)
         }
         runCurrent()
         assertTrue(transactionsRepository.submissions.isEmpty())
@@ -181,7 +190,7 @@ class CreateTransactionViewModelTest {
         viewModel.save()
         runCurrent()
         assertEquals(TransactionInput(today, 5L, bank.id, bank.id), transactionsRepository.submissions.single())
-        assertEquals(CreateTransactionStatus.SAVED, state.status)
+        assertEquals(TransactionFormStatus.SAVED, state.status)
     }
 
     @Test
@@ -201,7 +210,7 @@ class CreateTransactionViewModelTest {
         viewModel.onDescriptionChanged("changed")
         viewModel.requestClose()
         viewModel.discardChanges()
-        assertEquals(draft.copy(status = CreateTransactionStatus.SAVING), state)
+        assertEquals(draft.copy(status = TransactionFormStatus.SAVING), state)
         assertFalse(state.canSave)
 
         response.complete(Unit)
@@ -209,7 +218,7 @@ class CreateTransactionViewModelTest {
         viewModel.save()
         viewModel.requestClose()
         runCurrent()
-        assertEquals(CreateTransactionStatus.SAVED, state.status)
+        assertEquals(TransactionFormStatus.SAVED, state.status)
         assertEquals(
             TransactionInput(yesterday, 125050L, bank.id, food.id, "  Lunch  "),
             transactionsRepository.submissions.single(),
@@ -231,7 +240,7 @@ class CreateTransactionViewModelTest {
         viewModel.save()
         assertNull(state.submissionError)
         runCurrent()
-        assertEquals(CreateTransactionStatus.SAVED, state.status)
+        assertEquals(TransactionFormStatus.SAVED, state.status)
         assertEquals(2, transactionsRepository.submissions.size)
         assertEquals(1, accountsRepository.loadCount)
     }
@@ -244,9 +253,9 @@ class CreateTransactionViewModelTest {
         transactionsRepository.create = { RepositoryResult.Failure(TransactionError.INVALID_AMOUNT) }
         viewModel.save()
         runCurrent()
-        assertEquals(draft.copy(amountError = TransactionError.INVALID_AMOUNT), state)
+        assertEquals(draft.copy(errors = TransactionFormErrors(amount = TransactionError.INVALID_AMOUNT)), state)
         viewModel.onAmountChanged("50")
-        assertNull(state.amountError)
+        assertNull(state.errors.amount)
         assertEquals(1, accountsRepository.loadCount)
     }
 
@@ -263,18 +272,18 @@ class CreateTransactionViewModelTest {
         assertEquals(
             draft.copy(
                 accounts = TransactionAccountsState.Loaded(listOf(food, salary)),
-                creditAccountId = null,
-                creditAccountError = TransactionError.INVALID_CREDIT_ACCOUNT,
+                data = draft.data.copy(creditAccountId = null),
+                errors = TransactionFormErrors(creditAccount = TransactionError.INVALID_CREDIT_ACCOUNT),
             ),
             state,
         )
         viewModel.onCreditAccountSelected(salary.id)
-        assertNull(state.creditAccountError)
+        assertNull(state.errors.creditAccount)
         transactionsRepository.create = { RepositoryResult.Success(Unit) }
         viewModel.save()
         runCurrent()
         assertEquals(salary.id, transactionsRepository.submissions.last().creditAccountId)
-        assertEquals(CreateTransactionStatus.SAVED, state.status)
+        assertEquals(TransactionFormStatus.SAVED, state.status)
     }
 
     @Test
@@ -287,8 +296,8 @@ class CreateTransactionViewModelTest {
         runCurrent()
         assertEquals(TransactionAccountsState.Error(CommonError.TIMEOUT), state.accounts)
         assertFalse(state.canSave)
-        assertEquals(bank.id, state.creditAccountId)
-        assertNull(state.debitAccountId)
+        assertEquals(bank.id, state.data.creditAccountId)
+        assertNull(state.data.debitAccountId)
 
         accountsRepository.load = { RepositoryResult.Success(accounts) }
         viewModel.retryAccounts()
@@ -296,9 +305,9 @@ class CreateTransactionViewModelTest {
         assertEquals(3, accountsRepository.loadCount)
         assertEquals(bank, state.selectedCreditAccount)
         assertNull(state.selectedDebitAccount)
-        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.debitAccountError)
+        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.errors.debitAccount)
         viewModel.onDebitAccountSelected(food.id)
-        assertNull(state.debitAccountError)
+        assertNull(state.errors.debitAccount)
     }
 
     @Test
@@ -309,10 +318,10 @@ class CreateTransactionViewModelTest {
         accountsRepository.load = { RepositoryResult.Success(listOf(bank.copy(enabled = false), food, salary)) }
         viewModel.save()
         runCurrent()
-        assertNull(state.creditAccountId)
-        assertNull(state.debitAccountId)
-        assertEquals(TransactionError.INVALID_CREDIT_ACCOUNT, state.creditAccountError)
-        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.debitAccountError)
+        assertNull(state.data.creditAccountId)
+        assertNull(state.data.debitAccountId)
+        assertEquals(TransactionError.INVALID_CREDIT_ACCOUNT, state.errors.creditAccount)
+        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.errors.debitAccount)
     }
 
     @Test
@@ -327,7 +336,7 @@ class CreateTransactionViewModelTest {
         viewModel.onDateChanged(today)
         assertFalse(state.isDirty)
         viewModel.requestClose()
-        assertEquals(CreateTransactionStatus.DISCARDED, state.status)
+        assertEquals(TransactionFormStatus.DISCARDED, state.status)
     }
 
     @Test
@@ -336,7 +345,7 @@ class CreateTransactionViewModelTest {
         fillForm()
         val draft = state
         viewModel.requestClose()
-        assertEquals(CreateTransactionStatus.CONFIRM_DISCARD, state.status)
+        assertEquals(TransactionFormStatus.CONFIRM_DISCARD, state.status)
         viewModel.save()
         viewModel.onAmountChanged("1")
         viewModel.keepEditing()
@@ -345,7 +354,7 @@ class CreateTransactionViewModelTest {
         viewModel.discardChanges()
         viewModel.save()
         runCurrent()
-        assertEquals(CreateTransactionStatus.DISCARDED, state.status)
+        assertEquals(TransactionFormStatus.DISCARDED, state.status)
         assertTrue(transactionsRepository.submissions.isEmpty())
     }
 
@@ -384,5 +393,208 @@ class CreateTransactionViewModelTest {
         runCurrent()
         assertTrue(cancelled)
         assertEquals(1, transactionsRepository.submissions.size)
+    }
+
+    @Test
+    fun editPrefillsAllFieldsAndSkipsAnUnchangedSave() = runViewModelTest(editMode) {
+        assertTrue(state.isEditingExistingTransaction)
+        assertEquals(TransactionFormData("1250.00", yesterday, bank.id, food.id, "Lunch"), state.data)
+        assertEquals(state.initialData, state.data)
+        runCurrent()
+        assertEquals(bank, state.selectedCreditAccount)
+        assertEquals(food, state.selectedDebitAccount)
+        assertFalse(state.isDirty)
+        assertFalse(state.canSave)
+        viewModel.save()
+        runCurrent()
+        assertEquals(1, accountsRepository.loadCount)
+        assertEquals(0, accountsRepository.accountChanges.subscriptionCount.value)
+        assertTrue(transactionsRepository.loads.isEmpty())
+        assertTrue(transactionsRepository.updates.isEmpty())
+        assertTrue(transactionsRepository.submissions.isEmpty())
+    }
+
+    @Test
+    fun editComparesPaisaAndTrimmedDescriptionsButKeepsTypedText() = runViewModelTest(editMode) {
+        runCurrent()
+        viewModel.onDescriptionChanged("  Lunch  ")
+        for (amount in listOf("1250", "1250.", "1250.0", "01250.00")) {
+            viewModel.onAmountChanged(amount)
+            assertEquals(amount, state.data.amount)
+            assertFalse(state.isDirty)
+            assertFalse(state.canSave)
+        }
+        viewModel.onAmountChanged("1250.01")
+        assertTrue(state.canSave)
+        viewModel.onAmountChanged("1250.00")
+        viewModel.requestClose()
+        assertEquals(TransactionFormStatus.DISCARDED, state.status)
+    }
+
+    @Test
+    fun editKeepsFullPaisaPrecisionBeyondJavaScriptNumberRange() =
+        runViewModelTest(TransactionFormMode.Edit(original.copy(amountInPaisa = Long.MAX_VALUE))) {
+            runCurrent()
+            assertEquals("92233720368547758.07", state.data.amount)
+            viewModel.onAmountChanged("92233720368547758.06")
+            assertTrue(state.isDirty)
+            transactionsRepository.update = { _, _ -> RepositoryResult.Success(Unit) }
+            viewModel.save()
+            runCurrent()
+            val (snapshot, input) = transactionsRepository.updates.single()
+            assertEquals(Long.MAX_VALUE, snapshot.amountInPaisa)
+            assertEquals(Long.MAX_VALUE - 1, input.amountInPaisa)
+        }
+
+    @Test
+    fun editTracksEachFieldAndReturnsToCleanAfterReverting() = runViewModelTest(editMode) {
+        runCurrent()
+        viewModel.onDateChanged(today)
+        assertTrue(state.canSave)
+        viewModel.onDateChanged(yesterday)
+        assertFalse(state.canSave)
+        viewModel.onCreditAccountSelected(salary.id)
+        assertTrue(state.canSave)
+        viewModel.onCreditAccountSelected(bank.id)
+        assertFalse(state.canSave)
+        viewModel.onDebitAccountSelected(bank.id)
+        assertTrue(state.canSave)
+        viewModel.onDebitAccountSelected(food.id)
+        assertFalse(state.canSave)
+        viewModel.onDescriptionChanged("Dinner")
+        assertTrue(state.canSave)
+        viewModel.onDescriptionChanged("Lunch")
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun disabledOriginalAccountsRemainSelectableOnlyOnTheirOwnSide() = runViewModelTest(editMode) {
+        val oldBank = bank.copy(enabled = false)
+        val oldFood = food.copy(enabled = false)
+        accountsRepository.load = { RepositoryResult.Success(listOf(oldBank, oldFood, salary, wallet)) }
+        runCurrent()
+        assertEquals(listOf(oldBank, salary), state.creditAccounts)
+        assertEquals(listOf(oldFood), state.debitAccounts)
+        assertFalse(state.isDirty)
+
+        viewModel.onCreditAccountSelected(salary.id)
+        viewModel.onDebitAccountSelected(bank.id)
+        assertEquals(oldFood, state.selectedDebitAccount)
+        viewModel.onCreditAccountSelected(oldBank.id)
+        assertEquals(oldBank, state.selectedCreditAccount)
+        assertFalse(state.isDirty)
+
+        viewModel.onDescriptionChanged("Team lunch")
+        transactionsRepository.update = { _, _ -> RepositoryResult.Success(Unit) }
+        viewModel.save()
+        runCurrent()
+        assertEquals(TransactionFormStatus.SAVED, state.status)
+        val changes = transactionsRepository.updates.single().second
+        assertEquals(bank.id, changes.creditAccountId)
+        assertEquals(food.id, changes.debitAccountId)
+    }
+
+    @Test
+    fun originalSelectionsSurviveChangedAccountUsageAndLoadRetry() = runViewModelTest(editMode) {
+        accountsRepository.load = { RepositoryResult.CommonFailure(CommonError.TIMEOUT) }
+        runCurrent()
+        viewModel.onAmountChanged("50")
+        assertFalse(state.canSave)
+        val debitOnlyBank = bank.copy(usage = AccountUsage.DEBIT_ONLY)
+        val creditOnlyFood = food.copy(usage = AccountUsage.CREDIT_ONLY)
+        accountsRepository.load = { RepositoryResult.Success(listOf(debitOnlyBank, creditOnlyFood)) }
+        viewModel.retryAccounts()
+        runCurrent()
+        assertEquals(debitOnlyBank, state.selectedCreditAccount)
+        assertEquals(creditOnlyFood, state.selectedDebitAccount)
+        assertEquals("50", state.data.amount)
+        assertTrue(state.canSave)
+        viewModel.onDebitAccountSelected(bank.id)
+        viewModel.onDebitAccountSelected(food.id)
+        assertEquals(creditOnlyFood, state.selectedDebitAccount)
+    }
+
+    @Test
+    fun invalidEditsAreDirtyButCannotReachTheRepository() = runViewModelTest(editMode) {
+        runCurrent()
+        viewModel.onAmountChanged("1250.001")
+        assertTrue(state.isDirty)
+        viewModel.onDateChanged(null)
+        viewModel.onCreditAccountSelected(null)
+        viewModel.onDebitAccountSelected(null)
+        viewModel.save()
+        runCurrent()
+        assertEquals(TransactionError.INVALID_AMOUNT, state.errors.amount)
+        assertTrue(state.errors.dateRequired)
+        assertEquals(TransactionError.INVALID_CREDIT_ACCOUNT, state.errors.creditAccount)
+        assertEquals(TransactionError.INVALID_DEBIT_ACCOUNT, state.errors.debitAccount)
+        assertTrue(transactionsRepository.updates.isEmpty())
+        viewModel.requestClose()
+        assertEquals(TransactionFormStatus.CONFIRM_DISCARD, state.status)
+        viewModel.keepEditing()
+        assertEquals("1250.001", state.data.amount)
+        viewModel.requestClose()
+        viewModel.discardChanges()
+        assertEquals(TransactionFormStatus.DISCARDED, state.status)
+    }
+
+    @Test
+    fun editSubmitsTheOriginalSnapshotAndOnlyOneUpdate() = runViewModelTest(editMode) {
+        runCurrent()
+        viewModel.onDateChanged(today)
+        viewModel.onAmountChanged("42.50")
+        viewModel.onCreditAccountSelected(salary.id)
+        viewModel.onDebitAccountSelected(bank.id)
+        viewModel.onDescriptionChanged("Bonus")
+        transactionsRepository.update = { _, _ -> RepositoryResult.Success(Unit) }
+        viewModel.save()
+        viewModel.save()
+        viewModel.onAmountChanged("1")
+        assertEquals(TransactionFormStatus.SAVING, state.status)
+        runCurrent()
+        val (snapshot, changes) = transactionsRepository.updates.single()
+        assertSame(original, snapshot)
+        assertEquals(TransactionInput(today, 4250L, salary.id, bank.id, "Bonus"), changes)
+        assertEquals(TransactionFormStatus.SAVED, state.status)
+        assertTrue(transactionsRepository.submissions.isEmpty())
+        assertTrue(transactionsRepository.loads.isEmpty())
+    }
+
+    @Test
+    fun rejectedReplacementLeavesOriginalAccountAvailableAfterReload() = runViewModelTest(editMode) {
+        runCurrent()
+        viewModel.onCreditAccountSelected(salary.id)
+        viewModel.onDescriptionChanged("Dinner")
+        transactionsRepository.update = { _, _ -> RepositoryResult.Failure(TransactionError.INVALID_CREDIT_ACCOUNT) }
+        accountsRepository.load = { RepositoryResult.Success(listOf(bank.copy(enabled = false), food)) }
+        viewModel.save()
+        runCurrent()
+        assertEquals(2, accountsRepository.loadCount)
+        assertEquals(TransactionError.INVALID_CREDIT_ACCOUNT, state.errors.creditAccount)
+        assertNull(state.data.creditAccountId)
+        assertEquals(food, state.selectedDebitAccount)
+        assertEquals("Dinner", state.data.description)
+        viewModel.onCreditAccountSelected(bank.id)
+        assertNull(state.errors.creditAccount)
+        assertEquals(bank.id, state.data.creditAccountId)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun failedEditCanRetryWithTheSameOriginalAndDraft() = runViewModelTest(editMode) {
+        runCurrent()
+        viewModel.onDescriptionChanged("Dinner")
+        val draft = state
+        transactionsRepository.update = { _, _ -> RepositoryResult.CommonFailure(CommonError.TIMEOUT) }
+        viewModel.save()
+        runCurrent()
+        assertEquals(draft.copy(submissionError = CommonError.TIMEOUT), state)
+        transactionsRepository.update = { _, _ -> RepositoryResult.Success(Unit) }
+        viewModel.save()
+        runCurrent()
+        assertEquals(TransactionFormStatus.SAVED, state.status)
+        assertEquals(2, transactionsRepository.updates.size)
+        assertEquals(transactionsRepository.updates.first(), transactionsRepository.updates.last())
+        assertEquals(1, accountsRepository.loadCount)
     }
 }

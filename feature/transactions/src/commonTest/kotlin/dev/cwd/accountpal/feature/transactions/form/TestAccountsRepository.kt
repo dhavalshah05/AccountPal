@@ -1,4 +1,4 @@
-package dev.cwd.accountpal.feature.transactions.create
+package dev.cwd.accountpal.feature.transactions.form
 
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountsRepository

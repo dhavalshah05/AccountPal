@@ -3,9 +3,10 @@
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
-import dev.cwd.accountpal.feature.transactions.create.CreateTransactionScreenState
-import dev.cwd.accountpal.feature.transactions.create.CreateTransactionViewModel
-import dev.cwd.accountpal.feature.transactions.create.TransactionAccountsState
+import dev.cwd.accountpal.feature.transactions.form.TransactionAccountsState
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormScreenState
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormViewModel
 import kotlin.js.Date
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.LocalDate
@@ -14,24 +15,28 @@ import kotlinx.datetime.LocalDate
 enum class WebCreateTransactionStatus { EDITING, CONFIRM_DISCARD, SAVING, SAVED, DISCARDED }
 
 @JsExport
-class CreateTransactionSnapshot internal constructor(state: CreateTransactionScreenState, range: DateRange) {
+class CreateTransactionSnapshot internal constructor(state: TransactionFormScreenState, range: DateRange) {
     val status = WebCreateTransactionStatus.valueOf(state.status.name)
-    val amount = state.amount
-    val date = state.date?.toString().orEmpty()
-    val description = state.description
-    val creditAccountId = state.creditAccountId
-    val debitAccountId = state.debitAccountId
+    val amount = state.data.amount
+    val date = state.data.date?.toString().orEmpty()
+    val description = state.data.description
+    val creditAccountId = state.data.creditAccountId
+    val debitAccountId = state.data.debitAccountId
     val creditAccounts = state.creditAccounts.map(::WebAccount).asJsReadonlyArrayView()
     val debitAccounts = state.debitAccounts.map(::WebAccount).asJsReadonlyArrayView()
     val loadingAccounts = state.accounts is TransactionAccountsState.Loading
     val accountsError = (state.accounts as? TransactionAccountsState.Error)?.let { WebCommonError.valueOf(it.error.name) }
-    val amountError = state.amountError?.let { WebTransactionError.valueOf(it.name) }
-    val showDateRequiredError = state.showDateRequiredError
-    val creditAccountError = state.creditAccountError?.let { WebTransactionError.valueOf(it.name) }
-    val debitAccountError = state.debitAccountError?.let { WebTransactionError.valueOf(it.name) }
-    val submissionError = state.submissionError?.let { WebCommonError.valueOf(it.name) }
+    val amountError = state.errors.amount?.let { WebTransactionError.valueOf(it.name) }
+    val showDateRequiredError = state.errors.dateRequired
+    val creditAccountError = state.errors.creditAccount?.let { WebTransactionError.valueOf(it.name) }
+    val debitAccountError = state.errors.debitAccount?.let { WebTransactionError.valueOf(it.name) }
+    val submissionError = if (state.errors.transaction != null) {
+        WebCommonError.UNKNOWN
+    } else {
+        state.submissionError?.let { WebCommonError.valueOf(it.name) }
+    }
     val canSave = state.canSave
-    val outsideDateRange = state.date?.let { !range.includes(it) } ?: false
+    val outsideDateRange = state.data.date?.let { !range.includes(it) } ?: false
 }
 
 @JsExport
@@ -42,7 +47,7 @@ internal fun createTransactionStore(
     transactions: TransactionsRepository,
     range: DateRange,
 ): CreateTransactionStore {
-    val viewModel = CreateTransactionViewModel(accounts, transactions, todayInIndia())
+    val viewModel = TransactionFormViewModel(TransactionFormMode.Create(todayInIndia()), accounts, transactions)
     return screenStore(
         state = viewModel.state,
         actions = CreateTransactionActions(viewModel),
@@ -58,7 +63,7 @@ private fun todayInIndia(): LocalDate {
 }
 
 @JsExport
-class CreateTransactionActions internal constructor(private val viewModel: CreateTransactionViewModel) {
+class CreateTransactionActions internal constructor(private val viewModel: TransactionFormViewModel) {
     fun onAmountChanged(amount: String) = viewModel.onAmountChanged(amount)
     fun onDateChanged(date: String) {
         val parsed = try {
