@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Banknote, BriefcaseBusiness,
   ChartNoAxesCombined, Landmark, LoaderCircle, Pencil, Plane, Plus, RefreshCw,
@@ -10,6 +10,7 @@ import {
 } from "./kotlin"
 import { useScreenState } from "./useScreenState"
 import { AccountEditor, typeLabels, usageLabels } from "./AccountEditor"
+import { CreateAccountDialog } from "./CreateAccountDialog"
 import { DemoControls } from "./DemoControls"
 import type { Scenario } from "./main"
 
@@ -93,6 +94,13 @@ export function AccountsPage({ store, restart }: {
   const { searchQuery, selectedFilter, showFilters, content } = useScreenState(store)
   const { actions } = store
   const [editing, setEditing] = useState<WebAccount | null>()
+  const [showSaved, setShowSaved] = useState(false)
+  useEffect(() => {
+    if (!showSaved) return
+    const timer = setTimeout(() => setShowSaved(false), 3000)
+    return () => clearTimeout(timer)
+  }, [showSaved])
+
   const loaded = content instanceof WebAccountsContent.Loaded ? content : null
   const rows = loaded?.accounts
   const busy = content === WebAccountsContent.Loading || loaded?.isRefreshing
@@ -110,7 +118,7 @@ export function AccountsPage({ store, restart }: {
         <section className="hero">
           <h1>Accounts</h1>
           <p>Manage your accounts and how you use them.</p>
-          <button className="primary" disabled={!loaded} onClick={() => setEditing(null)}>
+          <button className="primary" disabled={!loaded} onClick={() => { setShowSaved(false); setEditing(null) }}>
             <Plus size={18} />Add account
           </button>
           <img className="art" src="/wallet.svg" alt="" />
@@ -186,7 +194,14 @@ export function AccountsPage({ store, restart }: {
           )}
         </section>
       </main>
-      {editing !== undefined && (
+      {showSaved && <div role="status" className="notice">Account saved</div>}
+      {editing === null && (
+        <CreateAccountDialog store={store} onClose={saved => {
+          setEditing(undefined)
+          setShowSaved(saved)
+        }} />
+      )}
+      {editing && (
         <AccountEditor store={store} account={editing} onClose={() => setEditing(undefined)} />
       )}
     </>

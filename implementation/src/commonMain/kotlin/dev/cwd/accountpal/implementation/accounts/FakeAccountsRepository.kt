@@ -7,12 +7,17 @@ import dev.cwd.accountpal.api.accounts.CreateAccount
 import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Each instance holds one user's accounts for the lifetime of the session. */
-class FakeAccountsRepository : AccountsRepository {
-    private val accounts = mutableMapOf<String, Account>()
+class FakeAccountsRepository(initialAccounts: List<Account> = emptyList()) : AccountsRepository {
+    private val mutableAccountChanges = MutableSharedFlow<Unit>()
+    override val accountChanges = mutableAccountChanges.asSharedFlow()
+
+    private val accounts = initialAccounts.associateBy { it.id }.toMutableMap()
     private val mutex = Mutex()
 
     override suspend fun getAccounts(): RepositoryResult<List<Account>, Nothing> = mutex.withLock {
@@ -24,25 +29,28 @@ class FakeAccountsRepository : AccountsRepository {
         if (error != null) return RepositoryResult.Failure(error)
 
         val name = account.trimmedName
-        return mutex.withLock {
+        mutex.withLock {
             if (accounts.values.any { it.name.equals(name, ignoreCase = true) }) {
-                return@withLock RepositoryResult.Failure(AccountError.DUPLICATE_NAME)
+                return RepositoryResult.Failure(AccountError.DUPLICATE_NAME)
             }
 
             val id = Uuid.random().toString()
             accounts[id] = Account(id, name, account.accountType, account.enabled, account.usage)
-            RepositoryResult.Success(Unit)
         }
+        mutableAccountChanges.emit(Unit)
+        return RepositoryResult.Success(Unit)
     }
 
     override suspend fun updateAccount(
         accountId: String,
         changes: UpdateAccount,
-    ): RepositoryResult<Unit, AccountError> = mutex.withLock {
-        val account = accounts[accountId]
-            ?: return@withLock RepositoryResult.Failure(AccountError.ACCOUNT_NOT_FOUND)
-
-        accounts[accountId] = account.copy(enabled = changes.enabled, usage = changes.usage)
-        RepositoryResult.Success(Unit)
+    ): RepositoryResult<Unit, AccountError> {
+        mutex.withLock {
+            val account = accounts[accountId]
+                ?: return RepositoryResult.Failure(AccountError.ACCOUNT_NOT_FOUND)
+            accounts[accountId] = account.copy(enabled = changes.enabled, usage = changes.usage)
+        }
+        mutableAccountChanges.emit(Unit)
+        return RepositoryResult.Success(Unit)
     }
 }

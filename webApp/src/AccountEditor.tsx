@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { X } from "lucide-react"
 import { WebAccountType, WebAccountUsage, type WebAccount, type WebAccountError, type AccountsStore } from "./kotlin"
 
@@ -16,7 +16,7 @@ export const usageLabels: Record<WebAccountUsage["name"], string> = {
   DEBIT_ONLY: "Debit only",
 }
 
-const messages: Record<WebAccountError["name"], string> = {
+export const messages: Record<WebAccountError["name"], string> = {
   DUPLICATE_NAME: "An account with this name already exists.",
   EMPTY_NAME: "Enter an account name.",
   ACCOUNT_NOT_FOUND: "This account no longer exists.",
@@ -24,29 +24,19 @@ const messages: Record<WebAccountError["name"], string> = {
 
 export function AccountEditor({ store, account, onClose }: {
   store: AccountsStore
-  account: WebAccount | null
+  account: WebAccount
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [name, setName] = useState(account?.name ?? "")
-  const [accountType, setAccountType] = useState(account?.accountType)
-  const [usage, setUsage] = useState(account?.usage ?? WebAccountUsage.CREDIT_AND_DEBIT)
-  const [enabled, setEnabled] = useState(account?.enabled ?? true)
+  const [usage, setUsage] = useState(account.usage)
+  const [enabled, setEnabled] = useState(account.enabled)
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!accountType) return
+  async function submit() {
+    if (saving) return
     setSaving(true)
     try {
-      const failure = await store.actions.saveAccount(account?.id, name, accountType, enabled, usage)
+      const failure = await store.actions.updateAccount(account.id, enabled, usage)
       if (failure) setError(messages[failure.name])
       else onClose()
     } catch {
@@ -57,42 +47,84 @@ export function AccountEditor({ store, account, onClose }: {
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="editor-title" onCancel={onClose}>
-      <form onSubmit={submit}>
+    <AccountForm title="Edit account" saving={saving} onSave={submit} onClose={onClose}
+      usage={usage} onUsageChanged={setUsage} enabled={enabled} onEnabledChanged={setEnabled}
+      error={error}>
+      <label>Account name<input disabled value={account.name} /></label>
+      <label>Account type<select disabled value={account.accountType.name}>
+        <option value={account.accountType.name}>{typeLabels[account.accountType.name]}</option>
+      </select></label>
+    </AccountForm>
+  )
+}
+
+export function AccountDialog({ onClose, children }: { onClose: () => void, children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const node = dialog.current!
+    node.showModal()
+    node.querySelector<HTMLElement>("input:enabled, select:enabled")?.focus()
+    return () => node.close()
+  }, [])
+
+  return (
+    <dialog ref={dialog} aria-labelledby="editor-title" onCancel={event => {
+      event.preventDefault()
+      onClose()
+    }}>
+      {children}
+    </dialog>
+  )
+}
+
+export function AccountForm({ title, children, usage, enabled, saving, error, onUsageChanged,
+  onEnabledChanged, onClose, onSave }: {
+  title: string
+  children: ReactNode
+  usage: WebAccountUsage
+  enabled: boolean
+  saving: boolean
+  error?: string
+  onUsageChanged: (usage: WebAccountUsage) => void
+  onEnabledChanged: (enabled: boolean) => void
+  onClose: () => void
+  onSave: () => void
+}) {
+  return (
+    <AccountDialog onClose={() => { if (!saving) onClose() }}>
+      <form noValidate aria-busy={saving} onSubmit={event => {
+        event.preventDefault()
+        onSave()
+      }}>
         <div className="line">
-          <h2 id="editor-title">{account ? "Edit account" : "Add account"}</h2>
-          <button type="button" className="icon" aria-label="Close" onClick={onClose}><X /></button>
+          <h2 id="editor-title">{title}</h2>
+          <button type="button" className="icon" aria-label="Close" onClick={onClose} disabled={saving}>
+            <X />
+          </button>
         </div>
-        <label>Account name
-          <input value={name} disabled={!!account} placeholder="e.g. Savings"
-            onChange={event => { setName(event.target.value); setError("") }} />
-        </label>
-        <label>Account type
-          <select required disabled={!!account} value={accountType?.name ?? ""}
-            onChange={event => setAccountType(WebAccountType.valueOf(event.target.value))}>
-            <option value="" disabled>Choose type</option>
-            {WebAccountType.values().map(type =>
-              <option key={type.name} value={type.name}>{typeLabels[type.name]}</option>
-            )}
-          </select>
-        </label>
-        <label>Usage
-          <select value={usage.name} onChange={e => setUsage(WebAccountUsage.valueOf(e.target.value))}>
+        {children}
+        <label>Allowed for
+          <select value={usage.name} disabled={saving} onChange={e => onUsageChanged(WebAccountUsage.valueOf(e.target.value))}>
             {WebAccountUsage.values().map(item =>
               <option key={item.name} value={item.name}>{usageLabels[item.name]}</option>
             )}
           </select>
         </label>
-        <label className="check">
-          <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
-          Enabled
-        </label>
+        <div className="availability">
+          <label className="check">
+            <input type="checkbox" checked={enabled} disabled={saving} onChange={e => onEnabledChanged(e.target.checked)}
+              aria-describedby="enabled-hint" />
+            Enabled
+          </label>
+          <span id="enabled-hint">Available for new entries</span>
+        </div>
         {error && <p role="alert">{error}</p>}
         <div className="buttons">
-          <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={saving}>Save account</button>
+          <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="primary" disabled={saving}>{saving ? "Saving…" : "Save account"}</button>
         </div>
       </form>
-    </dialog>
+    </AccountDialog>
   )
 }

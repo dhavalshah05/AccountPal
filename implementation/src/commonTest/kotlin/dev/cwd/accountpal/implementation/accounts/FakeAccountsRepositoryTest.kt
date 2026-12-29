@@ -11,6 +11,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 
 class FakeAccountsRepositoryTest {
@@ -18,6 +21,31 @@ class FakeAccountsRepositoryTest {
 
     private suspend fun accounts(): List<Account> =
         assertIs<RepositoryResult.Success<List<Account>>>(repository.getAccounts()).data
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun notifiesActiveObserversOnlyAfterSuccessfulWrites() = runTest {
+        repository.createAccount(CreateAccount("Cash", AccountType.ASSET))
+        val snapshots = mutableListOf<List<Account>>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        backgroundScope.launch(dispatcher) {
+            repository.accountChanges.collect { snapshots.add(accounts()) }
+        }
+        var otherObserverCount = 0
+        backgroundScope.launch(dispatcher) {
+            repository.accountChanges.collect { otherObserverCount++ }
+        }
+
+        val changes = UpdateAccount(enabled = false, usage = AccountUsage.DEBIT_ONLY)
+        repository.createAccount(CreateAccount("Wallet", AccountType.ASSET))
+        val created = accounts()
+        repository.createAccount(CreateAccount("wallet", AccountType.EXPENSE))
+        repository.createAccount(CreateAccount("  ", AccountType.ASSET))
+        repository.updateAccount("missing", changes)
+        repository.updateAccount(created.last().id, changes)
+        assertEquals(listOf(created, accounts()), snapshots)
+        assertEquals(2, otherObserverCount)
+    }
 
     @Test
     fun listingRetainsTheTypeOfEveryCreatedAccount() = runTest {

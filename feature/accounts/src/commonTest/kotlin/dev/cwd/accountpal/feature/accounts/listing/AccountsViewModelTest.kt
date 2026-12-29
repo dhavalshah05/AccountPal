@@ -5,6 +5,7 @@ import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.feature.accounts.TestAccountsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -47,6 +48,29 @@ class AccountsViewModelTest {
 
         assertEquals(1, repository.loadCount)
         assertEquals(AccountsContent.Loaded(accounts, counts), state.content)
+    }
+
+    @Test
+    fun eachChangeRefreshesOnceAndRetainsSearchAndFilterUntilClosed() = runViewModelTest {
+        runCurrent()
+        viewModel.onFilterChanged(AccountFilter.DISABLED)
+        viewModel.onSearchQueryChanged("bank")
+        val newBank = bank.copy(id = "3", name = "New Bank")
+        repository.load = { RepositoryResult.Success(accounts + newBank) }
+        repository.accountChanges.emit(Unit)
+        runCurrent()
+        assertEquals(2, repository.loadCount)
+        assertEquals(listOf(bank, newBank), loaded.accounts)
+        assertEquals(AccountCounts(2, 1), loaded.counts)
+        viewModel.onSearchQueryChanged("")
+        assertEquals(listOf(cash), loaded.accounts)
+
+        viewModel.close()
+        runCurrent()
+        assertEquals(0, repository.accountChanges.subscriptionCount.value)
+        repository.accountChanges.emit(Unit)
+        runCurrent()
+        assertEquals(2, repository.loadCount)
     }
 
     @Test

@@ -1,8 +1,6 @@
 @file:OptIn(ExperimentalJsExport::class)
 
-import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
-import dev.cwd.accountpal.api.accounts.CreateAccount
 import dev.cwd.accountpal.api.accounts.UpdateAccount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
@@ -47,24 +45,12 @@ class AccountsActions internal constructor(
         refresh()
     }
 
-    suspend fun saveAccount(
-        id: String?,
-        name: String,
-        accountType: WebAccountType,
-        enabled: Boolean,
-        usage: WebAccountUsage,
-    ): WebAccountError? {
-        val accountUsage = AccountUsage.valueOf(usage.name)
-        val result = if (id == null) {
-            repository.createAccount(CreateAccount(name, AccountType.valueOf(accountType.name), enabled, accountUsage))
-        } else {
-            repository.updateAccount(id, UpdateAccount(enabled, accountUsage))
-        }
-        return when (result) {
-            is RepositoryResult.Success -> {
-                refresh()
-                null
-            }
+    fun createAccountStore(): CreateAccountStore = createAccountStore(repository)
+
+    suspend fun updateAccount(id: String, enabled: Boolean, usage: WebAccountUsage): WebAccountError? {
+        val changes = UpdateAccount(enabled, AccountUsage.valueOf(usage.name))
+        return when (val result = repository.updateAccount(id, changes)) {
+            is RepositoryResult.Success -> null
             is RepositoryResult.Failure -> WebAccountError.valueOf(result.error.name)
             is RepositoryResult.CommonFailure -> error(result.error.name)
         }

@@ -159,7 +159,22 @@ h2 { font-size: 21px; color: #1d2039; letter-spacing: -.5px; }
 @keyframes rotate { to { transform: rotate(360deg); } }
 dialog { padding: 26px; width: min(420px, 94%); border: none; border-radius: 20px; }
 dialog::backdrop { background: #19193455; }
-form { display: grid; gap: 20px; }
+form, .discard { display: grid; gap: 20px; }
+.field { display: grid; gap: 7px; }
+.field [role=alert] { font-size: 13px; }
+.field [aria-invalid=true] { border-color: #be4354; }
+.availability { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#enabled-hint { font-size: 13px; color: var(--muted); }
+.notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: #252541;
+  color: white;
+}
 label { display: grid; gap: 7px; font-size: 14px; font-weight: 610; }
 form input:not([type=checkbox]), select { width: 100%; color: #20253c; background: white; font-weight: 450; }
 input:disabled { opacity: .62; }

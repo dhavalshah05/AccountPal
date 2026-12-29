@@ -32,6 +32,9 @@ class AccountsViewModel internal constructor(
     private var loadJob: Job? = null
 
     init {
+        scope.launch {
+            accountsRepository.accountChanges.collect { refresh() }
+        }
         refresh()
     }
 

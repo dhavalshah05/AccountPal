@@ -1,8 +1,12 @@
 package dev.cwd.accountpal.api.accounts
 
 import dev.cwd.accountpal.api.common.RepositoryResult
+import kotlinx.coroutines.flow.Flow
 
 interface AccountsRepository {
+    /** Signals successful writes to active observers. Load the current list on first use. */
+    val accountChanges: Flow<Unit>
+
     /** Lists the current user's accounts in name order, including disabled accounts. */
     suspend fun getAccounts(): RepositoryResult<List<Account>, Nothing>
 
