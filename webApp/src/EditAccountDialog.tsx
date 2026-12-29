@@ -2,8 +2,8 @@ import { useEffect, useState } from "react"
 import {
   WebEditAccountStatus, type AccountsStore, type EditAccountStore, type WebAccount,
 } from "./kotlin"
-import { Dialog } from "./Dialog"
-import { AccountForm, AccountTypeField, DiscardChangesDialog, messages, typeLabels } from "./AccountForm"
+import { Dialog, DiscardChangesDialog } from "./Dialog"
+import { AccountForm, AccountTypeField, messages, typeLabels } from "./AccountForm"
 import { useScreenState } from "./useScreenState"
 
 export function EditAccountDialog({ store, account, onClose }: {

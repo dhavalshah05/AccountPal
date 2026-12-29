@@ -55,3 +55,61 @@
   .transfer .tile { display: none; }
   .undo { font-size: 14px; gap: 12px; padding: 8px 14px; }
 }
+
+.saved-transaction { background: #e3f7ef; color: #117353; padding: 12px 26px; font-size: 14px; }
+dialog:has(.transaction-form) { width: min(510px, 94%); }
+.transaction-form { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.transaction-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.transaction-form .field { grid-template-columns: minmax(0, 1fr); }
+.transaction-form input { min-width: 0; }
+.transaction-form textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid #dedfea;
+  resize: vertical;
+  font: inherit;
+  font-weight: 450;
+  padding: 11px 12px;
+  color: inherit;
+}
+.account-loading { display: flex; justify-content: center; align-items: center; min-height: 150px; gap: 8px; color: var(--muted); }
+.account-hint { color: var(--muted); font-size: 13px; }
+.account-picker { position: relative; }
+.account-picker > svg { position: absolute; top: 12px; right: 13px; color: var(--muted); pointer-events: none; }
+.account-picker input[role=combobox] { padding-right: 36px; }
+.account-options {
+  position: absolute;
+  top: calc(100% + 5px);
+  width: 100%;
+  max-height: 166px;
+  overflow: auto;
+  z-index: 1;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 6px 24px #25214b22;
+  border: 1px solid var(--line);
+  padding: 5px;
+  font-size: 14px;
+}
+.account-options p, .account-options [role=option] { padding: 9px 12px; }
+.account-options [role=option] {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.account-options .highlight, .account-options [role=option]:hover { background: #f1efff; color: #5638ca; }
+@media(max-width: 650px) {
+  .transactions .toolbar .refresh { margin-left: auto; }
+  .transactions .toolbar [role=status] { order: 1; }
+  .transactions .toolbar button:not(.secondary) { order: 2; }
+  .transactions .toolbar .date-filter { padding: 0 9px; }
+}
+@media(max-width: 450px) {
+  dialog:has(.transaction-form) { padding: 18px; }
+  .transaction-form { gap: 14px; }
+  .transaction-details { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .transaction-form .buttons button { padding-inline: 12px; }
+}

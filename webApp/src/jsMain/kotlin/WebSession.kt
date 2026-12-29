@@ -32,7 +32,7 @@ class WebSession internal constructor(
     internal val transactionsRepository = SampleTransactionsRepository(FakeTransactionsRepository(database), failTransactionsLoad)
 
     fun createAccountsStore(): AccountsStore = createAccountsStore(accountsRepository)
-    fun createTransactionsStore(): TransactionsStore = createTransactionsStore(transactionsRepository)
+    fun createTransactionsStore(): TransactionsStore = createTransactionsStore(transactionsRepository, accountsRepository)
 }
 
 private val sampleAccounts = listOf(

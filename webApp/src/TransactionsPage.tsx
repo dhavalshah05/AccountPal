@@ -1,15 +1,18 @@
-import { useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import {
-  ArrowRight, CalendarDays, ChevronDown, LoaderCircle, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
+  ArrowRight, CalendarDays, ChevronDown, LoaderCircle, Plus, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
 } from "lucide-react"
 import {
   WebTransactionsContent, type TransactionsActions, type TransactionsStore,
   type WebTransaction, type WebTransactionError,
 } from "./kotlin"
+import type { CreateResult } from "./CreateTransactionDialog"
 import { AccountTile } from "./AccountTile"
 import { DateRangeDialog, DeleteTransactionDialog } from "./TransactionDialogs"
 import { countLabel, formatAmount, formatDate, formatRange } from "./transactionFormat"
 import { useScreenState } from "./useScreenState"
+
+const CreateTransactionDialog = lazy(() => import("./CreateTransactionDialog"))
 
 const errors: Record<WebTransactionError["name"], string> = {
   NETWORK_UNAVAILABLE: "No network connection. Check your connection and try again.",
@@ -100,6 +103,21 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
   const { content, pendingDelete, deleting, restoring, actionError, hasUndo, hasDateFilter } = state
   const { actions } = store
   const [choosingDates, setChoosingDates] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState("")
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(""), 5000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  function closeForm(result: CreateResult) {
+    setCreating(false)
+    if (result === "saved") setNotice("Transaction saved")
+    if (result === "outside") setNotice("Transaction saved. It is outside the selected date range.")
+  }
+
   const loaded = content instanceof WebTransactionsContent.Loaded ? content : null
   const busy = content === WebTransactionsContent.Loading || loaded?.isRefreshing
   const retry = () => actions.retry()
@@ -110,13 +128,19 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
       <section className="hero">
         <h1>Transactions</h1>
         <p>Review money moving between accounts.</p>
-        <button className="primary" aria-haspopup="dialog" onClick={() => setChoosingDates(true)}>
-          <CalendarDays size={17} />{formatRange(state)}<ChevronDown size={16} />
+        <button className="primary" aria-haspopup="dialog" disabled={!loaded} onClick={() => {
+          setNotice("")
+          setCreating(true)
+        }}>
+          <Plus size={18} />Add transaction
         </button>
         <img className="art" src="/wallet.svg" alt="" />
       </section>
       <section className="panel" aria-label="Transaction list">
         <div className="toolbar">
+          <button className="secondary date-filter" aria-haspopup="dialog" onClick={() => setChoosingDates(true)}>
+            <CalendarDays size={17} />{formatRange(state)}<ChevronDown size={16} />
+          </button>
           <span role="status">{loaded && countLabel(loaded.count)}</span>
           {hasDateFilter && loaded?.count !== 0 && <button onClick={clearDates}><X size={15} />Clear dates</button>}
           <button className="secondary refresh" aria-label="Refresh transactions" disabled={busy}
@@ -124,6 +148,7 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
             <RefreshCw size={16} className={busy ? "spin" : ""} /><span>Refresh</span>
           </button>
         </div>
+        {notice && <div className="saved-transaction" role="status">{notice}</div>}
         {actionError && <Warning error={actionError} dismiss={() => actions.dismissActionError()} />}
         {loaded?.refreshError && <Warning error={loaded.refreshError} retry={retry}
           dismiss={() => actions.dismissRefreshError()} />}
@@ -145,6 +170,11 @@ export function TransactionsPage({ store }: { store: TransactionsStore }) {
         )}
         {loaded && loaded.count > 0 && <TransactionTable loaded={loaded} actions={actions} restoring={restoring} />}
       </section>
+      {creating && (
+        <Suspense fallback={<div className="notice" role="status">Opening transaction form…</div>}>
+          <CreateTransactionDialog store={store} onClose={closeForm} />
+        </Suspense>
+      )}
       {choosingDates && <DateRangeDialog state={state} actions={actions} close={() => setChoosingDates(false)} />}
       {pendingDelete && <DeleteTransactionDialog transaction={pendingDelete} deleting={deleting} actions={actions} />}
       {hasUndo && (

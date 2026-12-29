@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { WebCreateAccountStatus, type AccountsStore, type CreateAccountStore } from "./kotlin"
-import { AccountForm, AccountTypeField, DiscardChangesDialog, messages } from "./AccountForm"
+import { DiscardChangesDialog } from "./Dialog"
+import { AccountForm, AccountTypeField, messages } from "./AccountForm"
 import { useScreenState } from "./useScreenState"
 
 type CreateAccountProps = {

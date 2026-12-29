@@ -97,21 +97,3 @@ export function AccountTypeField({ value, disabled, showError = false, onSelect 
     </div>
   )
 }
-
-export function DiscardChangesDialog({ onKeep, onDiscard }: {
-  onKeep: () => void
-  onDiscard: () => void
-}) {
-  return (
-    <Dialog onClose={onKeep}>
-      <div className="confirmation">
-        <h2 id="editor-title">Discard changes?</h2>
-        <p>Your changes haven’t been saved.</p>
-        <div className="buttons">
-          <button className="secondary" onClick={onKeep}>Keep editing</button>
-          <button className="primary" onClick={onDiscard}>Discard</button>
-        </div>
-      </div>
-    </Dialog>
-  )
-}
