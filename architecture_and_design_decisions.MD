@@ -8,8 +8,8 @@ AccountPal shares business and presentation logic through Kotlin Multiplatform. 
 | --- | --- | --- |
 | `api` | Domain models, repository contracts, business rules and intrinsic validation | No other application module |
 | `implementation` | Repository implementations, contextual validation, networking, database access and caching | `api` |
-| `feature:*` | Feature UI, screen state, ViewModels and presentation logic | `api` |
-| `androidApp` | Application startup, dependency injection and navigation | Feature modules and `implementation` |
+| `feature:*` | Shared screen state, AndroidX ViewModels and presentation logic | `api` |
+| `androidApp` | Compose screens, theme, startup, manual dependency injection and navigation | Feature modules and `implementation` |
 | `webApp` | React UI, navigation, dependency wiring and Kotlin/JS integration | Feature modules and `implementation` |
 
 Group related screens in one feature module. For example, `feature:accounts` contains separate packages for listing, creating and editing accounts.
@@ -21,6 +21,32 @@ Features receive repositories through their contracts. They do not depend on con
 Android uses Jetpack Compose, web uses React with TypeScript, and iOS uses SwiftUI. Screen state and ViewModels live in shared Kotlin. React components live in the web project and consume the shared Kotlin code through Kotlin/JS.
 
 Shared screen ViewModels extend AndroidX `ViewModel` and run their work in `viewModelScope`. Each platform owns the ViewModel lifetime. Clear the owning `ViewModelStore` when the screen is discarded so pending work and repository subscriptions stop.
+
+## Android application
+
+Keep Compose screens in feature packages within `:androidApp`. The app also owns the Material 3 theme and reusable components. [AccountPalApplication](androidApp/src/main/kotlin/dev/cwd/accountpal/AccountPalApplication.kt) creates one shared `AppDependencies` on first use. The single placeholder screen starts offline without creating repositories or feature ViewModels.
+
+When adding screens, pass repository contracts to each route and obtain the shared AndroidX ViewModel directly. Collect state with lifecycle awareness and pass state and callbacks to the UI. Retain main tab ViewModels from the first visit until logout or workspace destruction. Hide the tab bar on secondary screens and release each secondary ViewModel when its destination is removed.
+
+Use the [React styles](webApp/src/styles.css) and [wallet logo](webApp/public/logo.svg) as the visual reference for both Android builds. Android bundles DM Sans from the web app’s Fontsource package for offline use. Light mode uses the web palette. Dark mode adapts its violet accents and neutral surfaces.
+
+Use the existing Android appearance preference (`appearance` file, `theme` key). Light and Dark override the device setting. System, missing and unknown values follow it.
+
+| Build | Application ID | Signing | API base |
+| --- | --- | --- | --- |
+| AccountPal Dev (debug) | `dev.cwd.accountpal.rn` | Existing Android debug key | `https://localhost:8443/api/mobile/` |
+| AccountPal (release) | `dev.cwd.accountpal` | Existing production key | `https://accountpal.tail5a5ebd.ts.net/api/mobile/` |
+
+Build with JDK 21 and Android SDK 37 from the KMP project root.
+
+```sh
+./gradlew :androidApp:assembleDebug :androidApp:test :androidApp:lint
+./gradlew :androidApp:assembleRelease -PaccountPalSigningDir=..
+```
+
+The signing directory is relative to the project root or absolute. It holds `accountpal-production.p12` and `accountpal-production-password.txt` outside Git. Omitting the property produces an unsigned release. Keep local development certificates out of Release.
+
+Use an isolated emulator for the foundation. The APKs share IDs and signing keys with the React Native apps and can replace them. Plan migration of pending SMS shares and the learning model before distributing an update.
 
 ## React and Kotlin/JS
 
