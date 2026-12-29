@@ -36,6 +36,15 @@ The Accounts implementation uses [a store factory and actions](webApp/src/jsMain
 
 Start with in-memory repositories that preserve changes during an app session. Later, connect to the Spring Boot REST APIs by replacing the injected repositories. Both implementations follow the same contracts so screens and ViewModels can stay unchanged.
 
+## DTO mapping
+
+Keep serializable request and response DTOs in `implementation`. Define mappings as internal, top-level extension functions in the same file as the DTO.
+
+- Use `AccountDto.toDomain()` to convert a response to a domain model.
+- Use `CreateAccount.toDto()` to build a request from a domain object.
+
+Only add the directions a repository needs. Test each mapping directly. Keep serialization details out of domain models and call these extensions from repositories without separate mapper classes.
+
 ## Validation
 
 Place each rule where the information needed to evaluate it is available.
