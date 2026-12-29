@@ -1,29 +1,18 @@
 import { useEffect, useState } from "react"
 import {
-  ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Banknote, BriefcaseBusiness,
-  ChartNoAxesCombined, Landmark, LoaderCircle, Pencil, Plane, Plus, RefreshCw,
-  Search, SearchX, ShoppingBasket, Wallet, WalletCards, WifiOff, X, type LucideIcon,
+  ArrowDownLeft, ArrowUpRight, ArrowLeftRight,
+  LoaderCircle, Pencil, Plus, RefreshCw,
+  Search, SearchX, WalletCards, WifiOff, X,
 } from "lucide-react"
 import {
   WebAccountFilter, WebAccountsContent, WebEmptyReason, type WebAccount, type AccountsStore,
   type WebAccountCounts, type WebCommonError,
 } from "./kotlin"
+import { AccountTile } from "./AccountTile"
 import { useScreenState } from "./useScreenState"
 import { typeLabels, usageLabels } from "./AccountForm"
 import { EditAccountDialog } from "./EditAccountDialog"
 import { CreateAccountDialog } from "./CreateAccountDialog"
-import { DemoControls } from "./DemoControls"
-import type { Scenario } from "./main"
-
-const icons: Record<string, [LucideIcon, string]> = {
-  Cash: [Banknote, "mint"],
-  Groceries: [ShoppingBasket, "peach"],
-  "HDFC Bank": [Landmark, "blue"],
-  Investments: [ChartNoAxesCombined, "purple"],
-  "Old Wallet": [Wallet, "gray"],
-  Salary: [BriefcaseBusiness, "pink"],
-  Travel: [Plane, "cyan"],
-}
 
 const usageIcons = {
   CREDIT_ONLY: ArrowDownLeft,
@@ -62,14 +51,13 @@ function AccountFilters({ selected, counts, onSelect }: {
 }
 
 function AccountRow({ account, edit }: { account: WebAccount, edit: () => void }) {
-  const [Icon, color] = Object.hasOwn(icons, account.name) ? icons[account.name] : [Wallet, "purple"]
   const Usage = usageIcons[account.usage.name]
   const type = typeLabels[account.accountType.name]
   return (
     <tr>
       <th scope="row">
         <button className="name" onClick={edit}>
-          <span className={"tile " + color}><Icon size={21} /></span>{account.name}
+          <AccountTile name={account.name} />{account.name}
         </button>
       </th>
       <td className="account-type">{type}</td>
@@ -88,10 +76,7 @@ function AccountRow({ account, edit }: { account: WebAccount, edit: () => void }
   )
 }
 
-export function AccountsPage({ store, restart }: {
-  store: AccountsStore
-  restart: (scenario: Scenario) => void
-}) {
+export function AccountsPage({ store }: { store: AccountsStore }) {
   const { searchQuery, selectedFilter, showFilters, content } = useScreenState(store)
   const { actions } = store
   const [editing, setEditing] = useState<WebAccount | null>()
@@ -119,12 +104,6 @@ export function AccountsPage({ store, restart }: {
 
   return (
     <>
-      <header>
-        <div className="wrap line">
-          <div className="brand"><img src="/logo.svg" alt="" width="36" />AccountPal</div>
-          <DemoControls store={store} restart={restart} />
-        </div>
-      </header>
       <main className="wrap">
         <section className="hero">
           <h1>Accounts</h1>

@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import type { ReactNode } from "react"
+import { Dialog } from "./Dialog"
 import { X } from "lucide-react"
 import { WebAccountType, WebAccountUsage, type WebAccountError } from "./kotlin"
 
@@ -23,26 +24,6 @@ export const messages: Record<WebAccountError["name"], string> = {
   ACCOUNT_NOT_FOUND: "This account no longer exists.",
 }
 
-export function AccountDialog({ onClose, children }: { onClose: () => void, children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    node.querySelector<HTMLElement>("input:enabled, select:enabled")?.focus()
-    return () => node.close()
-  }, [])
-
-  return (
-    <dialog ref={dialog} aria-labelledby="editor-title" onCancel={event => {
-      event.preventDefault()
-      onClose()
-    }}>
-      {children}
-    </dialog>
-  )
-}
-
 export function AccountForm({ title, children, usage, enabled, saving, canSave = true, error, onUsageChanged,
   onEnabledChanged, onClose, onSave }: {
   title: string
@@ -58,7 +39,7 @@ export function AccountForm({ title, children, usage, enabled, saving, canSave =
   onSave: () => void
 }) {
   return (
-    <AccountDialog onClose={() => { if (!saving) onClose() }}>
+    <Dialog onClose={() => { if (!saving) onClose() }}>
       <form noValidate aria-busy={saving} onSubmit={event => {
         event.preventDefault()
         onSave()
@@ -91,7 +72,7 @@ export function AccountForm({ title, children, usage, enabled, saving, canSave =
           <button className="primary" disabled={saving || !canSave}>{saving ? "Saving…" : "Save account"}</button>
         </div>
       </form>
-    </AccountDialog>
+    </Dialog>
   )
 }
 
@@ -122,7 +103,7 @@ export function DiscardChangesDialog({ onKeep, onDiscard }: {
   onDiscard: () => void
 }) {
   return (
-    <AccountDialog onClose={onKeep}>
+    <Dialog onClose={onKeep}>
       <div className="confirmation">
         <h2 id="editor-title">Discard changes?</h2>
         <p>Your changes haven’t been saved.</p>
@@ -131,6 +112,6 @@ export function DiscardChangesDialog({ onKeep, onDiscard }: {
           <button className="primary" onClick={onDiscard}>Discard</button>
         </div>
       </div>
-    </AccountDialog>
+    </Dialog>
   )
 }

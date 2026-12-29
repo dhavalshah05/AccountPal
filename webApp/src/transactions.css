@@ -1,0 +1,57 @@
+.transactions .panel { overflow: clip; margin-bottom: 100px; }
+.transactions .toolbar { padding-block: 16px; }
+.transactions .toolbar [role=status] { margin-right: auto; font-size: 17px; font-weight: 700; }
+.transactions .toolbar button:not(.refresh) { color: var(--violet); }
+.transactions thead th:first-child { width: 42%; }
+.transactions thead th:nth-child(2) { width: auto; }
+.transactions thead th:nth-child(3) { width: 18%; text-align: right; }
+.transactions .day { position: sticky; top: 0; z-index: 1; }
+.transactions .day th {
+  padding: 9px 26px;
+  background: #f3f1ff;
+  color: #533cae;
+  font-size: 13px;
+  font-weight: 700;
+}
+.day span { font-weight: 500; color: #625a83; }
+.entry { overflow-wrap: anywhere; }
+.transfer { display: flex; align-items: center; padding-right: 10px; gap: 10px; font-weight: 620; }
+.transfer > svg { color: #868aa1; }
+.description { color: var(--muted); font-size: 14px; }
+.amount { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.remove:hover { color: #ad2847; background: #fff0ef; }
+.danger { background: #be3149; }
+.danger:enabled:hover { background: #9a1e34; }
+.undo {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: max-content;
+  max-width: 94%;
+  box-shadow: 0 4px 14px #20224930;
+}
+.undo button { min-height: 32px; }
+.undo button:first-child { color: #d7cbff; }
+@media(max-width: 800px) {
+  .transactions .day th { padding-inline: 16px; }
+  .transfer { gap: 6px; font-size: 14px; }
+}
+@media(max-width: 650px) {
+  .transactions .toolbar [role=status] { font-size: 14px; }
+  .transactions .toolbar button { font-size: 13px; gap: 4px; }
+  .transactions .art { width: min(50%, 210px); top: 28px; right: -6%; }
+  .transactions .hero button { font-size: 13px; padding-inline: 10px; gap: 6px; }
+  .transactions .day { display: block; padding: 0; }
+  .transactions .day th { display: block; padding-inline: 14px; }
+  .transactions .entry { grid-template-columns: minmax(0, 1fr) 36px; gap: 4px; }
+  .entry .amount { grid-area: 1 / 1; text-align: left; font-size: 16px; }
+  .entry th { grid-area: 2 / 1; }
+  .entry .description { grid-area: 3 / 1; font-size: 13px; }
+  .entry .description:empty { display: none; }
+  .entry td:last-child { grid-area: 1 / 2 / 4; }
+  .transfer { font-size: 13px; padding: 0; }
+  .transfer .tile { display: none; }
+  .undo { font-size: 14px; gap: 12px; padding: 8px 14px; }
+}

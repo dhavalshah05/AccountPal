@@ -240,3 +240,23 @@ input:disabled { opacity: .62; }
 @media(prefers-reduced-motion: reduce) {
   .spin { animation: none; }
 }
+
+header nav, header a { display: flex; align-items: center; gap: 8px; }
+header a {
+  justify-content: center;
+  padding: 10px 15px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 10px;
+}
+header a:hover, header a[aria-current] { color: #5638ca; background: #f1efff; }
+@media(max-width: 730px) {
+  header .wrap { flex-wrap: wrap; padding-block: 12px; }
+  header nav { order: 1; width: 100%; }
+  header a { flex: 1; padding-inline: 5px; }
+}
+@media(max-width: 360px) {
+  summary svg:last-child { display: none; }
+}

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react"
 import {
   WebEditAccountStatus, type AccountsStore, type EditAccountStore, type WebAccount,
 } from "./kotlin"
-import { AccountDialog, AccountForm, AccountTypeField, DiscardChangesDialog, messages, typeLabels } from "./AccountForm"
+import { Dialog } from "./Dialog"
+import { AccountForm, AccountTypeField, DiscardChangesDialog, messages, typeLabels } from "./AccountForm"
 import { useScreenState } from "./useScreenState"
 
 export function EditAccountDialog({ store, account, onClose }: {
@@ -66,7 +67,7 @@ function ConfirmTypeChange({ store }: { store: EditAccountStore }) {
   const { name, originalType, selectedType } = store.getSnapshot()
   const cancel = () => store.actions.cancelTypeChange()
   return (
-    <AccountDialog onClose={cancel}>
+    <Dialog onClose={cancel}>
       <div className="confirmation">
         <h2 id="editor-title">Change account type?</h2>
         <p>Change <strong>{name}</strong> from <strong>{typeLabels[originalType.name]}</strong> to{" "}
@@ -77,7 +78,7 @@ function ConfirmTypeChange({ store }: { store: EditAccountStore }) {
           <button className="primary" onClick={() => store.actions.confirmTypeChange()}>Confirm change</button>
         </div>
       </div>
-    </AccountDialog>
+    </Dialog>
   )
 }
 
@@ -85,7 +86,7 @@ function AccountConflict({ store }: { store: EditAccountStore }) {
   const { name, accountError } = store.getSnapshot()
   const close = () => store.actions.requestClose()
   return (
-    <AccountDialog onClose={close}>
+    <Dialog onClose={close}>
       <div className="confirmation">
         <h2 id="editor-title">{accountError?.name === "ACCOUNT_NOT_FOUND" ? "Account unavailable" : "Account has changed"}</h2>
         <p role="alert"><strong>{name}</strong> — {messages[accountError?.name ?? "ACCOUNT_CONFLICT"]}</p>
@@ -93,6 +94,6 @@ function AccountConflict({ store }: { store: EditAccountStore }) {
           <button className="primary" onClick={close}>Close</button>
         </div>
       </div>
-    </AccountDialog>
+    </Dialog>
   )
 }

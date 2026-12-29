@@ -26,6 +26,7 @@ kotlin {
         }
         jsMain.dependencies {
             implementation(project(":feature:accounts"))
+            implementation(project(":feature:transactions"))
             implementation(project(":implementation"))
         }
     }

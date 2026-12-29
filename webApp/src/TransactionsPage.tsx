@@ -1,0 +1,163 @@
+import { useState } from "react"
+import {
+  ArrowRight, CalendarDays, ChevronDown, LoaderCircle, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
+} from "lucide-react"
+import {
+  WebTransactionsContent, type TransactionsActions, type TransactionsStore,
+  type WebTransaction, type WebTransactionError,
+} from "./kotlin"
+import { AccountTile } from "./AccountTile"
+import { DateRangeDialog, DeleteTransactionDialog } from "./TransactionDialogs"
+import { countLabel, formatAmount, formatDate, formatRange } from "./transactionFormat"
+import { useScreenState } from "./useScreenState"
+
+const errors: Record<WebTransactionError["name"], string> = {
+  NETWORK_UNAVAILABLE: "No network connection. Check your connection and try again.",
+  TIMEOUT: "The request timed out. Try again.",
+  UNAUTHORIZED: "Sign in again to see your transactions.",
+  SERVER_ERROR: "The server is unavailable. Try again later.",
+  UNKNOWN: "Something went wrong. Please try again.",
+  INVALID_DATE_RANGE: "The start date must be on or before the end date.",
+  INVALID_AMOUNT: "Enter a positive amount.",
+  INVALID_CREDIT_ACCOUNT: "The credit account is unavailable.",
+  INVALID_DEBIT_ACCOUNT: "The debit account is unavailable.",
+  TRANSACTION_NOT_FOUND: "This transaction no longer exists.",
+  TRANSACTION_CONFLICT: "This transaction changed elsewhere. Review the latest details before deleting it.",
+  RESTORE_UNAVAILABLE: "This transaction can no longer be restored.",
+}
+
+function TransactionRow({ transaction, onDelete, disabled }: {
+  transaction: WebTransaction
+  onDelete: () => void
+  disabled: boolean
+}) {
+  const { creditAccountName, debitAccountName, description } = transaction
+  const amount = formatAmount(transaction.amount)
+  return (
+    <tr className="entry">
+      <th scope="row">
+        <div className="transfer">
+          <AccountTile name={debitAccountName} />
+          <span>{creditAccountName}</span><ArrowRight size={16} /><span>{debitAccountName}</span>
+        </div>
+      </th>
+      <td className="description">{description}</td>
+      <td className="amount">{amount}</td>
+      <td>
+        <button className="icon remove" disabled={disabled} onClick={onDelete}
+          aria-label={["Delete", amount, creditAccountName, "to", debitAccountName, description].join(" ").trim()}>
+          <Trash2 size={17} />
+        </button>
+      </td>
+    </tr>
+  )
+}
+
+function TransactionTable({ loaded, actions, restoring }: {
+  loaded: WebTransactionsContent.Loaded
+  actions: TransactionsActions
+  restoring: boolean
+}) {
+  return (
+    <table aria-label="Transactions" aria-busy={loaded.isRefreshing}>
+      <thead><tr><th>Credit → Debit</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead>
+      {loaded.groups.map(group =>
+        <tbody key={group.date}>
+          <tr className="day">
+            <th scope="rowgroup" colSpan={4}>
+              <div className="line">
+                <time dateTime={group.date}>{formatDate(group.date)}</time>
+                <span>{countLabel(group.count)}</span>
+              </div>
+            </th>
+          </tr>
+          {group.transactions.map(transaction =>
+            <TransactionRow key={transaction.id} transaction={transaction} disabled={restoring}
+              onDelete={() => actions.requestDelete(transaction)} />
+          )}
+        </tbody>
+      )}
+    </table>
+  )
+}
+
+function Warning({ error, dismiss, retry }: {
+  error: WebTransactionError
+  dismiss: () => void
+  retry?: () => void
+}) {
+  return (
+    <div role="alert" className="warning">
+      <span>{errors[error.name]}</span>
+      {retry && <button onClick={retry}>Retry</button>}
+      <button className="icon" aria-label="Dismiss error" onClick={dismiss}><X size={16} /></button>
+    </div>
+  )
+}
+
+export function TransactionsPage({ store }: { store: TransactionsStore }) {
+  const state = useScreenState(store)
+  const { content, pendingDelete, deleting, restoring, actionError, hasUndo, hasDateFilter } = state
+  const { actions } = store
+  const [choosingDates, setChoosingDates] = useState(false)
+  const loaded = content instanceof WebTransactionsContent.Loaded ? content : null
+  const busy = content === WebTransactionsContent.Loading || loaded?.isRefreshing
+  const retry = () => actions.retry()
+  const clearDates = () => actions.clearDateRange()
+
+  return (
+    <main className="wrap transactions">
+      <section className="hero">
+        <h1>Transactions</h1>
+        <p>Review money moving between accounts.</p>
+        <button className="primary" aria-haspopup="dialog" onClick={() => setChoosingDates(true)}>
+          <CalendarDays size={17} />{formatRange(state)}<ChevronDown size={16} />
+        </button>
+        <img className="art" src="/wallet.svg" alt="" />
+      </section>
+      <section className="panel" aria-label="Transaction list">
+        <div className="toolbar">
+          <span role="status">{loaded && countLabel(loaded.count)}</span>
+          {hasDateFilter && loaded?.count !== 0 && <button onClick={clearDates}><X size={15} />Clear dates</button>}
+          <button className="secondary refresh" aria-label="Refresh transactions" disabled={busy}
+            onClick={() => actions.refresh()}>
+            <RefreshCw size={16} className={busy ? "spin" : ""} /><span>Refresh</span>
+          </button>
+        </div>
+        {actionError && <Warning error={actionError} dismiss={() => actions.dismissActionError()} />}
+        {loaded?.refreshError && <Warning error={loaded.refreshError} retry={retry}
+          dismiss={() => actions.dismissRefreshError()} />}
+        {content === WebTransactionsContent.Loading && (
+          <div className="message" role="status"><LoaderCircle className="spin" />Loading transactions…</div>
+        )}
+        {content instanceof WebTransactionsContent.Error && (
+          <div role="alert" className="message">
+            <WifiOff /><h2>Couldn’t load transactions</h2><p>{errors[content.error.name]}</p>
+            <button className="secondary" onClick={retry}>Try again</button>
+          </div>
+        )}
+        {loaded?.count === 0 && (
+          <div className="message">
+            <ReceiptText />
+            <h2>{hasDateFilter ? "No transactions in this date range" : "No transactions yet"}</h2>
+            {hasDateFilter && <button className="secondary" onClick={clearDates}>Clear dates</button>}
+          </div>
+        )}
+        {loaded && loaded.count > 0 && <TransactionTable loaded={loaded} actions={actions} restoring={restoring} />}
+      </section>
+      {choosingDates && <DateRangeDialog state={state} actions={actions} close={() => setChoosingDates(false)} />}
+      {pendingDelete && <DeleteTransactionDialog transaction={pendingDelete} deleting={deleting} actions={actions} />}
+      {hasUndo && (
+        <div className="notice undo" role="status">
+          Transaction deleted
+          <button disabled={restoring} onClick={() => actions.undoDelete()}>
+            <Undo2 size={16} />{restoring ? "Restoring…" : "Undo"}
+          </button>
+          <button aria-label="Dismiss undo" disabled={restoring} onClick={() => actions.dismissUndo()}>
+            <X size={17} />
+          </button>
+        </div>
+      )}
+    </main>
+  )
+}
