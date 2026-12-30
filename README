@@ -30,6 +30,9 @@ See docs/architecture_and_design_decisions.MD for Android and web setup.
 History
 -------
 
-Develop on main. The original server master and KMP kmp/main branches
-retain their pre-migration layouts. The releases/production branch still
-uses the original server layout.
+Use main for all development. The migration checkout keeps the original
+branch tips in a local archive. A push of main leaves that archive local.
+List the archived commits or inspect the old production build with
+
+    git for-each-ref --format='%(refname) %(objectname:short)' refs/archive/branches
+    git show refs/archive/branches/releases/production

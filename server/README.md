@@ -103,7 +103,7 @@ The [release script](build-release.sh) installs the locked frontend dependencies
 
 ## Production on Linux with Docker
 
-These instructions apply to the existing `releases/production` branch, which still has the server at the repository root. Run production commands from that checkout. The monorepo layout on `main` has not been deployed.
+These instructions apply to the original server repository's `releases/production` branch. Run production commands from that checkout. The monorepo uses `main` for development and keeps the old production commit in the local migration archive.
 
 ### Prepare the server
 
