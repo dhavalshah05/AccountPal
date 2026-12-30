@@ -36,6 +36,8 @@ import dev.cwd.accountpal.ui.auth.message
 import dev.cwd.accountpal.ui.profile.ProfileScreen
 import dev.cwd.accountpal.ui.reports.BalancesRoute
 import dev.cwd.accountpal.ui.reports.LedgerRoute
+import dev.cwd.accountpal.ui.reports.MetricBreakdownRoute
+import dev.cwd.accountpal.ui.reports.OverviewRoute
 import dev.cwd.accountpal.ui.theme.Appearance
 import dev.cwd.accountpal.ui.transactions.TransactionsRoute
 import dev.cwd.accountpal.ui.transactions.form.TransactionFormRoute
@@ -92,7 +94,7 @@ internal fun Workspace(
             NavDisplay(
                 backStack = model.backStack,
                 onBack = {
-                    if (model.backStack.last() is Destination.AccountLedger) model.back() else closeProfile()
+                    if (model.backStack.last() == Destination.Profile) closeProfile() else model.back()
                 },
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
@@ -112,7 +114,15 @@ internal fun Workspace(
                                     onAddAccount = { openAccountForm(null) },
                                     onOpenLedger = ::openLedger,
                                 )
-                                MainTab.OVERVIEW -> TabPlaceholder(tab)
+                                MainTab.OVERVIEW -> OverviewRoute(
+                                    reports, accounts, transactions, model.reportPeriods,
+                                    consumeRefresh = model::consumeOverviewRefresh,
+                                    onOpenBreakdown = { metric, summary, range ->
+                                        messages.currentSnackbarData?.dismiss()
+                                        model.openBreakdown(metric, summary, range)
+                                    },
+                                    onOpenLedger = ::openLedger,
+                                )
                             }
                         }
                     }
@@ -127,6 +137,14 @@ internal fun Workspace(
                             val closed = model.closeForm(form)
                             if (closed && saved) notifyUser("Account saved")
                         }
+                    }
+                    entry<Destination.MetricBreakdown> { page ->
+                        MetricBreakdownRoute(
+                            page.metric, page.summary, page.range, accounts, transactions,
+                            onBack = { if (model.backStack.last() == page) model.back() },
+                            onRefreshOverview = { model.refreshOverviewFrom(page) },
+                            onOpenLedger = { name, range -> model.openBreakdownLedger(page, name, range) },
+                        )
                     }
                     entry<Destination.AccountLedger> { ledger ->
                         LedgerRoute(ledger.name, ledger.mode, reports, model.ledgerTotalsRange) {

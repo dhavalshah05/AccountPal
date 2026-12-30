@@ -1,14 +1,11 @@
 package dev.cwd.accountpal.ui.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -18,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,23 +23,10 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.feature.reports.balances.BalanceSortOrder
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
-import dev.cwd.accountpal.ui.components.DateRangeSheet
 import dev.cwd.accountpal.ui.formatting.label
-import kotlinx.datetime.LocalDate
 
 @Composable
-internal fun ReportPeriodPicker(
-    period: ReportPeriod,
-    onMonth: () -> Unit,
-    onLifetime: () -> Unit,
-    onCustom: (LocalDate, LocalDate) -> Unit,
-) {
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(period is ReportPeriod.ThisMonth, onMonth, label = { Text("This month") })
-        FilterChip(period is ReportPeriod.Lifetime, onLifetime, label = { Text("Lifetime") })
-        FilterChip(period is ReportPeriod.Custom, { choosing = true }, label = { Text("Custom") })
-    }
+internal fun BalancePeriodCaption(period: ReportPeriod) {
     val caption = when (period) {
         is ReportPeriod.ThisMonth -> "As of ${period.today.label()}"
         is ReportPeriod.Custom -> "As of ${period.end.label()} · Ledger from ${period.start.label()}"
@@ -55,19 +38,6 @@ internal fun ReportPeriodPicker(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (choosing) {
-        DateRangeSheet(
-            range = period.range,
-            requireBothDates = true,
-            onApply = { range ->
-                choosing = false
-                val start = range.start
-                val end = range.end
-                if (start != null && end != null) onCustom(start, end) else onLifetime()
-            },
-            onDismiss = { choosing = false },
-        )
-    }
 }
 
 @Composable

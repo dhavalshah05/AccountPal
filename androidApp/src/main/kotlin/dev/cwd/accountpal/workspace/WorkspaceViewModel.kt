@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.reports.FinancialMetric
+import dev.cwd.accountpal.api.reports.FinancialSummary
 import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
 import dev.cwd.accountpal.feature.reports.common.ReportPeriodState
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerMode
@@ -18,6 +20,7 @@ internal class WorkspaceViewModel : ViewModel() {
     val reportPeriods = ReportPeriodState()
     val ledgerTotalsRange = LedgerTotalsRange()
 
+    private var overviewRefreshRequested = false
     private val destinations = mutableStateListOf<Destination>(Destination.Tabs)
     val backStack: List<Destination> get() = destinations
     var selectedTab by mutableStateOf(MainTab.TRANSACTIONS)
@@ -47,10 +50,32 @@ internal class WorkspaceViewModel : ViewModel() {
         if (destinations.last() != Destination.Tabs) return
         val mode = when (selectedTab) {
             MainTab.ACCOUNTS -> AccountLedgerMode.FullHistory
-            MainTab.BALANCES -> AccountLedgerMode.Report(reportPeriods.period.value.range)
-            else -> return
+            MainTab.OVERVIEW, MainTab.BALANCES -> AccountLedgerMode.Report(reportPeriods.period.value.range)
+            MainTab.TRANSACTIONS -> return
         }
         destinations.add(Destination.AccountLedger(name, mode))
+    }
+
+    fun openBreakdown(metric: FinancialMetric, summary: FinancialSummary, range: DateRange) {
+        if (destinations.last() != Destination.Tabs || selectedTab != MainTab.OVERVIEW) return
+        destinations.add(Destination.MetricBreakdown(metric, summary, range))
+    }
+
+    fun openBreakdownLedger(source: Destination.MetricBreakdown, name: String, range: DateRange) {
+        if (destinations.last() != source) return
+        destinations.add(Destination.AccountLedger(name, AccountLedgerMode.Report(range)))
+    }
+
+    fun refreshOverviewFrom(source: Destination.MetricBreakdown) {
+        if (destinations.last() != source) return
+        overviewRefreshRequested = true
+        back()
+    }
+
+    fun consumeOverviewRefresh(): Boolean {
+        val requested = overviewRefreshRequested
+        overviewRefreshRequested = false
+        return requested
     }
 
     fun closeForm(form: Destination.Form): Boolean {

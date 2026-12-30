@@ -2,7 +2,11 @@ package dev.cwd.accountpal.ui.formatting
 
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
+import dev.cwd.accountpal.api.reports.AccountActivity
+import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.ui.reports.balanceLabel
+import dev.cwd.accountpal.ui.reports.calculation
+import dev.cwd.accountpal.ui.reports.netWorthEquation
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +35,24 @@ class FormatterTest {
         assertEquals("$amount Credit", (-value).balanceLabel())
         assertEquals("$amount Debit", value.balanceLabel())
         assertEquals("₹0.00", ReportAmount.ZERO.balanceLabel())
+    }
+
+    @Test
+    fun signedReportsKeepRefundsAndNegativeLiabilitiesExact() {
+        val amount = requireNotNull(ReportAmount.parse("9223372036854775809"))
+        assertEquals("−₹92,23,37,20,36,85,47,758.09", formatMoney(-amount))
+        assertEquals("₹0.00", formatMoney(ReportAmount.ZERO))
+        val asset = ReportAmount.fromPaisa(123400)
+        val liability = ReportAmount.fromPaisa(1234)
+        assertEquals("₹1,234.00 − ₹12.34", netWorthEquation(asset, liability))
+        assertEquals("₹1,234.00 − (−₹12.34)", netWorthEquation(asset, -liability))
+    }
+
+    @Test
+    fun activityExplanationsUseTheCorrectOrder() {
+        val activity = AccountActivity(ReportAmount.fromPaisa(301), ReportAmount.fromPaisa(102))
+        assertEquals("₹3.01 debited − ₹1.02 credited", activity.calculation(FinancialMetric.EXPENSES))
+        assertEquals("₹1.02 credited − ₹3.01 debited", activity.calculation(FinancialMetric.INCOME))
     }
 
     @Test

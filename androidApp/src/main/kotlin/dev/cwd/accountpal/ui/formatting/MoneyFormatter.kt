@@ -5,6 +5,8 @@ import dev.cwd.accountpal.api.common.toRupeeDecimal
 
 internal fun formatMoney(paisa: Long): String = formatDecimal(paisa.toRupeeDecimal())
 
+internal fun formatMoney(amount: ReportAmount): String = formatDecimal(amount.toRupeeDecimal())
+
 internal fun formatMagnitude(amount: ReportAmount): String = formatDecimal(amount.toRupeeDecimal().removePrefix("-"))
 
 private fun formatDecimal(decimal: String): String {

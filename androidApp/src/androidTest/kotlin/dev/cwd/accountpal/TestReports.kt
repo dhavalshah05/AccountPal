@@ -10,6 +10,7 @@ import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountBalance
 import dev.cwd.accountpal.api.reports.AccountLedger
 import dev.cwd.accountpal.api.reports.AccountLedgerEntry
+import dev.cwd.accountpal.api.reports.FinancialSummary
 import dev.cwd.accountpal.api.reports.LedgerError
 import dev.cwd.accountpal.api.reports.LedgerHistory
 import dev.cwd.accountpal.api.reports.ReportsRepository
@@ -36,7 +37,24 @@ internal class TestReports : ReportsRepository {
         AccountLedgerEntry("three", LocalDate(2026, 1, 1), "Bank", "Internal", 150, 150),
     )
 
-    override suspend fun getFinancialSummary(range: DateRange) = error("Unexpected summary request")
+    val summaryRequests = mutableListOf<DateRange>()
+    var summary = FinancialSummary(
+        income = ReportAmount.ZERO,
+        expenses = ReportAmount.ZERO,
+        savings = ReportAmount.ZERO,
+        assets = ReportAmount.ZERO,
+        liabilities = ReportAmount.ZERO,
+        netWorth = ReportAmount.ZERO,
+        expensesByAccount = emptyList(),
+        balances = emptyList(),
+    )
+
+    override suspend fun getFinancialSummary(range: DateRange): RepositoryResult<FinancialSummary, Nothing> {
+        summaryRequests.add(range)
+        gate?.await()
+        if (offline) return RepositoryResult.CommonFailure(CommonError.NETWORK_UNAVAILABLE)
+        return RepositoryResult.Success(summary)
+    }
 
     override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
         dates.add(end)

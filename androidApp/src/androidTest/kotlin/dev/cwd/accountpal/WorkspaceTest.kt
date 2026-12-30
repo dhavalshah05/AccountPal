@@ -102,7 +102,7 @@ class WorkspaceTest {
                 MainTab.TRANSACTIONS -> "Weekly shopping"
                 MainTab.ACCOUNTS -> "Search accounts"
                 MainTab.BALANCES -> "Account balances"
-                MainTab.OVERVIEW -> destination.description
+                MainTab.OVERVIEW -> "Savings"
             }
             ui.onNodeWithText(expected).assertIsDisplayed()
         }
@@ -218,7 +218,7 @@ class WorkspaceTest {
         tab("Accounts").performClick()
         ui.onNodeWithText("Bank").assertIsDisplayed()
         ui.onNodeWithText("No matching accounts.").assertIsDisplayed()
-        assertEquals(1, accounts.accountChanges.subscriptionCount.value)
+        assertEquals(2, accounts.accountChanges.subscriptionCount.value)
         assertEquals(1, accounts.loads)
     }
 
