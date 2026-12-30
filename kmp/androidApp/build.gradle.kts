@@ -11,6 +11,9 @@ if (localFile.isFile) localFile.inputStream().use(localProperties::load)
 
 fun googleClientId(property: String): String {
     val id = providers.gradleProperty(property).orNull ?: localProperties.getProperty(property, "")
+    if (property == "productionGoogleWebClientId" && providers.gradleProperty("accountPalSigningDir").isPresent) {
+        require(id.isNotBlank()) { "Set productionGoogleWebClientId before signing a release." }
+    }
     require(id.all { it.isLetterOrDigit() || it in ".-_" }) { "Invalid $property" }
     return "\"$id\""
 }
@@ -23,8 +26,8 @@ android {
         applicationId = "dev.cwd.accountpal"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.4.0-foundation"
+        versionCode = providers.gradleProperty("accountPalVersionCode").orNull?.toInt() ?: 8
+        versionName = providers.gradleProperty("accountPalVersionName").orNull ?: "1.4.0-foundation"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

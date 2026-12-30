@@ -48,6 +48,61 @@ app's requests to that backend and leave Mac port 8080 available to Vite.
 See server/README.md for server setup and the bundled web release.
 See docs/architecture_and_design_decisions.MD for Android and web setup.
 
+Release the Android APK
+-----------------------
+
+Run scripts/release-android.sh from the repository root on your Mac.
+Android and server versions are independent. A Git push alone publishes
+nothing. Neither Android command deploys the server.
+
+One-time setup
+
+- Use JDK 21 (JAVA_21_HOME or Android Studio's bundled JDK), set
+  ANDROID_HOME to the Android SDK, and install SDK platforms 36 and 37
+  and Build Tools 37.0.0.
+- Set productionGoogleWebClientId in kmp/local.properties. Use the
+  production web client ID and register dev.cwd.accountpal with the
+  production signing certificate's SHA-1 in the same Google project.
+- Keep accountpal-production.p12 and accountpal-production-password.txt
+  in the parent directory of accountPal-monorepo. Keep a secure backup
+  of both files. Use the same signing key for every update.
+
+1. Choose a version in major.minor.patch form without leading zeros.
+   Minor and patch must each be 0–99. The script calculates the Android
+   version code as major × 10000 + minor × 100 + patch. For example,
+   1.4.0 becomes 10400 and 1.4.1 becomes 10401. The code must exceed
+   the previous build's code (initially 8) and be at most 2100000000.
+   The script passes both values to Gradle for this build only.
+
+2. Build and verify locally without a GitHub token, tag or upload.
+
+       ./scripts/release-android.sh --build-only 1.4.0
+
+   This runs shared Kotlin and Android app unit tests and lint, builds
+   the signed release APK, and checks the production certificate, app ID,
+   version and non-debuggable flag. Find the two files in
+   kmp/androidApp/build/packages/ and verify them from that directory.
+
+       shasum -a 256 -c accountpal-android-v1.4.0.apk.sha256
+
+   To test on a phone, transfer and open accountpal-android-v1.4.0.apk.
+   This updates the production app, uses the production HTTPS API over
+   Tailscale and leaves AccountPal Dev separate. Check sign-in and that
+   accounts load before publishing.
+
+3. When ready to publish, commit and push main. Install GitHub CLI and
+   configure GH_TOKEN in scripts/.env as described under "Release the
+   server". Use a clean main matching origin/main and a newer version
+   than all published Android tags. Replace 1.4.0 with your version.
+
+       ./scripts/release-android.sh 1.4.0
+
+   This rebuilds from source, repeats the checks and pushes the annotated
+   tag android-v1.4.0. It publishes only the APK and its .sha256 file as
+   release assets with generated notes, leaving GitHub's Latest designation
+   unchanged. Download the APK from the matching Android release at
+   https://github.com/dhavalshah05/AccountPal/releases.
+
 Release the server
 ------------------
 
