@@ -1,6 +1,12 @@
 #!/bin/sh
 set -eu
 
+case "${INBOX_MODE:-off}" in
+    off) imports_enabled=false ;;
+    live) imports_enabled=true ;;
+    *) echo "INBOX_MODE must be off or live. Fixture extraction is available only in server tests." >&2; exit 1 ;;
+esac
+
 cd "$(dirname "$0")/../../.."
 server="$PWD/accountPal-server"
 env_file="$PWD/accountpal/.env"
@@ -28,13 +34,6 @@ if ! cmp -s "$tls/localhost.pem" "$resources/accountpal_local.pem"; then
     echo 'The local certificate changed. Rebuild the debug APK before testing.'
 fi
 
-case "${INBOX_MODE:-off}" in
-    off) set -- --accountpal.sms.enabled=false ;;
-    fixture) set -- --accountpal.sms.enabled=true --spring.profiles.include=inbox-fixture ;;
-    live) set -- --accountpal.sms.enabled=true ;;
-    *) echo "INBOX_MODE must be off, fixture or live" >&2; exit 1 ;;
-esac
-
 "$server/gradlew" -p "$server" bootJar
 export SERVER_SSL_KEY_STORE_PASSWORD
 SERVER_SSL_KEY_STORE_PASSWORD=$(cat "$tls/tls-password")
@@ -42,4 +41,4 @@ exec java -jar "$server/build/libs/accountpal.jar" \
     "--spring.config.additional-location=file:$env_file[.properties]" \
     --server.address=127.0.0.1 --server.port=8443 --server.ssl.enabled=true \
     "--server.ssl.key-store=file:$tls/localhost.p12" --server.ssl.key-store-type=PKCS12 \
-    "$@"
+    "--accountpal.sms.enabled=$imports_enabled"
