@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -21,6 +20,8 @@ import dev.cwd.accountpal.ui.components.AccountPickerSheet
 import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.FilterTab
 import dev.cwd.accountpal.ui.components.FilterTabs
+import dev.cwd.accountpal.ui.components.RefreshBox
+import dev.cwd.accountpal.ui.haptics.actionFeedback
 import dev.cwd.accountpal.ui.message
 
 @Composable
@@ -32,17 +33,23 @@ internal fun InboxRoute(
 ) {
     val model = viewModel { InboxViewModel(inbox, accounts, pending) }
     val state by model.state.collectAsStateWithLifecycle()
+    val submit = actionFeedback(model.state, busy = { it.activeAction != null }) {
+        if (it.actionError == null && it.error == null) success() else reject()
+    }
+    val confirm = { submit(model::confirm) }
     LifecycleResumeEffect(model) {
         model.setVisible(true)
         onPauseOrDispose { model.setVisible(false) }
     }
     InboxScreen(
         state, model::refresh, model::selectSection, model::selectSide, model::dismissNotice, model::dismissError,
-        review, model::requestIgnore, model::retryExtraction, model::changeMapping, model::requestForget,
+        review, model::requestIgnore, model::retryExtraction,
+        change = { mapping, id -> submit { model.changeMapping(mapping, id) } },
+        forget = model::requestForget,
     )
     when (state.confirmation) {
-        is InboxAction.Ignore -> ConfirmAction("Ignore this alert?", "Ignore", model::confirm, model::cancelConfirmation)
-        is InboxAction.Forget -> ConfirmAction("Forget this mapping?", "Forget", model::confirm, model::cancelConfirmation)
+        is InboxAction.Ignore -> ConfirmAction("Ignore this alert?", "Ignore", confirm, model::cancelConfirmation)
+        is InboxAction.Forget -> ConfirmAction("Forget this mapping?", "Forget", confirm, model::cancelConfirmation)
         else -> Unit
     }
 }
@@ -73,7 +80,7 @@ private fun InboxScreen(
                 FilterTab("Pending", state.drafts.size, pending) { selectSection(InboxSection.PENDING) }
                 FilterTab("Mappings", state.mappings.size, !pending) { selectSection(InboxSection.MAPPINGS) }
             }
-            PullToRefreshBox(state.isRefreshing && !state.isLoading, refresh) {
+            RefreshBox(state.isRefreshing && !state.isLoading, refresh) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     state = if (pending) draftsList else mappingsList,
@@ -116,8 +123,9 @@ private fun InboxScreen(
             title = "Change mapping",
             accounts = state.eligibleAccounts,
             selectedId = mapping.accountId,
+            feedbackOnSelection = false,
             onSelect = {
-                change(mapping, it)
+                if (it != mapping.accountId) change(mapping, it)
                 pickerId = null
             },
             onDismiss = { pickerId = null },

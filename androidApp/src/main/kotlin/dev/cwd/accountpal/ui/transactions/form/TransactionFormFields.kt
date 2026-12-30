@@ -32,6 +32,7 @@ import dev.cwd.accountpal.ui.components.formFieldColors
 import dev.cwd.accountpal.ui.formatting.dateFromPicker
 import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.formatting.pickerMillis
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.message
 import kotlinx.datetime.LocalDate
 
@@ -68,9 +69,12 @@ internal fun TransactionDateField(date: LocalDate?, enabled: Boolean, required: 
         error = if (required) "Choose a transaction date." else null,
         onClick = { open = true },
     )
+    val haptics = LocalAppHaptics.current
     if (open) {
         CalendarDialog(date?.pickerMillis(), onDismiss = { open = false }) {
-            onDate(dateFromPicker(it))
+            val selected = dateFromPicker(it)
+            if (date != selected) haptics.selection()
+            onDate(selected)
             open = false
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,7 +36,9 @@ internal fun AccountPickerSheet(
     selectedId: String?,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    feedbackOnSelection: Boolean = true,
 ) {
+    val haptics = LocalAppHaptics.current
     var search by rememberSaveable { mutableStateOf("") }
     val query = search.trim()
     val matches = accounts.filter { it.name.contains(query, ignoreCase = true) }
@@ -65,7 +68,10 @@ internal fun AccountPickerSheet(
                     val selected = account.id == selectedId
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                            .selectable(selected, role = Role.RadioButton) { onSelect(account.id) },
+                            .selectable(selected, role = Role.RadioButton) {
+                                if (!selected && feedbackOnSelection) haptics.selection()
+                                onSelect(account.id)
+                            },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(account.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)

@@ -32,6 +32,7 @@ import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.ui.formatting.dateFromPicker
 import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.formatting.pickerMillis
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +45,11 @@ internal fun DateRangeSheet(
     var start by rememberSaveable { mutableStateOf(range.start?.pickerMillis()) }
     var end by rememberSaveable { mutableStateOf(range.end?.pickerMillis()) }
     val draft = DateRange(start?.let(::dateFromPicker), end?.let(::dateFromPicker))
+    val haptics = LocalAppHaptics.current
+    fun apply(selection: DateRange) {
+        if (selection != range) haptics.selection()
+        onApply(selection)
+    }
     val missingDate = requireBothDates && (start == null || end == null)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -63,12 +69,12 @@ internal fun DateRangeSheet(
                 Text("End date must be on or after start date.", color = MaterialTheme.colorScheme.error)
             }
             Button(
-                onClick = { onApply(draft) },
+                onClick = { apply(draft) },
                 enabled = !missingDate && draft.isValid(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
             ) { Text("Apply dates") }
-            TextButton(onClick = { onApply(DateRange()) }, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { apply(DateRange()) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Clear dates")
             }
         }

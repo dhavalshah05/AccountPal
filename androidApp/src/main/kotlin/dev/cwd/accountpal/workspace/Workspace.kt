@@ -36,6 +36,7 @@ import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.accounts.AccountFormRoute
 import dev.cwd.accountpal.ui.accounts.AccountsRoute
 import dev.cwd.accountpal.ui.auth.message
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.inbox.InboxRoute
 import dev.cwd.accountpal.ui.profile.ProfileScreen
 import dev.cwd.accountpal.ui.reports.BalancesRoute
@@ -72,9 +73,13 @@ internal fun Workspace(
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(user.googleId, sharedBy) {
+    val haptics = LocalAppHaptics.current
+    LaunchedEffect(user.googleId, sharedBy, haptics) {
         sharedBy.collect { ownerId ->
-            if (user.googleId == ownerId) model.selectTab(MainTab.INBOX)
+            if (user.googleId == ownerId) {
+                haptics.success()
+                model.selectTab(MainTab.INBOX)
+            }
         }
     }
 

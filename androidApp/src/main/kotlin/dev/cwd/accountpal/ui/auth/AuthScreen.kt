@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import dev.cwd.accountpal.feature.auth.AuthError
 import dev.cwd.accountpal.feature.auth.AuthScreenState
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.ui.Brand
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.message
 import kotlinx.coroutines.launch
 
@@ -58,9 +60,21 @@ internal fun AuthScreen(
     workspace: @Composable (User, AuthScreenState) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = LocalAppHaptics.current
+    var awaitingLogin by remember { mutableStateOf(false) }
+    LaunchedEffect(state.authState, state.error) {
+        if (!awaitingLogin || state.authState == AuthState.Loading) return@LaunchedEffect
+        if (state.authState is AuthState.SignedIn) haptics.success()
+        awaitingLogin = false
+    }
     when (val auth = state.authState) {
         AuthState.Loading -> AuthFrame { StartupScreen() }
-        AuthState.SignedOut -> AuthFrame { LoginScreen(state, viewModel, requestToken) }
+        AuthState.SignedOut -> AuthFrame {
+            LoginScreen(state, viewModel::dismissError, requestToken) { token ->
+                awaitingLogin = true
+                viewModel.signIn(token)
+            }
+        }
         is AuthState.Error -> AuthFrame { RetryScreen(auth.error, viewModel::retry) }
         AuthState.SetupRequired -> AuthFrame { SetupRequiredScreen(state, viewModel::retry, viewModel::logout) }
         is AuthState.SignedIn -> key(auth.user.googleId) { workspace(auth.user, state) }
@@ -118,7 +132,12 @@ private fun AuthCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun LoginScreen(state: AuthScreenState, viewModel: AuthViewModel, requestToken: suspend () -> GoogleResult) {
+private fun LoginScreen(
+    state: AuthScreenState,
+    dismissError: () -> Unit,
+    requestToken: suspend () -> GoogleResult,
+    signIn: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
     var pickerError by remember { mutableStateOf<String?>(null) }
@@ -137,12 +156,12 @@ private fun LoginScreen(state: AuthScreenState, viewModel: AuthViewModel, reques
                     .clip(CircleShape).clickable(role = Role.Button) {
                         if (picking) return@clickable
                         picking = true
-                        viewModel.dismissError()
+                        dismissError()
                         pickerError = null
                         scope.launch {
                             try {
                                 val result = requestToken()
-                                if (result is GoogleResult.Token) viewModel.signIn(result.value)
+                                if (result is GoogleResult.Token) signIn(result.value)
                                 pickerError = result.message()
                             } finally {
                                 picking = false

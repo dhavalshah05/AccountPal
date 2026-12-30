@@ -23,6 +23,7 @@ import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.ui.auth.AuthScreen
 import dev.cwd.accountpal.ui.auth.GoogleResult
 import dev.cwd.accountpal.ui.auth.GoogleSignInClient
+import dev.cwd.accountpal.ui.haptics.ProvideAppHaptics
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
 import dev.cwd.accountpal.ui.theme.Appearance
 import dev.cwd.accountpal.workspace.Workspace
@@ -82,11 +83,13 @@ internal fun ComponentActivity.AccountPalApp(
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
     }
-    AccountPalTheme(dark) {
-        AuthScreen(auth, requestToken) { user, state ->
-            val queue = remember(user.googleId) { pending(user.googleId) }
-            Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions, reports,
-                inbox, queue, sharedBy)
+    ProvideAppHaptics {
+        AccountPalTheme(dark) {
+            AuthScreen(auth, requestToken) { user, state ->
+                val queue = remember(user.googleId) { pending(user.googleId) }
+                Workspace(user, state, appearance, auth::logout, auth::dismissError, accounts, transactions, reports,
+                    inbox, queue, sharedBy)
+            }
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @Composable
 internal fun FilterTabs(content: @Composable RowScope.() -> Unit) {
@@ -33,11 +34,15 @@ internal fun FilterTabs(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 internal fun RowScope.FilterTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     FlowRow(
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
             .background(if (selected) colors.primaryContainer else colors.surface)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .selectable(selected, role = Role.Tab) {
+                if (!selected) haptics.selection()
+                onClick()
+            }
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

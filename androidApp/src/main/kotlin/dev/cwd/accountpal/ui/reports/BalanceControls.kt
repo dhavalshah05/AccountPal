@@ -24,6 +24,7 @@ import dev.cwd.accountpal.R
 import dev.cwd.accountpal.feature.reports.balances.BalanceSortOrder
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
 import dev.cwd.accountpal.ui.formatting.label
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @Composable
 internal fun BalancePeriodCaption(period: ReportPeriod) {
@@ -42,6 +43,7 @@ internal fun BalancePeriodCaption(period: ReportPeriod) {
 
 @Composable
 internal fun BalanceSortPicker(order: BalanceSortOrder, onSort: (BalanceSortOrder) -> Unit) {
+    val haptics = LocalAppHaptics.current
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Box {
@@ -56,6 +58,7 @@ internal fun BalanceSortPicker(order: BalanceSortOrder, onSort: (BalanceSortOrde
                         leadingIcon = { RadioButton(selected = order == option, onClick = null) },
                         onClick = {
                             expanded = false
+                            if (order != option) haptics.selection()
                             onSort(option)
                         },
                     )

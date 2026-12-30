@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -36,6 +35,7 @@ import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
 import dev.cwd.accountpal.ui.components.DateHeader
 import dev.cwd.accountpal.ui.components.ErrorBanner
+import dev.cwd.accountpal.ui.components.RefreshBox
 import dev.cwd.accountpal.ui.components.transactionCount
 import dev.cwd.accountpal.ui.formatting.label
 
@@ -51,7 +51,7 @@ internal fun TransactionList(
     onDelete: (Transaction) -> Unit,
 ) {
     val loaded = state.content as? TransactionsContent.Loaded
-    PullToRefreshBox(isRefreshing = loaded?.isRefreshing == true, onRefresh = onRefresh) {
+    RefreshBox(isRefreshing = loaded?.isRefreshing == true, onRefresh = onRefresh) {
         key(state.dateRange) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item(key = "filter") {

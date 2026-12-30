@@ -24,7 +24,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -46,6 +45,7 @@ import dev.cwd.accountpal.feature.accounts.listing.AccountsContent
 import dev.cwd.accountpal.feature.accounts.listing.AccountsScreenState
 import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 import dev.cwd.accountpal.ui.components.ErrorBanner
+import dev.cwd.accountpal.ui.components.RefreshBox
 import dev.cwd.accountpal.ui.components.formFieldColors
 import dev.cwd.accountpal.ui.message
 
@@ -91,7 +91,7 @@ private fun AccountsScreen(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
             loaded?.refreshError?.let { ErrorBanner(it.message(), onRefresh, onDismiss) }
-            PullToRefreshBox(isRefreshing = loaded?.isRefreshing == true, onRefresh = onRefresh) {
+            RefreshBox(isRefreshing = loaded?.isRefreshing == true, onRefresh = onRefresh) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     state = list,

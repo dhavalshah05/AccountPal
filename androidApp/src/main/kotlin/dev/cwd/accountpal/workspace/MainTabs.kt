@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.Brand
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @Composable
 internal fun MainTabs(
@@ -89,13 +90,17 @@ internal fun User.initial() = email?.trim()?.firstOrNull()?.uppercase() ?: "P"
 @Composable
 private fun TabBar(selected: MainTab, select: (MainTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalAppHaptics.current
     Column {
         HorizontalDivider()
         NavigationBar(containerColor = colors.surface) {
             MainTab.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = selected == tab,
-                    onClick = { select(tab) },
+                    onClick = {
+                        if (tab != selected) haptics.selection()
+                        select(tab)
+                    },
                     icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                     label = {
                         BasicText(

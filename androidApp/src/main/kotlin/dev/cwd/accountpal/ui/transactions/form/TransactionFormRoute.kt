@@ -13,6 +13,7 @@ import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormStatus
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormViewModel
 import dev.cwd.accountpal.ui.components.DiscardChangesDialog
+import dev.cwd.accountpal.ui.haptics.actionFeedback
 import kotlin.time.Clock
 import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.LocalDate
@@ -33,6 +34,9 @@ internal fun TransactionFormRoute(
     val model = viewModel { TransactionFormViewModel(mode, accounts, transactions, inbox) }
     val state by model.state.collectAsStateWithLifecycle()
 
+    val submit = actionFeedback(model.state, busy = { it.status == TransactionFormStatus.SAVING }) {
+        if (it.status == TransactionFormStatus.SAVED) success() else reject()
+    }
     BackHandler { model.requestClose() }
     LaunchedEffect(state.status) {
         when (state.status) {
@@ -50,7 +54,7 @@ internal fun TransactionFormRoute(
         onDebit = model::onDebitAccountSelected,
         onDescription = model::onDescriptionChanged,
         onRetryAccounts = model::retryAccounts,
-        onSave = model::save,
+        onSave = { submit(model::save) },
         onRemember = model::rememberChoices,
         onConfirmDuplicate = model::confirmDuplicate,
     )

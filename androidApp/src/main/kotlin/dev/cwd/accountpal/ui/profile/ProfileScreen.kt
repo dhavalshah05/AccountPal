@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +45,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.auth.User
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
+import dev.cwd.accountpal.ui.haptics.LocalHapticPreferences
 import dev.cwd.accountpal.ui.theme.ThemePreference
 import dev.cwd.accountpal.workspace.initial
 
@@ -76,6 +80,7 @@ internal fun ProfileScreen(
         ) {
             AccountDetails(user)
             AppearancePicker(selected, onSelect)
+            HapticSettings()
             if (error != null) Text(error, color = colors.error)
             OutlinedButton(
                 onClick = { confirm = true },
@@ -141,7 +146,38 @@ private fun AccountDetails(user: User) {
 }
 
 @Composable
+private fun HapticSettings() {
+    val preferences = LocalHapticPreferences.current
+    val haptics = LocalAppHaptics.current
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Preferences", color = colors.onBackground, style = MaterialTheme.typography.titleMedium)
+        Row(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                .toggleable(preferences.enabled, role = Role.Switch) { enabled ->
+                    preferences.setFeedbackEnabled(enabled)
+                    if (enabled) haptics.toggle(true)
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Haptic feedback", color = colors.onBackground, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Feel taps when selecting and confirming actions.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            Switch(checked = preferences.enabled, onCheckedChange = null)
+        }
+    }
+}
+
+@Composable
 private fun AppearancePicker(selected: ThemePreference, onSelect: (ThemePreference) -> Unit) {
+    val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Appearance", color = colors.onBackground, style = MaterialTheme.typography.titleMedium)
@@ -151,7 +187,12 @@ private fun AppearancePicker(selected: ThemePreference, onSelect: (ThemePreferen
                 val tint = if (active) colors.primary else colors.onSurfaceVariant
                 Surface(
                     modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.medium)
-                        .selectable(active, role = Role.RadioButton) { if (!active) onSelect(option) },
+                        .selectable(active, role = Role.RadioButton) {
+                            if (!active) {
+                                haptics.selection()
+                                onSelect(option)
+                            }
+                        },
                     shape = MaterialTheme.shapes.medium,
                     color = if (active) colors.primaryContainer else colors.surface,
                     border = BorderStroke(1.dp, if (active) colors.primary else colors.outlineVariant),

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.feature.transactions.form.ExpenseReview
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormScreenState
 import dev.cwd.accountpal.ui.components.FormError
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.inbox.message
 
 @Composable
@@ -58,8 +59,14 @@ private fun MappingPreview(label: String, name: String?) {
 
 @Composable
 private fun ReviewSwitch(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled, Role.Switch, onValueChange = change),
-        verticalAlignment = Alignment.CenterVertically) {
+    val haptics = LocalAppHaptics.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled, Role.Switch) {
+            haptics.toggle(it)
+            change(it)
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         Switch(checked, onCheckedChange = null, enabled = enabled)
     }

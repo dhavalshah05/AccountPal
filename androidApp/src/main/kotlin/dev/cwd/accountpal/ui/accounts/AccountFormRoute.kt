@@ -19,6 +19,7 @@ import dev.cwd.accountpal.feature.accounts.edit.EditAccountScreenState
 import dev.cwd.accountpal.feature.accounts.edit.EditAccountStatus
 import dev.cwd.accountpal.feature.accounts.edit.EditAccountViewModel
 import dev.cwd.accountpal.ui.components.DiscardChangesDialog
+import dev.cwd.accountpal.ui.haptics.actionFeedback
 import dev.cwd.accountpal.ui.message
 
 @Composable
@@ -33,6 +34,9 @@ internal fun AccountFormRoute(original: Account?, repository: AccountsRepository
 @Composable
 private fun CreateAccountRoute(repository: AccountsRepository, onClose: (Boolean) -> Unit) {
     val model = viewModel { CreateAccountViewModel(repository) }
+    val submit = actionFeedback(model.state, busy = { it.status == CreateAccountStatus.SAVING }) {
+        if (it.status == CreateAccountStatus.SAVED) success() else reject()
+    }
     val state by model.state.collectAsStateWithLifecycle()
     BackHandler { model.requestClose() }
     AccountForm(
@@ -48,7 +52,7 @@ private fun CreateAccountRoute(repository: AccountsRepository, onClose: (Boolean
         onType = model::onAccountTypeSelected,
         onUsage = model::onUsageChanged,
         onEnabled = model::onEnabledChanged,
-        onSave = model::save,
+        onSave = { submit(model::save) },
         nameError = state.nameError?.message(),
         typeRequired = state.showTypeRequiredError,
     )
@@ -63,6 +67,13 @@ private fun CreateAccountRoute(repository: AccountsRepository, onClose: (Boolean
 @Composable
 private fun EditAccountRoute(original: Account, repository: AccountsRepository, onClose: (Boolean) -> Unit) {
     val model = viewModel { EditAccountViewModel(original, repository) }
+    val submit = actionFeedback(model.state, busy = { it.status == EditAccountStatus.SAVING }) {
+        when (it.status) {
+            EditAccountStatus.SAVED -> success()
+            EditAccountStatus.CONFIRM_TYPE_CHANGE -> Unit
+            else -> reject()
+        }
+    }
     val state by model.state.collectAsStateWithLifecycle()
     BackHandler { model.requestClose() }
     AccountForm(
@@ -77,10 +88,12 @@ private fun EditAccountRoute(original: Account, repository: AccountsRepository, 
         onType = model::onAccountTypeSelected,
         onUsage = model::onUsageChanged,
         onEnabled = model::onEnabledChanged,
-        onSave = model::save,
+        onSave = { submit(model::save) },
     )
     when (state.status) {
-        EditAccountStatus.CONFIRM_TYPE_CHANGE -> ConfirmTypeChange(state, model::cancelTypeChange, model::confirmTypeChange)
+        EditAccountStatus.CONFIRM_TYPE_CHANGE -> ConfirmTypeChange(state, model::cancelTypeChange) {
+            submit(model::confirmTypeChange)
+        }
         EditAccountStatus.CONFIRM_DISCARD -> DiscardChangesDialog(model::keepEditing, model::discardChanges)
         EditAccountStatus.CONFLICT -> AccountConflict(state, model::requestClose)
         EditAccountStatus.SAVED -> LaunchedEffect(Unit) { onClose(true) }

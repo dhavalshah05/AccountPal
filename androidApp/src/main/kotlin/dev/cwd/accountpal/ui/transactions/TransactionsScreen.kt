@@ -27,6 +27,8 @@ import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
 import dev.cwd.accountpal.ui.components.DateRangeSheet
 import dev.cwd.accountpal.ui.components.ErrorBanner
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
+import dev.cwd.accountpal.ui.haptics.actionFeedback
 import dev.cwd.accountpal.ui.transactions.form.todayInIndia
 
 @Composable
@@ -36,22 +38,34 @@ internal fun TransactionsRoute(
 ) {
     val model = viewModel { TransactionsViewModel(repository) }
     val state by model.state.collectAsStateWithLifecycle()
+    val haptics = LocalAppHaptics.current
+    val deletionFeedback = actionFeedback(model.state, busy = {
+        it.deletion is TransactionDeletionState.Deleting || it.deletion == TransactionDeletionState.Restoring
+    }) {
+        if (it.actionError == null) success() else reject()
+    }
     TransactionsScreen(
         state = state,
         onApply = model::applyDateRange,
-        onClear = model::clearDateRange,
+        onClear = {
+            haptics.selection()
+            model.clearDateRange()
+        },
         onRefresh = model::refresh,
         onDismissRefreshError = model::dismissRefreshError,
         onDismissActionError = model::dismissActionError,
-        onCreate = { openForm(TransactionFormMode.Create(todayInIndia()), state.dateRange) },
+        onCreate = {
+            haptics.selection()
+            openForm(TransactionFormMode.Create(todayInIndia()), state.dateRange)
+        },
         onEdit = { openForm(TransactionFormMode.Edit(it), state.dateRange) },
         onDelete = model::requestDelete,
-        onUndo = model::undoDelete,
+        onUndo = { deletionFeedback(model::undoDelete) },
         onDismissUndo = model::dismissUndo,
     )
     val deletion = state.deletion
     if (deletion is TransactionDeletionState.Confirming) {
-        DeleteTransactionDialog(deletion.transaction, model::cancelDelete, model::confirmDelete)
+        DeleteTransactionDialog(deletion.transaction, model::cancelDelete) { deletionFeedback(model::confirmDelete) }
     }
 }
 

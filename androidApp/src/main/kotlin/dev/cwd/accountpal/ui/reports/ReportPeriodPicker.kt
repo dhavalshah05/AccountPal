@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
 import dev.cwd.accountpal.ui.components.DateRangeSheet
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import kotlinx.datetime.LocalDate
 
 @Composable
@@ -21,10 +22,17 @@ internal fun ReportPeriodPicker(
     onLifetime: () -> Unit,
     onCustom: (LocalDate, LocalDate) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(period is ReportPeriod.ThisMonth, onMonth, label = { Text("This month") })
-        FilterChip(period is ReportPeriod.Lifetime, onLifetime, label = { Text("Lifetime") })
+        FilterChip(period is ReportPeriod.ThisMonth, {
+            if (period !is ReportPeriod.ThisMonth) haptics.selection()
+            onMonth()
+        }, label = { Text("This month") })
+        FilterChip(period is ReportPeriod.Lifetime, {
+            if (period !is ReportPeriod.Lifetime) haptics.selection()
+            onLifetime()
+        }, label = { Text("Lifetime") })
         FilterChip(period is ReportPeriod.Custom, { choosing = true }, label = { Text("Custom") })
     }
     if (choosing) {

@@ -39,6 +39,7 @@ import dev.cwd.accountpal.ui.components.FormError
 import dev.cwd.accountpal.ui.components.FormLayout
 import dev.cwd.accountpal.ui.components.SelectionField
 import dev.cwd.accountpal.ui.components.formFieldColors
+import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @Composable
 internal fun AccountForm(
@@ -108,12 +109,15 @@ internal fun AccountForm(
 
 @Composable
 private fun AccountEnabled(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Row(
-            modifier = Modifier.fillMaxWidth().toggleable(
-                    value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange,
-                )
+            modifier = Modifier.fillMaxWidth()
+                .toggleable(checked, enabled, Role.Switch) {
+                    haptics.toggle(it)
+                    onChange(it)
+                }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -139,6 +143,7 @@ private fun <T : Any> AccountChoice(
     error: String? = null,
     onSelect: (T) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     var open by rememberSaveable { mutableStateOf(false) }
     SelectionField(
         label = label,
@@ -161,6 +166,7 @@ private fun <T : Any> AccountChoice(
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                         .selectable(active, role = Role.RadioButton) {
+                            if (!active) haptics.selection()
                             onSelect(option)
                             open = false
                         },
