@@ -1,12 +1,9 @@
 package dev.cwd.accountpal.ui.transactions
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,13 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,8 +42,7 @@ import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
 import dev.cwd.accountpal.ui.components.DateRangeSheet
 import dev.cwd.accountpal.ui.components.ErrorBanner
-import dev.cwd.accountpal.ui.components.ScreenActionBar
-import dev.cwd.accountpal.ui.components.ScreenActionBarScroll
+import dev.cwd.accountpal.ui.components.ScreenWithActionBar
 import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.haptics.actionFeedback
@@ -113,35 +105,28 @@ private fun TransactionsScreen(
 ) {
     var filtering by rememberSaveable { mutableStateOf(false) }
     val listState = key(state.dateRange) { rememberLazyListState() }
-    val touchSlop = LocalViewConfiguration.current.touchSlop
-    val actions = remember(listState, touchSlop) { ScreenActionBarScroll(touchSlop) }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+    ScreenWithActionBar(listState, actions = {
+        TransactionActions(
+            range = state.dateRange,
+            onFilter = { filtering = true },
+            canCreate = state.deletion == TransactionDeletionState.Idle,
+            onCreate = onCreate,
+        )
+    }) {
+        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
             if (state.deletion is TransactionDeletionState.Deleting) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             state.actionError?.let { ErrorBanner(it.message(), onDismiss = onDismissActionError) }
             val loaded = state.content as? TransactionsContent.Loaded
             loaded?.refreshError?.let { ErrorBanner(it.message(), onRefresh, onDismissRefreshError) }
-            Box(Modifier.weight(1f).nestedScroll(actions)) {
+            Box(Modifier.weight(1f)) {
                 TransactionList(state, listState, onClear, onRefresh, onEdit, onDelete)
             }
             if (state.undoDeletion != null) {
                 TransactionUndoBar(state.deletion, onUndo, onDismissUndo)
             }
             SnackbarHost(messages)
-        }
-        AnimatedVisibility(
-            visible = actions.visible || !listState.canScrollBackward,
-            enter = expandVertically(tween(160), expandFrom = Alignment.Top),
-            exit = shrinkVertically(tween(140), shrinkTowards = Alignment.Top),
-        ) {
-            TransactionActions(
-                range = state.dateRange,
-                onFilter = { filtering = true },
-                canCreate = state.deletion == TransactionDeletionState.Idle,
-                onCreate = onCreate,
-            )
         }
     }
     if (filtering) {
@@ -157,25 +142,23 @@ private fun TransactionsScreen(
 }
 
 @Composable
-private fun TransactionActions(range: DateRange, onFilter: () -> Unit, canCreate: Boolean, onCreate: () -> Unit) {
-    ScreenActionBar {
-        FilledTonalButton(
-            onClick = onFilter,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-            shape = MaterialTheme.shapes.medium,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(18.dp))
-            Text(range.label(), Modifier.weight(1f, fill = false).padding(horizontal = 8.dp), textAlign = TextAlign.Center)
-            Icon(painterResource(R.drawable.ic_dropdown), null, Modifier.size(18.dp))
-        }
-        Button(
-            onClick = onCreate,
-            enabled = canCreate,
-            modifier = Modifier.heightIn(min = 48.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text("+ New")
-        }
+private fun RowScope.TransactionActions(range: DateRange, onFilter: () -> Unit, canCreate: Boolean, onCreate: () -> Unit) {
+    FilledTonalButton(
+        onClick = onFilter,
+        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(18.dp))
+        Text(range.label(), Modifier.weight(1f, fill = false).padding(horizontal = 8.dp), textAlign = TextAlign.Center)
+        Icon(painterResource(R.drawable.ic_dropdown), null, Modifier.size(18.dp))
+    }
+    Button(
+        onClick = onCreate,
+        enabled = canCreate,
+        modifier = Modifier.heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Text("+ New")
     }
 }

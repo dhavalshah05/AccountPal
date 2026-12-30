@@ -119,6 +119,22 @@ class HapticsTest {
     }
 
     @Test
+    fun overviewPeriodFeedbackOnlyFiresWhenTheRangeChanges() {
+        show()
+        tap("Overview")
+        expect(listOf(tick))
+        tap("This month")
+        tap("Custom")
+        tap("Apply dates")
+        expect()
+        tap("Lifetime")
+        tap("Lifetime")
+        expect(listOf(tick))
+        tap("This month")
+        expect(listOf(tick))
+    }
+
+    @Test
     fun invalidAttemptsRejectOnceEachAndSuccessfulSaveWaitsForServer() {
         show()
         tap("+ New")

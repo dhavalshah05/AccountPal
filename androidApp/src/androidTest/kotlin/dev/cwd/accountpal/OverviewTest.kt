@@ -1,10 +1,13 @@
 package dev.cwd.accountpal
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
@@ -18,7 +21,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.auth.AuthState
@@ -122,6 +127,60 @@ class OverviewTest {
     }
 
     @Test
+    fun periodControlsHideOnScrollAndReturnOnReverseWithoutMovingTabs() {
+        reports.summary = reports.summary.copy(
+            expensesByAccount = (1..80).map { ExpenseAccount("e$it", "Account $it", amount(100)) },
+        )
+        overview()
+        val tabs = tab("Overview").fetchSemanticsNode().boundsInRoot
+        val report = list().fetchSemanticsNode().boundsInRoot
+        val labels = listOf("This month", "Lifetime", "Custom")
+        val controls = labels.map { text(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        for (bounds in controls) {
+            assertTrue(bounds.top >= report.bottom && bounds.bottom <= tabs.top)
+        }
+        assertTrue(controls[0].right <= controls[1].left && controls[1].right <= controls[2].left)
+
+        list().performTouchInput { swipeUp() }
+        labels.forEach { text(it).assertDoesNotExist() }
+        assertTrue(list().fetchSemanticsNode().boundsInRoot.bottom > report.bottom)
+        assertEquals(tabs, tab("Overview").fetchSemanticsNode().boundsInRoot)
+
+        list().performTouchInput { swipeDown(startY = centerY, endY = centerY + height * 0.15f, durationMillis = 400) }
+        text("Savings").assertDoesNotExist()
+        assertEquals(controls, labels.map { text(it).fetchSemanticsNode().boundsInRoot })
+        assertEquals(tabs, tab("Overview").fetchSemanticsNode().boundsInRoot)
+        assertEquals(listOf(month), reports.summaryRequests)
+        tap("Lifetime")
+        text("Lifetime").assertIsSelected()
+        text("This month").assertIsNotSelected()
+        text("Savings").assertIsDisplayed()
+        assertEquals(listOf(month, DateRange()), reports.summaryRequests)
+    }
+
+    @Test
+    fun customPeriodSurvivesBreakdownAndClearsToLifetime() {
+        overview()
+        tap("Custom")
+        ui.onNodeWithContentDescription("Clear start date").performClick()
+        text("Apply dates").assertIsNotEnabled()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        text("This month").assertIsSelected()
+        tap("Custom")
+        tap("Apply dates")
+        text("Custom").assertIsSelected()
+        tap("Income")
+        text("Income by account").assertIsDisplayed()
+        text("Custom").assertDoesNotExist()
+        back()
+        text("Custom").assertIsSelected()
+        tap("Custom")
+        tap("Clear dates")
+        text("Lifetime").assertIsSelected()
+        assertEquals(listOf(month, DateRange()), reports.summaryRequests)
+    }
+
+    @Test
     fun overviewShowsSignedTotalsAndSortedExpensesOpenDatedLedgerDirectly() {
         reports.summary = reports.summary.copy(savings = amount(-12450))
         overview()
@@ -130,7 +189,8 @@ class OverviewTest {
         ui.onNode(hasText("Expenses") and hasText("₹875.50")).assertIsDisplayed()
         text("As of ${today.label()}").assertIsDisplayed()
         ui.onNode(hasText("Net worth") and hasText("₹2,074.50")).assertIsDisplayed()
-        scrollTo("Food")
+        list().performTouchInput { swipeUp() }
+        text("Food").assertIsDisplayed()
         val rentTop = text("Rent").fetchSemanticsNode().boundsInRoot.top
         assertTrue(rentTop < text("Food").fetchSemanticsNode().boundsInRoot.top)
         tap("Food")
@@ -279,7 +339,9 @@ class OverviewTest {
         ui.onNode(hasText("Expenses") and hasText("₹0.00")).assertIsDisplayed()
         tab("Transactions").performClick()
         tab("Overview").performClick()
-        scrollTo("No expense accounts yet.")
+        list().performTouchInput { swipeUp() }
+        val emptyMessage = text("No expense accounts yet.").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(emptyMessage.size.height.toFloat(), emptyMessage.boundsInRoot.height, 1f)
         assertEquals(listOf(month, month), reports.summaryRequests)
     }
 
@@ -304,14 +366,17 @@ class OverviewTest {
         reports.offline = true
         overview()
         ui.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        text("This month").assertIsDisplayed()
         ui.runOnIdle { gate.complete(Unit) }
         text(offline).assertIsDisplayed()
+        text("Custom").assertIsDisplayed()
         reports.offline = false
         tap("Retry")
         text("Savings").assertIsDisplayed()
         reports.offline = true
         list().performTouchInput { swipeDown() }
         text(offline).assertIsDisplayed()
+        text("This month").assertIsDisplayed().assertIsSelected()
         text("₹124.50").assertIsDisplayed()
         tap("Dismiss")
         reports.offline = false

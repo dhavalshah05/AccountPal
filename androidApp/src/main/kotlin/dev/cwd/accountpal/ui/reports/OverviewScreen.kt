@@ -1,10 +1,10 @@
 package dev.cwd.accountpal.ui.reports
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +29,7 @@ import dev.cwd.accountpal.feature.reports.overview.OverviewContent
 import dev.cwd.accountpal.feature.reports.overview.OverviewScreenState
 import dev.cwd.accountpal.feature.reports.overview.OverviewViewModel
 import dev.cwd.accountpal.ui.components.ErrorBanner
+import dev.cwd.accountpal.ui.components.ScreenWithActionBar
 import dev.cwd.accountpal.ui.formatting.label
 import kotlinx.datetime.LocalDate
 
@@ -72,13 +73,17 @@ private fun OverviewScreen(
 ) {
     val loaded = state.content as? OverviewContent.Loaded
     val range = state.period.range
-    key(range) {
-        ReportList(loaded?.isRefreshing == true, loaded?.refreshError?.message(), onRefresh, onDismiss) {
+    val listState = key(range) { rememberLazyListState() }
+    ScreenWithActionBar(listState, actions = {
+        ReportPeriodPicker(state.period, onMonth, onLifetime, onCustom, inActionBar = true)
+    }) {
+        ReportList(loaded?.isRefreshing == true, loaded?.refreshError?.message(), onRefresh, onDismiss, listState) {
             item("header") {
-                Column(Modifier.padding(top = 16.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Overview", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-                    ReportPeriodPicker(state.period, onMonth, onLifetime, onCustom)
-                }
+                Text(
+                    "Overview",
+                    Modifier.padding(top = 16.dp, bottom = 10.dp).semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge,
+                )
             }
             when (val content = state.content) {
                 OverviewContent.Loading -> item { ReportLoading() }
