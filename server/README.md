@@ -89,17 +89,35 @@ Check [the session endpoint](http://localhost:8080/api/mobile/csrf) for a JSON r
 
 Docker is required for the PostgreSQL integration tests. Testcontainers skips them when Docker is unavailable.
 
-### Build a release with React
+### Build and release a server ZIP
 
-The release script builds the web app from `../kmp/webApp`. Set `ACCOUNTPAL_WEB_DIR` to the absolute path of `webApp` if it lives elsewhere. Use Java 21, Node.js with npm, Chrome and Docker. Set `JAVA_21_HOME` to select a specific JDK.
+Follow the [release steps in the root README](../README) to publish a version from `main`. Publication ends at GitHub Releases. The Pi continues using its existing production checkout.
+
+[Server CI](../.github/workflows/server-ci.yml) runs for changes to the server, web app, shared KMP code or server workflows on pushes to `main` and `ci/**` and pull requests into `main`. It skips Android-only and documentation-only changes. [Server release](../.github/workflows/server-release.yml) runs the same checks for a tag such as `server-v1.2.3`. Only the publish job can write to GitHub Releases.
+
+To build locally, use JDK 21, Node.js 24 with npm, Chrome, Docker with Compose 2.30 or newer, `zip`, `unzip` and `shasum`. Set `JAVA_21_HOME` to select a specific JDK. Run this from `server/` to produce a local ZIP without creating a Git tag or publishing anything.
 
 ```sh
-./build-release.sh
+./build-release.sh server-v1.2.3
 ```
 
 The [release script](build-release.sh) installs the locked frontend dependencies, builds the web client, runs React and Kotlin/JS tests and passes the production `dist` folder to [Gradle](build.gradle.kts). Spring serves the bundled files from the same origin as Google Login and the API. The manifest records the monorepo commit for both components. Commit all source changes before building a release.
 
-[Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the packaged app with temporary PostgreSQL and a local OAuth stub. They also check that the JAR includes `ExpenseExtractor` and excludes `FixtureExtractor`. Only a successful build replaces `deploy/accountpal.jar`. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs` and leaves the release untouched.
+[Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the packaged app with temporary PostgreSQL and a local OAuth stub. They also check that the JAR includes `ExpenseExtractor` and excludes `FixtureExtractor`.
+
+The [packaging script](scripts/package-release.sh) writes `accountpal-server-v1.2.3.zip` and its `.sha256` file to `build/packages/`. It extracts the ZIP, checks the JAR against the tested build and validates Compose using the example environment. The ZIP contains exactly these files.
+
+```text
+compose.yaml
+start-docker.sh
+.env.example
+VERSION
+deploy/accountpal.jar
+```
+
+On a **new installation**, extract the verified ZIP, supply a private `.env` beside `compose.yaml` using the [environment setup](#configure-each-environment), then run `./start-docker.sh` in the extracted directory. Review the startup script and Compose changes before upgrading. The Compose project name is fixed at `accountpal`, so starting a second version on the same host can replace the running service.
+
+For the legacy build, `./build-release.sh` without a version still replaces `deploy/accountpal.jar` on success. The ZIP build leaves that file untouched. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs`.
 
 ## Production on Linux with Docker
 
