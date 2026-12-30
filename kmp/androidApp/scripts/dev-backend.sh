@@ -8,10 +8,10 @@ case "${INBOX_MODE:-off}" in
 esac
 
 cd "$(dirname "$0")/../../.."
-server="$PWD/accountPal-server"
-env_file="$PWD/accountpal/.env"
+server="$PWD/server"
+env_file="$server/.env"
 tls="$server/build/android-trial"
-resources="$PWD/accountPal-kmp/androidApp/src/debug/res/raw"
+resources="$PWD/kmp/androidApp/src/debug/res/raw"
 
 if [ ! -r "$env_file" ]; then
     echo "Missing development configuration at $env_file" >&2

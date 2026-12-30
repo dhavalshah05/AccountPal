@@ -1,0 +1,8 @@
+.DS_Store
+.idea/
+*.iml
+.env
+.deploy-credentials*
+local.properties
+*.p12
+accountpal-production-password.txt

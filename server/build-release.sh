@@ -8,7 +8,7 @@ elif [ -x "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java"
     export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 fi
 
-web=$(cd "${ACCOUNTPAL_WEB_DIR:-../accountPal-kmp/webApp}" && pwd)
+web=$(cd "${ACCOUNTPAL_WEB_DIR:-../kmp/webApp}" && pwd)
 
 (
     cd "$web"

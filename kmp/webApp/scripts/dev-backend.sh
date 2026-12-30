@@ -2,8 +2,8 @@
 set -eu
 
 cd "$(dirname "$0")/../../.."
-jar=accountPal-server/build/libs/accountpal.jar
-env_file=accountpal/.env
+jar=server/build/libs/accountpal.jar
+env_file=server/.env
 
 if [ ! -r "$env_file" ]; then
     echo "Expected the development $env_file under $PWD" >&2
@@ -16,7 +16,7 @@ elif [ -x "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java"
     export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 fi
 
-./accountPal-server/gradlew -p accountPal-server bootJar
+./server/gradlew -p server bootJar
 
 exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$jar" \
     "--spring.config.additional-location=file:./$env_file[.properties]" \

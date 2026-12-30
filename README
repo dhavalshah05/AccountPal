@@ -1,0 +1,35 @@
+AccountPal
+==========
+
+The Spring Boot server and Kotlin Multiplatform clients share one Git
+repository. Each project has its own Gradle wrapper. Use JDK 21.
+
+Directory guide
+---------------
+
+server/    Spring Boot API, database migrations and web release build
+kmp/       Android app, shared Kotlin modules and React web app
+docs/      Architecture and development guides
+
+Local builds
+------------
+
+Run these commands from the repository root.
+
+    (cd server && ./gradlew test bootJar)
+    (cd kmp && ./gradlew :androidApp:assembleDebug)
+    (cd kmp/webApp && npm ci && npm run build)
+
+For local sign-in, configure server/.env from server/.env.example and
+set the Google client IDs in kmp/local.properties. Keep the signing key
+and its password outside the repository.
+
+See server/README.md for server setup and the bundled web release.
+See docs/architecture_and_design_decisions.MD for Android and web setup.
+
+History
+-------
+
+Develop on main. The original server master and KMP kmp/main branches
+retain their pre-migration layouts. The releases/production branch still
+uses the original server layout.

@@ -13,7 +13,7 @@ This Spring Boot application serves the AccountPal REST API, handles Google sign
 
 ## Configure each environment
 
-Use the development Supabase database and Google OAuth client on your computer. Use the production database and client on the Pi. Run commands from the repository root, where `gradlew` and `compose.yaml` are located.
+Use the development Supabase database and Google OAuth client on your computer. Use the production database and client on the Pi. Run commands from the `server/` directory, where `gradlew` and `compose.yaml` are located.
 
 1. Open your Supabase project, choose **Connect**, and select **Session pooler**. Copy its host and database username. Use the database password you set for the project. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres#shared-pooler-session-mode)
 2. If the checkout has no `.env` yet, create one from the template.
@@ -43,7 +43,7 @@ Development and production use [ExpenseExtractor](src/main/kotlin/dev/cwd/accoun
 
 Set `ACCOUNTPAL_SMS_ENABLED=true` in the container environment to enable imports. Configure a stable `ACCOUNTPAL_SMS_KEY` and the provider's `ACCOUNTPAL_AI_API_KEY` first. Enabling imports also processes existing queued alerts in that database.
 
-For native Android development, configure those keys in `../accountpal/.env` and run `INBOX_MODE=live androidApp/scripts/dev-backend.sh` from the sibling KMP project. The script defaults to imports off. Live mode sends redacted alert text to the configured provider, including synthetic messages. Run `./gradlew test --tests '*SmsTests'` in the server project to test extraction without a provider call.
+For native Android development, configure those keys in `server/.env` and run `INBOX_MODE=live androidApp/scripts/dev-backend.sh` from the sibling KMP project. The script defaults to imports off. Live mode sends redacted alert text to the configured provider, including synthetic messages. Run `./gradlew test --tests '*SmsTests'` in the server project to test extraction without a provider call.
 
 ### Google login
 
@@ -77,9 +77,9 @@ Check [the session endpoint](http://localhost:8080/api/mobile/csrf) for a JSON r
 
 ### Run from IntelliJ IDEA
 
-1. Open the repository root as a Gradle project.
+1. Open the `server/` directory as a Gradle project.
 2. Set the **Project SDK** and **Gradle JVM** to Java 21. Use the Gradle wrapper as the Gradle distribution.
-3. Run the Gradle task `bootRun` from the Gradle tool window or create a Gradle run configuration for that task. The task uses the repository root as its working directory and reads `.env` there. [IntelliJ Gradle setup](https://www.jetbrains.com/help/idea/gradle.html) · [AccountPal bootRun configuration](build.gradle.kts)
+3. Run the Gradle task `bootRun` from the Gradle tool window or create a Gradle run configuration for that task. The task uses the `server/` directory as its working directory and reads `.env` there. [IntelliJ Gradle setup](https://www.jetbrains.com/help/idea/gradle.html) · [AccountPal bootRun configuration](build.gradle.kts)
 
 ### Build and test
 
@@ -91,19 +91,19 @@ Docker is required for the PostgreSQL integration tests. Testcontainers skips th
 
 ### Build a release with React
 
-Keep `accountPal-server` and `accountPal-kmp` as siblings on the build machine. Set `ACCOUNTPAL_WEB_DIR` to the absolute path of `webApp` if it lives elsewhere. Use Java 21, Node.js with npm, Chrome and Docker. Set `JAVA_21_HOME` to select a specific JDK.
+The release script builds the web app from `../kmp/webApp`. Set `ACCOUNTPAL_WEB_DIR` to the absolute path of `webApp` if it lives elsewhere. Use Java 21, Node.js with npm, Chrome and Docker. Set `JAVA_21_HOME` to select a specific JDK.
 
 ```sh
 ./build-release.sh
 ```
 
-The [release script](build-release.sh) installs the locked frontend dependencies, builds the web client, runs React and Kotlin/JS tests and passes the production `dist` folder to [Gradle](build.gradle.kts). Spring serves the bundled files from the same origin as Google Login and the API. The manifest records both Git revisions. Commit the source changes in each project before building a release.
+The [release script](build-release.sh) installs the locked frontend dependencies, builds the web client, runs React and Kotlin/JS tests and passes the production `dist` folder to [Gradle](build.gradle.kts). Spring serves the bundled files from the same origin as Google Login and the API. The manifest records the monorepo commit for both components. Commit all source changes before building a release.
 
 [Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the packaged app with temporary PostgreSQL and a local OAuth stub. They also check that the JAR includes `ExpenseExtractor` and excludes `FixtureExtractor`. Only a successful build replaces `deploy/accountpal.jar`. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs` and leaves the release untouched.
 
-Include the tested JAR and its corresponding server changes in `releases/production`. Keep the previous production commit available for rollback. The Pi only needs the server checkout and its existing runtime configuration.
-
 ## Production on Linux with Docker
+
+These instructions apply to the existing `releases/production` branch, which still has the server at the repository root. Run production commands from that checkout. The monorepo layout on `main` has not been deployed.
 
 ### Prepare the server
 
@@ -187,9 +187,9 @@ Sign in with Google once after upgrading. The mobile backend returns a session c
 The separate **AccountPal Dev** app uses React Native 0.88, Fabric, Hermes and a code-generated Android TurboModule. Spring manages login sessions and provides the mobile ledger API. The installable trial APK includes its JavaScript bundle, so the phone only needs the connection to the HTTPS development backend.
 
 1. Register the Android package `dev.cwd.accountpal.rn` with the development Google OAuth project and the SHA-1 of your Android debug signing key. The build reads the web client ID from the development `.env`.
-2. From `mobile-rn`, run `npm ci`. From the repository root, start `scripts/react-native-trial server` with Java 21 and leave it running.
+2. From `mobile-rn`, run `npm ci`. From the `server/` directory, start `scripts/react-native-trial server` with Java 21 and leave it running.
 3. Run `scripts/react-native-trial build` with Java 21, then `scripts/react-native-trial install` with your Android phone connected over ADB. The default APK targets arm64. Set `ANDROID_ABI=x86_64` for an x86_64 emulator or `ANDROID_SERIAL` to choose between connected devices.
-4. Open **AccountPal Dev** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in the repository’s `.env`.
+4. Open **AccountPal Dev** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in `server/.env`.
 
 Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` to check the React Native client.
 
