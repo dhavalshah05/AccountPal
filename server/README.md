@@ -91,21 +91,39 @@ Docker is required for the PostgreSQL integration tests. Testcontainers skips th
 
 ### Build and release a server ZIP
 
-Follow the [release steps in the root README](../README) to publish a version from `main`. Publication ends at GitHub Releases. The Pi continues using its existing production checkout.
+The [local release script](release.sh) builds the web client and server on your Mac. Run the commands in this section from `server/`. See the [root README](../README) for the equivalent commands from the monorepo root.
 
-[Server release](../.github/workflows/server-release.yml) runs only on pushes of tags matching `server-v*`. It requires a numeric version such as `server-v1.2.3` and a commit on `main`. Its build job tests the web app and server, then verifies the ZIP. A separate publish job checks the downloaded artifact against its SHA-256 checksum and attaches both files to a GitHub Release with generated notes. Only the publish job has write access. Ordinary branch pushes and pull requests do not trigger a build.
+#### Prepare the Mac
 
-To build locally, use JDK 21, Node.js 24 with npm, Chrome, Docker with Compose 2.30 or newer, `zip`, `unzip` and `shasum`. Set `JAVA_21_HOME` to select a specific JDK. Run this from `server/` to produce a local ZIP without creating a Git tag or publishing anything.
+Install JDK 21, Node.js with npm, Chrome, Docker with Compose 2.30 or newer, `zip`, `unzip` and `shasum`. Start Docker for the PostgreSQL tests. Set `JAVA_21_HOME` to choose a JDK explicitly.
+
+Publishing also requires Git push access to `dhavalshah05/AccountPal` and [GitHub CLI](https://cli.github.com/) with write access to that repository. Git uses the configured `origin` to push the tag. The CLI uses its own credentials to publish the release.
+
+- If the CLI already has write access, use it as configured. Check the active login with `gh auth status`.
+- To keep a separate work login, you can store an AccountPal-only fine-grained GitHub token with **Contents: Read and write** in macOS Keychain as a generic password. Set the item name to `AccountPal GitHub` and account to `dhavalshah05`. Supply it only to the release command using the example below. Keep the token out of the repository and the server's `.env`.
 
 ```sh
-./build-release.sh server-v1.2.3
+(
+  GH_TOKEN=$(security find-generic-password -s "AccountPal GitHub" -a dhavalshah05 -w) || exit 1
+  export GH_TOKEN
+  ./release.sh 1.2.3
+)
 ```
 
-The [release script](build-release.sh) installs the locked frontend dependencies, builds the web client, runs React and Kotlin/JS tests and passes the production `dist` folder to [Gradle](build.gradle.kts). Spring serves the bundled files from the same origin as Google Login and the API. The manifest records the monorepo commit for both components. Commit all source changes before building a release.
+#### Build or publish
 
-[Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the packaged app with temporary PostgreSQL and a local OAuth stub. They also check that the JAR includes `ExpenseExtractor` and excludes `FixtureExtractor`.
+Choose one of these commands. Replace the example version with three numbers, without a leading `v`. The publish command always rebuilds and tests the selected commit.
 
-The [packaging script](scripts/package-release.sh) writes `accountpal-server-v1.2.3.zip` and its `.sha256` file to `build/packages/`. It extracts the ZIP, checks the JAR against the tested build and validates Compose using the example environment. The ZIP contains exactly these files.
+```sh
+./release.sh --build-only 1.2.3  # Local ZIP only, no GitHub login required
+./release.sh 1.2.3               # Build and publish a new version
+```
+
+Publish from a clean `main` checkout after pushing your source changes. The script rejects existing local or remote tags and duplicate GitHub releases. It confirms that `main` still matches the original commit and GitHub before tagging.
+
+The build installs locked frontend dependencies, builds React, runs Playwright and Kotlin/JS tests and passes the production `dist` directory to [Gradle](build.gradle.kts). Both revision fields in the JAR manifest record the monorepo commit. [Server release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the bundled app with temporary PostgreSQL and a local OAuth stub.
+
+The ZIP and checksum are written under `build/packages/`. The script extracts the ZIP, compares its JAR with the tested build and validates Compose using the example environment. The ZIP contains only these files.
 
 ```text
 compose.yaml
@@ -117,7 +135,17 @@ deploy/accountpal.jar
 
 On a **new installation**, extract the verified ZIP, supply a private `.env` beside `compose.yaml` using the [environment setup](#configure-each-environment), then run `./start-docker.sh` in the extracted directory. Review the startup script and Compose changes before upgrading. The Compose project name is fixed at `accountpal`, so starting a second version on the same host can replace the running service.
 
-For the legacy build, `./build-release.sh` without a version still replaces `deploy/accountpal.jar` on success. The ZIP build leaves that file untouched. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs`.
+#### If publication stops after tagging
+
+Keep the verified files in `build/packages/`. Check `git show server-v1.2.3`, the remote tag and [GitHub Releases](https://github.com/dhavalshah05/AccountPal/releases) before retrying. If only the tag push failed, push that same tag after resolving the error. If the remote tag already points at the tested commit and no release or draft exists, finish the upload using the original files.
+
+```sh
+gh release create server-v1.2.3 build/packages/accountpal-server-v1.2.3.zip \
+  build/packages/accountpal-server-v1.2.3.zip.sha256 \
+  --repo dhavalshah05/AccountPal --verify-tag --generate-notes --title "AccountPal Server 1.2.3"
+```
+
+If GitHub created a draft, inspect its attachments and complete it using those same files. Use a new version for changed code. Publishing does not deploy to the Pi.
 
 ## Production on Linux with Docker
 

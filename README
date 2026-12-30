@@ -30,35 +30,36 @@ See docs/architecture_and_design_decisions.MD for Android and web setup.
 Release the server
 ------------------
 
-The server workflow runs only when you push a server version tag.
-Ordinary commits and pull requests do not start a build.
+Build, test and publish from your Mac with server/release.sh. Ordinary
+Git pushes do not publish anything. No GitHub Actions runner is required.
 
-1. Merge the changes into main. From a clean checkout, fetch main and
-   confirm the displayed commit is the one you want to release.
+1. Finish your feature, merge it into main and push main. Start Docker.
+   See server/README.md for build tools and GitHub CLI authentication.
 
-       git fetch origin main --tags
-       git log -1 --oneline origin/main
+2. To test packaging without creating a tag or contacting GitHub Releases,
+   run this optional command from the repository root.
 
-2. Choose an unused server-vMAJOR.MINOR.PATCH tag. Replace the example
-   version below. Pushing the tag starts the Server release workflow.
+       ./server/release.sh --build-only 1.2.3
 
-       tag=server-v1.2.3
-       git tag -a "$tag" origin/main -m "AccountPal $tag"
-       git push origin "refs/tags/$tag"
+3. To publish, choose an unused version and run the command below from a
+   clean main checkout matching origin/main. Replace 1.2.3 with your version.
 
-3. Follow the run at https://github.com/dhavalshah05/AccountPal/actions.
-   GitHub checks that the commit belongs to main, builds and tests the
-   server and web app, and verifies the ZIP. A failure stops publication.
-   Use a new version for a corrected commit.
+       ./server/release.sh 1.2.3
 
-4. Download the ZIP and checksum from
-   https://github.com/dhavalshah05/AccountPal/releases into the same
-   directory. Verify the checksum before extracting into a fresh folder.
+   The script checks GitHub access and version availability, runs the
+   build and tests, verifies the ZIP, and rechecks main. It then creates
+   and pushes server-v1.2.3 and publishes the ZIP and SHA-256 checksum
+   with generated release notes. A build or test failure stops before tagging.
 
-       shasum -a 256 -c "accountpal-$tag.zip.sha256" && unzip "accountpal-$tag.zip" -d "accountpal-$tag"
+4. Find local files in server/build/packages/ and published versions at
+   https://github.com/dhavalshah05/AccountPal/releases. After downloading
+   both files, verify the ZIP before extracting it.
+
+       shasum -a 256 -c accountpal-server-v1.2.3.zip.sha256
+       unzip accountpal-server-v1.2.3.zip -d accountpal-server-v1.2.3
 
 Publishing leaves the Pi and releases/production unchanged. See
-server/README.md for the ZIP contents and runtime configuration.
+server/README.md for troubleshooting and runtime configuration.
 
 History
 -------
