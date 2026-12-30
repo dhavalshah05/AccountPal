@@ -26,8 +26,12 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @Composable
-internal fun FilterTabs(content: @Composable RowScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+internal fun FilterTabs(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp), content = content)
     }
 }

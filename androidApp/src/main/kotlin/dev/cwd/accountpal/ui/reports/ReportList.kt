@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.RefreshBox
+import dev.cwd.accountpal.ui.components.ScreenWithActionBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,10 +43,11 @@ internal fun ReportList(
     refreshError: String?,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
-    listState: LazyListState = rememberLazyListState(),
+    actions: (@Composable RowScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val listState = rememberLazyListState()
+    ScreenWithActionBar(listState, actions) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
             if (refreshError != null) ErrorBanner(refreshError, onRefresh, onDismiss)
             RefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {

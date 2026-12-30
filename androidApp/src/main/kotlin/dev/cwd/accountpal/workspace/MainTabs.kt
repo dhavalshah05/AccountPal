@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,10 +23,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.Brand
+import dev.cwd.accountpal.ui.components.LocalTabMessages
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
 @Composable
@@ -51,15 +53,12 @@ internal fun MainTabs(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { WorkspaceHeader(user, model::openProfile) },
-        bottomBar = {
-            Column {
-                if (selected != MainTab.TRANSACTIONS) SnackbarHost(messages)
-                TabBar(selected, model::selectTab)
-            }
-        },
+        bottomBar = { TabBar(selected, model::selectTab) },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
-            tabs.SaveableStateProvider(selected.name) { content(selected) }
+        Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
+            CompositionLocalProvider(LocalTabMessages provides messages) {
+                tabs.SaveableStateProvider(selected.name) { content(selected) }
+            }
         }
     }
 }

@@ -3,10 +3,13 @@ package dev.cwd.accountpal.ui.reports
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,11 +75,20 @@ private fun LedgerScreen(
         Column(Modifier.safeDrawingPadding()) {
             ScreenHeader("Account ledger", enabled = true, onBack = onBack)
             key(state.range) {
-                ReportList(loaded?.isRefreshing == true, loaded?.refreshError?.message(), onRefresh, onDismiss) {
-                    item("account") {
-                        LedgerHeader(state.accountName, loaded?.account?.enabled, state.range, fullHistory, reveal) {
-                            filtering = true
+                ReportList(
+                    loaded?.isRefreshing == true, loaded?.refreshError?.message(), onRefresh, onDismiss,
+                    actions = if (fullHistory) {
+                        {
+                            FilledTonalButton(
+                                onClick = { filtering = true },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = MaterialTheme.shapes.medium,
+                            ) { Text("Filter totals") }
                         }
+                    } else null,
+                ) {
+                    item("account") {
+                        LedgerHeader(state.accountName, loaded?.account?.enabled, state.range, fullHistory, reveal)
                     }
                     if (presentation == DeferredContent.PLACEHOLDER) {
                         item("placeholder") {

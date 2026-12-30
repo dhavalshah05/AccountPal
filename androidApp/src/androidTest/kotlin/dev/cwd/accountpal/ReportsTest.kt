@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -75,6 +74,8 @@ class ReportsTest {
         text("Account balances").assertIsDisplayed()
     }
 
+    private fun options() = ui.onNodeWithContentDescription("Period and sort").performClick()
+
     private fun chooseFirstDay() {
         tap("Start date")
         ui.onNodeWithText(" 1,", substring = true).performClick()
@@ -82,20 +83,54 @@ class ReportsTest {
     }
 
     @Test
+    fun balancesActionsMoveTogetherAndChangingSideResetsTheList() {
+        reports.balances = (1..80).map { AccountBalance("Bank $it", ReportAmount.fromPaisa(-100)) }
+        balances()
+        ui.checkBottomControls(
+            tab("Balances"), ui.onFilterTab("Credit", 80), ui.onFilterTab("Debit", 0),
+            ui.onFilterTab("Settled", 0), ui.onNodeWithContentDescription("Period and sort"),
+        )
+        text("Account balances").assertDoesNotExist()
+        ui.onFilterTab("Debit", 0).performClick()
+        text("No debit accounts.").assertIsDisplayed()
+        ui.onFilterTab("Debit", 0).assertIsSelected()
+        assertEquals(1, reports.dates.size)
+    }
+
+    @Test
+    fun fullHistoryLedgerFilterReturnsOnReverseAndOpensTheDateSheet() {
+        reports.entries = (1..80).map { reports.entries.first().copy(id = "entry-$it") }
+        show()
+        tab("Accounts").performClick()
+        tap("Bank")
+        text("Net balance").assertIsDisplayed()
+        ui.checkBottomControls(null, text("Filter totals"))
+        text("Net balance").assertDoesNotExist()
+        tap("Filter totals")
+        text("Date range").assertIsDisplayed()
+        tap("Apply dates")
+        assertEquals(1, reports.requests.size)
+    }
+
+    @Test
     fun filtersAndSortUseCachedBalancesAndSurviveTabChanges() {
         balances()
-        text("This month").assertIsSelected()
+        options()
+        text("This month").assertIsSelected().performClick()
         text("As of ${checkNotNull(reports.dates.single()).label()}").assertIsDisplayed()
         ui.onFilterTab("Credit", 2).assertIsSelected()
         text("₹1,250.00").assertIsDisplayed()
         assertBefore("Bank", "Card")
-        tap("Sort: Name A–Z")
+        text("Sort: Name A–Z").assertIsDisplayed()
+        options()
         tap("Highest balance")
         assertBefore("Card", "Bank")
-        tap("Sort: Highest balance")
+        text("Sort: Highest balance").assertIsDisplayed()
+        options()
         tap("Lowest balance")
         assertBefore("Bank", "Card")
-        tap("Sort: Lowest balance")
+        text("Sort: Lowest balance").assertIsDisplayed()
+        options()
         tap("Name Z–A")
         assertBefore("Card", "Bank")
         ui.onFilterTab("Debit", 1).performClick()
@@ -120,30 +155,38 @@ class ReportsTest {
     fun customDatesRequireBothBoundsAndClearingMeansLifetime() {
         balances()
         val end = checkNotNull(reports.dates.single())
+        options()
         tap("Custom")
         ui.onNodeWithContentDescription("Clear start date").performClick()
         text("Apply dates").assertIsNotEnabled()
         chooseFirstDay()
         tap("Apply dates")
+        options()
         text("Custom").assertIsSelected()
+        tap("Name A–Z")
         assertEquals(1, reports.dates.size)
         tap("Card")
         text("Disabled account").assertIsDisplayed()
         val expected = DateRange(LocalDate(end.year, end.month, 1), end)
         assertEquals(LedgerRequest("Card", expected, LedgerHistory.WITHIN_RANGE), reports.requests.single())
         back()
+        options()
         tap("Custom")
         tap("Clear dates")
-        text("Lifetime").assertIsSelected()
+        options()
+        text("Lifetime").assertIsSelected().performClick()
         assertEquals(listOf(end, null), reports.dates)
+        options()
         tap("This month")
-        text("This month").assertIsSelected()
+        options()
+        text("This month").assertIsSelected().performClick()
         assertEquals(end, reports.dates.last())
     }
 
     @Test
     fun reportLedgerShowsBalancesAndGroupedPostingsAndReturnsToBalances() {
         balances()
+        options()
         tap("Lifetime")
         tap("Bank")
         text("Account ledger").assertIsDisplayed()
@@ -171,7 +214,8 @@ class ReportsTest {
         assertEquals(LedgerRequest("Bank", DateRange(), LedgerHistory.WITHIN_RANGE), reports.requests.single())
         ui.onNodeWithContentDescription("Back").performClick()
         tab("Balances").assertIsSelected()
-        text("Lifetime").assertIsSelected()
+        options()
+        text("Lifetime").assertIsSelected().performClick()
         assertEquals(2, reports.dates.size)
     }
 
@@ -311,6 +355,7 @@ class ReportsTest {
         assertEquals(LedgerRequest("Bank", range, LedgerHistory.ALL), reports.requests.last())
         back()
         tab("Balances").performClick()
+        options()
         tap("Lifetime")
         tap("Bank")
         text("All dates").assertIsDisplayed()
@@ -410,8 +455,9 @@ class ReportsTest {
     fun ledgerAndScrollSurviveRecreationAndExpiryClearsTheWorkspace() {
         reports.balances = (1..40).map { AccountBalance("Bank $it", ReportAmount.fromPaisa(-100)) }
         balances()
+        options()
         tap("Lifetime")
-        list().performScrollToIndex(20)
+        list().performScrollToNode(hasText("Bank 26"))
         tap("Bank 26")
         text("Account ledger").assertIsDisplayed()
         ui.activityRule.scenario.recreate()
@@ -429,7 +475,8 @@ class ReportsTest {
         ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
         tab("Transactions").assertIsSelected()
         tab("Balances").performClick()
-        text("This month").assertIsSelected()
+        options()
+        text("This month").assertIsSelected().performClick()
         assertEquals(3, reports.dates.size)
     }
 }

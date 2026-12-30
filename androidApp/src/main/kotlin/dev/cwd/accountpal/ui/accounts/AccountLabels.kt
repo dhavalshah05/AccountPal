@@ -3,7 +3,14 @@ package dev.cwd.accountpal.ui.accounts
 import dev.cwd.accountpal.api.accounts.AccountError
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
+import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
 import dev.cwd.accountpal.feature.accounts.listing.AccountsEmptyReason
+
+internal fun AccountFilter.label() = when (this) {
+    AccountFilter.ALL -> "All"
+    AccountFilter.ENABLED -> "Enabled"
+    AccountFilter.DISABLED -> "Disabled"
+}
 
 internal fun AccountType.label() = when (this) {
     AccountType.ASSET -> "Asset"

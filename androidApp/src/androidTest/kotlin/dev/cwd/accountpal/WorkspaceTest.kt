@@ -135,7 +135,7 @@ class WorkspaceTest {
             tab(destination.label).assertIsSelected()
             val expected = when (destination) {
                 MainTab.TRANSACTIONS -> "Weekly shopping"
-                MainTab.ACCOUNTS -> "Search accounts"
+                MainTab.ACCOUNTS -> "Search"
                 MainTab.BALANCES -> "Account balances"
                 MainTab.OVERVIEW -> "Savings"
                 MainTab.INBOX -> "All caught up"
@@ -300,7 +300,7 @@ class WorkspaceTest {
         show()
         assertEquals(0, accounts.loads)
         tab("Accounts").performClick()
-        ui.onNodeWithText("Search accounts").performTextReplacement("Bank")
+        ui.onNodeWithContentDescription("Search accounts").performTextReplacement("Bank")
         ui.onNodeWithText("No matching accounts.").assertIsDisplayed()
         tab("Overview").performClick()
         openProfile()
@@ -320,7 +320,8 @@ class WorkspaceTest {
     fun expiryClearsTabModelsAndStartsANewWorkspace() {
         show()
         tab("Accounts").performClick()
-        ui.onFilterTab("All", 0).assertIsDisplayed()
+        ui.onNodeWithContentDescription("Account status").performClick()
+        ui.onFilterTab("All", 0).assertIsDisplayed().performClick()
         assertEquals(1, accounts.accountChanges.subscriptionCount.value)
         openProfile()
         ui.runOnIdle { session.authState.value = AuthState.SignedOut }
@@ -329,7 +330,8 @@ class WorkspaceTest {
         ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
         tab("Transactions").assertIsSelected()
         tab("Accounts").performClick()
-        ui.onFilterTab("All", 0).assertIsDisplayed()
+        ui.onNodeWithContentDescription("Account status").performClick()
+        ui.onFilterTab("All", 0).assertIsDisplayed().performClick()
         assertEquals(2, accounts.loads)
     }
 

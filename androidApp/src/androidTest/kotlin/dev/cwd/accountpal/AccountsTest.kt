@@ -12,12 +12,14 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -58,18 +60,26 @@ class AccountsTest {
     private fun text(label: String) = ui.onNodeWithText(label)
     private fun tap(label: String) = text(label).performScrollTo().performClick()
     private fun name(value: String) = text("Account name").performScrollTo().performTextReplacement(value)
-    private fun search(value: String) = text("Search accounts").performTextReplacement(value)
+    private fun search(value: String) = icon("Search accounts").performTextReplacement(value)
     private fun icon(label: String) = ui.onNodeWithContentDescription(label)
     private fun tab(label: String) = ui.onNode(hasText(label) and hasClickAction()).performClick()
 
     private fun openAccounts() {
         show()
         tab("Accounts")
-        text("Search accounts").assertIsDisplayed()
+        icon("Search accounts").assertIsDisplayed()
+    }
+
+    private fun status() = icon("Account status").performClick()
+
+    private fun checkStatusCount(label: String, count: Int) {
+        status()
+        ui.onFilterTab(label, count).assertIsDisplayed()
+        ui.onFilterTab("All", accounts.rows.size).performClick()
     }
 
     private fun newAccount() {
-        text("+ Add account").performClick()
+        icon("Add account").performClick()
         text("New account").assertIsDisplayed()
         text("Overview").assertDoesNotExist()
     }
@@ -91,21 +101,46 @@ class AccountsTest {
     }
 
     @Test
+    fun accountActionsReturnOnReverseAndSearchResetsScroll() {
+        accounts.rows = (1..80).map { bank.copy(id = "$it", name = "Account $it") }
+        openAccounts()
+        val search = icon("Search accounts")
+        ui.checkBottomControls(
+            ui.onNode(hasText("Accounts") and hasClickAction()),
+            search, icon("Account status"), icon("Add account"),
+        )
+        text("Account 1").assertDoesNotExist()
+        search.performClick()
+        search.performTextReplacement("Account 72")
+        search.assertIsDisplayed()
+        icon("Edit Account 72").assertIsDisplayed()
+        icon("Account status").assertDoesNotExist()
+        search.performImeAction()
+        icon("Clear search").performClick()
+        text("Account 1").assertIsDisplayed()
+        icon("Account status").assertIsDisplayed()
+        newAccount()
+    }
+
+    @Test
     fun filtersShowCountsAndSearchIncludesDisabledAccounts() {
         openAccounts()
-        ui.onFilterTab("All", 2).assertIsSelected()
         text("Expense · Debit only").assertIsDisplayed()
         text("Asset · Credit & debit").assertIsDisplayed()
+        status()
+        ui.onFilterTab("All", 2).assertIsSelected()
         ui.onFilterTab("Enabled", 1).performClick()
         text("Groceries").assertDoesNotExist()
+        icon("Search accounts").performClick()
         search("  GrOC ")
-        text("1 account").assertIsDisplayed()
+        ui.waitUntil(timeoutMillis = 3000) { text("1 account").isDisplayed() }
         text("Disabled").assertIsDisplayed()
         text("Groceries").assertIsDisplayed()
-        ui.onFilterTab("Enabled", 1).assertDoesNotExist()
+        icon("Account status").assertDoesNotExist()
         search("missing")
         text("No matching accounts.").assertIsDisplayed()
         icon("Clear search").performClick()
+        status()
         ui.onFilterTab("Enabled", 1).assertIsSelected()
         ui.onFilterTab("Disabled", 1).performClick()
         text("HDFC Bank").assertDoesNotExist()
@@ -124,6 +159,8 @@ class AccountsTest {
         text(offline).assertIsDisplayed()
         accounts.offline = false
         text("Retry").performClick()
+        status()
+        ui.onFilterTab("All", 2).assertIsSelected()
         ui.onFilterTab("Enabled", 1).performClick()
         accounts.offline = true
         ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
@@ -131,6 +168,7 @@ class AccountsTest {
         text("HDFC Bank").assertIsDisplayed()
         text("Dismiss").performClick()
         text(offline).assertDoesNotExist()
+        status()
         ui.onFilterTab("Enabled", 1).assertIsSelected()
         assertEquals(3, accounts.loads)
     }
@@ -158,7 +196,7 @@ class AccountsTest {
         tap("Save account")
         text("Account saved").assertIsDisplayed()
         text("Rent").assertIsDisplayed()
-        ui.onFilterTab("Disabled", 2).assertIsDisplayed()
+        checkStatusCount("Disabled", 2)
         assertEquals(Account("new-2", "Rent", AccountType.EXPENSE, false, AccountUsage.DEBIT_ONLY), accounts.rows.last())
         assertEquals(2, accounts.loads)
         newAccount()
@@ -187,14 +225,14 @@ class AccountsTest {
         text("Confirm change").performClick()
         text("Account saved").assertIsDisplayed()
         text("Liability · Credit only").assertIsDisplayed()
-        ui.onFilterTab("Disabled", 2).assertIsDisplayed()
+        checkStatusCount("Disabled", 2)
         val change = UpdateAccount(AccountType.LIABILITY, AccountType.ASSET, false, AccountUsage.CREDIT_ONLY)
         assertEquals(listOf(bank.id to change), accounts.updates)
         assertEquals(2, accounts.loads)
         editBank()
         tap("Enabled")
         tap("Save account")
-        ui.onFilterTab("Enabled", 1).assertIsDisplayed()
+        checkStatusCount("Enabled", 1)
         assertEquals(2, accounts.updates.size)
         assertEquals(3, accounts.loads)
     }
@@ -233,7 +271,7 @@ class AccountsTest {
         openAccounts()
         newAccount()
         back()
-        text("+ Add account").assertIsDisplayed()
+        icon("Add account").assertIsDisplayed()
         newAccount()
         name("Bonus")
         choose("Account type", "Income")
@@ -250,7 +288,7 @@ class AccountsTest {
         tap("Enabled")
         back()
         text("Discard").performClick()
-        ui.onFilterTab("Enabled", 1).assertIsDisplayed()
+        checkStatusCount("Enabled", 1)
         assertEquals(1, accounts.loads)
         assertEquals(0, accounts.created.size)
         assertEquals(0, accounts.updates.size)
@@ -285,11 +323,14 @@ class AccountsTest {
     @Test
     fun listRetainsItsFilterAfterEditAndSearchAcrossTabs() {
         openAccounts()
+        status()
+        ui.onFilterTab("All", 2).assertIsSelected()
         ui.onFilterTab("Enabled", 1).performClick()
         editBank()
         tap("Enabled")
         tap("Save account")
-        ui.onFilterTab("Enabled", 0).assertIsSelected()
+        status()
+        ui.onFilterTab("Enabled", 0).assertIsSelected().performClick()
         text("No enabled accounts.").assertIsDisplayed()
         search("HDFC")
         text("HDFC Bank").assertIsDisplayed()
@@ -297,7 +338,8 @@ class AccountsTest {
         tab("Accounts")
         text("HDFC Bank").assertIsDisplayed()
         icon("Clear search").performClick()
-        ui.onFilterTab("Enabled", 0).assertIsSelected()
+        status()
+        ui.onFilterTab("Enabled", 0).assertIsSelected().performClick()
         assertEquals(2, accounts.loads)
     }
 
@@ -319,7 +361,7 @@ class AccountsTest {
     fun scrollingIsRetainedAfterReturningFromEdit() {
         accounts.rows = (1..30).map { bank.copy(id = "$it", name = "Account $it") }
         openAccounts()
-        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(16)
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Account 15"))
         icon("Edit Account 15").performClick()
         text("Edit account").assertIsDisplayed()
         back()

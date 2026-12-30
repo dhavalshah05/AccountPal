@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,20 +30,19 @@ internal fun ReportPeriodPicker(
     onMonth: () -> Unit,
     onLifetime: () -> Unit,
     onCustom: (LocalDate, LocalDate) -> Unit,
-    inActionBar: Boolean = false,
 ) {
     val haptics = LocalAppHaptics.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodOption("This month", period is ReportPeriod.ThisMonth, inActionBar) {
+        PeriodOption("This month", period is ReportPeriod.ThisMonth) {
             if (period !is ReportPeriod.ThisMonth) haptics.selection()
             onMonth()
         }
-        PeriodOption("Lifetime", period is ReportPeriod.Lifetime, inActionBar) {
+        PeriodOption("Lifetime", period is ReportPeriod.Lifetime) {
             if (period !is ReportPeriod.Lifetime) haptics.selection()
             onLifetime()
         }
-        PeriodOption("Custom", period is ReportPeriod.Custom, inActionBar) { choosing = true }
+        PeriodOption("Custom", period is ReportPeriod.Custom) { choosing = true }
     }
     if (choosing) {
         DateRangeSheet(
@@ -62,11 +60,7 @@ internal fun ReportPeriodPicker(
 }
 
 @Composable
-private fun RowScope.PeriodOption(label: String, selected: Boolean, inActionBar: Boolean, onClick: () -> Unit) {
-    if (!inActionBar) {
-        FilterChip(selected, onClick, label = { Text(label) })
-        return
-    }
+private fun RowScope.PeriodOption(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         selected = selected,

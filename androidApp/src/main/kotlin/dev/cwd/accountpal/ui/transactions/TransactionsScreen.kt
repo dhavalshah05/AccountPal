@@ -16,8 +16,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,7 +49,6 @@ import dev.cwd.accountpal.ui.transactions.form.todayInIndia
 @Composable
 internal fun TransactionsRoute(
     repository: TransactionsRepository,
-    messages: SnackbarHostState,
     openForm: (TransactionFormMode, DateRange) -> Unit,
 ) {
     val model = viewModel { TransactionsViewModel(repository) }
@@ -64,7 +61,6 @@ internal fun TransactionsRoute(
     }
     TransactionsScreen(
         state = state,
-        messages = messages,
         onApply = model::applyDateRange,
         onClear = {
             haptics.selection()
@@ -91,7 +87,6 @@ internal fun TransactionsRoute(
 @Composable
 private fun TransactionsScreen(
     state: TransactionsScreenState,
-    messages: SnackbarHostState,
     onApply: (DateRange) -> Unit,
     onClear: () -> Unit,
     onRefresh: () -> Unit,
@@ -126,7 +121,6 @@ private fun TransactionsScreen(
             if (state.undoDeletion != null) {
                 TransactionUndoBar(state.deletion, onUndo, onDismissUndo)
             }
-            SnackbarHost(messages)
         }
     }
     if (filtering) {

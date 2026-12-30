@@ -45,6 +45,26 @@ class InboxTest {
     private fun text(label: String) = ui.onNodeWithText(label)
 
     @Test
+    fun pendingAndMappingFiltersFollowTheActiveList() {
+        val drafts = (1..50).map { draft.copy(id = "alert$it", merchant = "Cafe $it") }
+        val merchants = (1..50).map { AccountMapping("m$it", MappingType.MERCHANT, "Store $it", "food") }
+        inbox.contents = InboxContents(drafts, merchants + AccountMapping("source", MappingType.SOURCE, "Card", "bank"))
+        show()
+        text("Inbox").performClick()
+        ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"))
+        text("Cafe 1").assertDoesNotExist()
+        text("Mappings").performClick()
+        ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"), text("Debit"), text("Credit"))
+        text("Credit").performClick()
+        text("Card").assertIsDisplayed()
+        ui.onFilterTab("Credit", 1).assertIsSelected()
+        text("Pending").performClick()
+        text("Cafe 1").assertDoesNotExist()
+        text("Mappings").performClick()
+        text("Card").assertIsDisplayed()
+    }
+
+    @Test
     fun reviewShowsDraftBeforeRevealingAccountMappings() {
         inbox.contents = InboxContents(listOf(draft.copy(possibleDuplicate = false)), emptyList())
         show()

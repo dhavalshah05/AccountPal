@@ -21,6 +21,7 @@ import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.FilterTab
 import dev.cwd.accountpal.ui.components.FilterTabs
 import dev.cwd.accountpal.ui.components.RefreshBox
+import dev.cwd.accountpal.ui.components.ScreenWithActionBar
 import dev.cwd.accountpal.ui.haptics.actionFeedback
 import dev.cwd.accountpal.ui.message
 
@@ -73,20 +74,30 @@ private fun InboxScreen(
     val pending = state.selectedSection == InboxSection.PENDING
     val draftsList = rememberLazyListState()
     val mappingsList = rememberLazyListState()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-            Text("Expense inbox", Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.headlineSmall)
+    val list = if (pending) draftsList else mappingsList
+    ScreenWithActionBar(list, actions = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!pending && state.contents != null) {
+                MappingTabs(state) {
+                    mappingsList.requestScrollToItem(0)
+                    selectSide(it)
+                }
+            }
             FilterTabs {
                 FilterTab("Pending", state.drafts.size, pending) { selectSection(InboxSection.PENDING) }
                 FilterTab("Mappings", state.mappings.size, !pending) { selectSection(InboxSection.MAPPINGS) }
             }
+        }
+    }) {
+        Column(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(horizontal = 16.dp)) {
             RefreshBox(state.isRefreshing && !state.isLoading, refresh) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    state = if (pending) draftsList else mappingsList,
+                    state = list,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
+                    item { Text("Expense inbox", style = MaterialTheme.typography.headlineSmall) }
                     state.notice?.let { item { UploadMessage(it, dismissNotice) } }
                     (state.error ?: state.accountsError)?.let { item { ErrorBanner(it.message(), refresh) } }
                     state.actionError?.let { item { ErrorBanner(it.message(), onDismiss = dismissError) } }
@@ -101,12 +112,6 @@ private fun InboxScreen(
                             ExpenseDraftCard(draft, state.actionsEnabled, review, retry, ignore)
                         }
                     } else if (state.contents != null) {
-                        item {
-                            MappingTabs(state) {
-                                mappingsList.requestScrollToItem(0)
-                                selectSide(it)
-                            }
-                        }
                         if (state.visibleMappings.isEmpty()) item { Text("No saved mappings for this side.") }
                         items(state.visibleMappings, key = { it.id }) { mapping ->
                             val account = state.eligibleAccounts.find { it.id == mapping.accountId }

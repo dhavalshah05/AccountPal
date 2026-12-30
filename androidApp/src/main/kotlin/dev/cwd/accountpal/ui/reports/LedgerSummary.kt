@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,22 +32,12 @@ internal fun LedgerHeader(
     range: DateRange,
     fullHistory: Boolean,
     statusModifier: Modifier,
-    onFilter: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
         AccountStatus(enabled, statusModifier)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(range.label(), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleSmall)
-            if (fullHistory) {
-                FilledTonalButton(onClick = onFilter, shape = MaterialTheme.shapes.medium) { Text("Filter totals") }
-            }
-        }
+        Text(range.label(), style = MaterialTheme.typography.titleSmall)
         if (fullHistory) {
             Text(
                 "Dates apply to totals only. History shows all transactions.",

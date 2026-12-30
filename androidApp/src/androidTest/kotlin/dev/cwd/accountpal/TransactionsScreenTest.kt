@@ -1,7 +1,6 @@
 package dev.cwd.accountpal
 
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -32,9 +31,8 @@ class TransactionsScreenTest {
     private val offline = "Check your internet connection and try again."
 
     private fun show() {
-        val messages = SnackbarHostState()
         ui.setContent {
-            AccountPalTheme(dark = false) { TransactionsRoute(repository, messages) { _, _ -> error("Unexpected form") } }
+            AccountPalTheme(dark = false) { TransactionsRoute(repository) { _, _ -> error("Unexpected form") } }
         }
         ui.waitForIdle()
     }

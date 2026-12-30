@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -36,12 +39,19 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 
+internal val LocalTabMessages = staticCompositionLocalOf<SnackbarHostState?> { null }
+
 @Composable
 internal fun ScreenWithActionBar(
     listState: LazyListState,
-    actions: @Composable RowScope.() -> Unit,
+    actions: (@Composable RowScope.() -> Unit)?,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (actions == null) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { content() }
+        return
+    }
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val scroll = remember(listState, touchSlop) { ScreenActionBarScroll(touchSlop) }
     var screenHeight by remember { mutableIntStateOf(0) }
@@ -49,10 +59,11 @@ internal fun ScreenWithActionBar(
     val keepVisible by remember(listState) {
         derivedStateOf { !listState.canScrollBackward || listState.layoutInfo.fitsWithin(screenHeight) }
     }
-    Column(Modifier.fillMaxSize().onSizeChanged { screenHeight = it.height }) {
+    Column(modifier.fillMaxSize().onSizeChanged { screenHeight = it.height }) {
         Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scroll), contentAlignment = Alignment.TopCenter) {
             content()
         }
+        LocalTabMessages.current?.let { SnackbarHost(it) }
         AnimatedVisibility(
             visible = scroll.visible || keepVisible,
             enter = expandVertically(tween(160), expandFrom = Alignment.Top),
