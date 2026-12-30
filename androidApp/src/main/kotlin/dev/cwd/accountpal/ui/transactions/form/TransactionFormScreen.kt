@@ -30,11 +30,18 @@ internal fun TransactionFormScreen(
     onDescription: (String) -> Unit,
     onRetryAccounts: () -> Unit,
     onSave: () -> Unit,
+    onRemember: (Boolean) -> Unit,
+    onConfirmDuplicate: (Boolean) -> Unit,
 ) {
     val enabled = state.status == TransactionFormStatus.EDITING
     val focus = LocalFocusManager.current
-    val title = if (state.isEditingExistingTransaction) "Edit transaction" else "New transaction"
+    val title = when {
+        state.review != null -> "Review expense"
+        state.isEditingExistingTransaction -> "Edit transaction"
+        else -> "New transaction"
+    }
     FormLayout(title, enabled, onBack) {
+        state.review?.let { ReviewHeader(it) }
         AmountField(state.data.amount, enabled, state.errors.amount != null, onAmount)
         TransactionDateField(state.data.date, enabled, state.errors.dateRequired, onDate)
         AccountFields(state, enabled, onCredit, onDebit, onRetryAccounts)
@@ -48,6 +55,7 @@ internal fun TransactionFormScreen(
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
         )
+        state.review?.let { ReviewOptions(it, state, enabled, onRemember, onConfirmDuplicate) }
         state.submissionError?.let { FormError(it.message()) }
         state.errors.transaction?.let { FormError(it.formMessage()) }
         Button(
@@ -66,6 +74,7 @@ internal fun TransactionFormScreen(
 
 private fun TransactionFormScreenState.saveLabel() = when {
     status == TransactionFormStatus.SAVING -> "Saving…"
+    review != null -> "Approve expense"
     isEditingExistingTransaction -> "Save changes"
     else -> "Save transaction"
 }

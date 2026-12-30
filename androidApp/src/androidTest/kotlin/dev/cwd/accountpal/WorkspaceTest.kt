@@ -63,7 +63,8 @@ class WorkspaceTest {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions, TestReports())
+                val inbox = androidx.compose.runtime.remember { TestInbox() }
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions, TestReports(), inbox, { inbox })
             }
         }
         ui.waitForIdle()
@@ -87,14 +88,14 @@ class WorkspaceTest {
     }
 
     @Test
-    fun fourTabsAndProfileBackNavigation() {
+    fun fiveTabsAndProfileBackNavigation() {
         var delegated = 0
         ui.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.addCallback(activity) { delegated++ }
         }
         show()
         tab("Transactions").assertIsSelected()
-        ui.onNodeWithText("Inbox").assertDoesNotExist()
+        tab("Inbox").assertIsDisplayed()
         for (destination in MainTab.entries) {
             tab(destination.label).performClick()
             tab(destination.label).assertIsSelected()
@@ -103,9 +104,11 @@ class WorkspaceTest {
                 MainTab.ACCOUNTS -> "Search accounts"
                 MainTab.BALANCES -> "Account balances"
                 MainTab.OVERVIEW -> "Savings"
+                MainTab.INBOX -> "All caught up"
             }
             ui.onNodeWithText(expected).assertIsDisplayed()
         }
+        tab("Accounts").performClick()
         openProfile()
         tab("Accounts").assertDoesNotExist()
         ui.onNodeWithText("dhaval@example.test").assertIsDisplayed()

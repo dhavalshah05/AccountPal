@@ -47,7 +47,8 @@ class TransactionFormTest {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, { error("Unexpected Google sign-in") }, accounts, transactions, TestReports())
+                val inbox = androidx.compose.runtime.remember { TestInbox() }
+                activity.AccountPalApp(auth, { error("Unexpected Google sign-in") }, accounts, transactions, TestReports(), inbox, { inbox })
             }
         }
         ui.waitForIdle()

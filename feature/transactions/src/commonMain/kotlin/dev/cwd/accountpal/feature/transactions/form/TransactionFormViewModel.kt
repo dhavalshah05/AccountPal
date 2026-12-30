@@ -7,6 +7,9 @@ import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.common.parsePaisa
+import dev.cwd.accountpal.api.inbox.ExpenseApproval
+import dev.cwd.accountpal.api.inbox.InboxError
+import dev.cwd.accountpal.api.inbox.InboxRepository
 import dev.cwd.accountpal.api.transactions.TransactionError
 import dev.cwd.accountpal.api.transactions.TransactionInput
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
@@ -14,6 +17,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,12 +30,14 @@ class TransactionFormViewModel internal constructor(
     private val accountsRepository: AccountsRepository,
     private val transactionsRepository: TransactionsRepository,
     dispatcher: CoroutineDispatcher,
+    private val inbox: InboxRepository? = null,
 ) : ViewModel(CoroutineScope(SupervisorJob() + dispatcher)) {
     constructor(
         mode: TransactionFormMode,
         accountsRepository: AccountsRepository,
         transactionsRepository: TransactionsRepository,
-    ) : this(mode, accountsRepository, transactionsRepository, Dispatchers.Main)
+        inbox: InboxRepository? = null,
+    ) : this(mode, accountsRepository, transactionsRepository, Dispatchers.Main, inbox)
 
     private val mutableState = MutableStateFlow(TransactionFormScreenState(mode))
     val state = mutableState.asStateFlow()
@@ -39,6 +45,7 @@ class TransactionFormViewModel internal constructor(
     private val canEdit get() = viewModelScope.isActive && state.value.status == TransactionFormStatus.EDITING
 
     init {
+        require(mode !is TransactionFormMode.ReviewExpense || inbox != null)
         loadAccounts()
     }
 
@@ -80,9 +87,31 @@ class TransactionFormViewModel internal constructor(
         if (!canEdit) return
         mutableState.value = state.value.copy(
             data = data,
+            review = editedReview(data),
             errors = errors.copy(transaction = null),
             submissionError = null,
         )
+    }
+
+    private fun editedReview(data: TransactionFormData): ExpenseReview? {
+        val form = state.value
+        val review = form.review ?: return null
+        if (review.error == InboxError.DRAFT_UNAVAILABLE) return review
+        if (data.amount == form.data.amount && data.date == form.data.date) return review.copy(error = null)
+        val original = data.date == review.draft.date && parsePaisa(data.amount) == review.draft.amountInPaisa
+        return review.copy(possibleDuplicate = original && review.draft.possibleDuplicate, confirmed = false, error = null)
+    }
+
+    fun rememberChoices(remember: Boolean) {
+        val review = state.value.review ?: return
+        if (!canEdit || !review.draft.hasMappingLabels) return
+        mutableState.value = state.value.copy(review = review.copy(remember = remember))
+    }
+
+    fun confirmDuplicate(confirmed: Boolean) {
+        val review = state.value.review ?: return
+        if (!canEdit || !review.possibleDuplicate) return
+        mutableState.value = state.value.copy(review = review.copy(confirmed = confirmed))
     }
 
     fun onAmountChanged(amount: String) {
@@ -149,6 +178,7 @@ class TransactionFormViewModel internal constructor(
         mutableState.value = form.copy(status = TransactionFormStatus.SAVING)
         viewModelScope.launch {
             val result = when (val mode = form.mode) {
+                is TransactionFormMode.ReviewExpense -> return@launch approve(form, input)
                 is TransactionFormMode.Create -> transactionsRepository.createTransaction(input)
                 is TransactionFormMode.Edit -> transactionsRepository.updateTransaction(mode.original, input)
             }
@@ -158,6 +188,28 @@ class TransactionFormViewModel internal constructor(
                 is RepositoryResult.CommonFailure -> mutableState.value = form.copy(submissionError = result.error)
                 is RepositoryResult.Failure -> showSubmissionError(form, result.error)
             }
+        }
+    }
+
+    private suspend fun approve(form: TransactionFormScreenState, input: TransactionInput) {
+        val review = checkNotNull(form.review)
+        val approval = ExpenseApproval(input, review.remember, review.confirmed)
+        val result = checkNotNull(inbox).approveExpense(review.draft.id, approval)
+        currentCoroutineContext().ensureActive()
+        when (result) {
+            is RepositoryResult.Success -> mutableState.value = form.copy(status = TransactionFormStatus.SAVED)
+            is RepositoryResult.CommonFailure -> mutableState.value = form.copy(submissionError = result.error)
+            is RepositoryResult.Failure -> showReviewError(form, review, result.error)
+        }
+    }
+
+    private fun showReviewError(form: TransactionFormScreenState, review: ExpenseReview, error: InboxError) {
+        when (error) {
+            InboxError.DUPLICATE_EXPENSE -> mutableState.value = form.copy(
+                review = review.copy(possibleDuplicate = true, confirmed = false),
+            )
+            InboxError.INVALID_INPUT -> loadAccounts(form.copy(review = review.copy(error = error)))
+            else -> mutableState.value = form.copy(review = review.copy(error = error))
         }
     }
 

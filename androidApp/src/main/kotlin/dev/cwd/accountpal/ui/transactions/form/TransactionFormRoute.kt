@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.cwd.accountpal.api.accounts.AccountsRepository
+import dev.cwd.accountpal.api.inbox.InboxRepository
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormStatus
@@ -26,9 +27,10 @@ internal fun TransactionFormRoute(
     mode: TransactionFormMode,
     accounts: AccountsRepository,
     transactions: TransactionsRepository,
+    inbox: InboxRepository? = null,
     onClose: (savedDate: LocalDate?) -> Unit,
 ) {
-    val model = viewModel { TransactionFormViewModel(mode, accounts, transactions) }
+    val model = viewModel { TransactionFormViewModel(mode, accounts, transactions, inbox) }
     val state by model.state.collectAsStateWithLifecycle()
 
     BackHandler { model.requestClose() }
@@ -49,6 +51,8 @@ internal fun TransactionFormRoute(
         onDescription = model::onDescriptionChanged,
         onRetryAccounts = model::retryAccounts,
         onSave = model::save,
+        onRemember = model::rememberChoices,
+        onConfirmDuplicate = model::confirmDuplicate,
     )
     if (state.status == TransactionFormStatus.CONFIRM_DISCARD) {
         DiscardChangesDialog(model::keepEditing, model::discardChanges)

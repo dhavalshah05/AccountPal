@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 internal class RemoteTransactionsRepository(
     private val apiClient: ApiClient,
     private val accountsRepository: AccountsRepository,
+    private val mutableTransactionChanges: MutableSharedFlow<Unit> = MutableSharedFlow(),
 ) : TransactionsRepository {
-    private val mutableTransactionChanges = MutableSharedFlow<Unit>()
     override val transactionChanges = mutableTransactionChanges.asSharedFlow()
 
     override suspend fun getTransactions(

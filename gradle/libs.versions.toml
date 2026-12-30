@@ -12,6 +12,7 @@ datetime = "0.9.1"
 ktor = "3.5.1"
 
 [libraries]
+androidx-work-runtime = { module = "androidx.work:work-runtime", version = "2.10.2" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }

@@ -73,6 +73,8 @@ dependencies {
     implementation(project(":feature:accounts"))
     implementation(project(":feature:transactions"))
     implementation(project(":feature:reports"))
+    implementation(project(":feature:inbox"))
+    implementation(libs.androidx.work.runtime)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

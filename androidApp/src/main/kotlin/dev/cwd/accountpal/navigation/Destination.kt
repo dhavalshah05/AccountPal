@@ -15,5 +15,6 @@ internal sealed interface Destination : NavKey {
     class AccountLedger(val name: String, val mode: AccountLedgerMode) : Destination
     sealed interface Form : Destination
     class TransactionForm(val mode: TransactionFormMode, val range: DateRange) : Form
+    class Review(val mode: TransactionFormMode.ReviewExpense) : Form
     class AccountForm(val original: Account?) : Form
 }

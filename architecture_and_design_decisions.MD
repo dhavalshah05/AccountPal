@@ -28,7 +28,7 @@ Keep Compose screens in feature packages within `:androidApp`. The app also owns
 
 ### Android navigation
 
-[Workspace](androidApp/src/main/kotlin/dev/cwd/accountpal/workspace/Workspace.kt) owns one Navigation 3 stack per signed-in user. Its root contains Transactions, Overview, Balances and Accounts. Transactions opens first. Switching tabs changes the selection without pushing a destination. A fresh launch starts on Transactions after session restoration. Add Inbox when the feature is ready.
+[Workspace](androidApp/src/main/kotlin/dev/cwd/accountpal/workspace/Workspace.kt) owns one Navigation 3 stack per signed-in user. Its root contains Transactions, Overview, Balances, Accounts and Inbox. Transactions opens first. Switching tabs changes the selection without pushing a destination. A fresh launch starts on Transactions after session restoration. A shared alert can select Inbox at the tab root. Keep the current form open if the user is editing.
 
 - Keep the brand header, profile avatar and bottom bar on the tab root. Profile and future secondary screens occupy the full screen. Back closes the top destination first, returns to Transactions from other tabs and delegates to Android at the Transactions root.
 - [WorkspaceViewModel](androidApp/src/main/kotlin/dev/cwd/accountpal/workspace/WorkspaceViewModel.kt) retains the tab selection, destination stack, shared report period and ledger totals range across configuration changes. The Transactions filter stays independent. Remove the entire workspace on logout or session expiry.
@@ -60,7 +60,15 @@ Build with JDK 21 and Android SDK 37 from the KMP project root.
 
 The signing directory is relative to the project root or absolute. It holds `accountpal-production.p12` and `accountpal-production-password.txt` outside Git. Omitting the property produces an unsigned release. Keep local development certificates out of Release.
 
-The APKs share IDs and signing keys with the React Native apps and can replace them. Plan migration of pending SMS shares and the learning model before distributing an update.
+The APKs share IDs and signing keys with the React Native apps and can replace them. Resume the original owner’s pending shares after fresh sign-in. Preserve existing learning data without running learning.
+
+### Expense Inbox
+
+- Keep Pending and Mappings in one retained [InboxViewModel](feature/inbox/src/commonMain/kotlin/dev/cwd/accountpal/feature/inbox/InboxViewModel.kt). Refresh on resume, upload, Inbox writes and account changes. Only poll while visible with unready drafts. Wait four seconds between checks and fifteen after a failed check. Keep device counts separate from server drafts.
+- Spring owns extraction and duplicate detection. A draft can be ready with a missing amount. Merchant mappings require a debit-enabled account and source mappings require a credit-enabled account. Forget sends an explicit null account ID. Ignoring or forgetting requires confirmation.
+- Reuse the full-screen transaction form for Review Expense. Only Edit may keep disabled accounts. Bind duplicate confirmation to the entered amount and date. Send one approval request with the entry, remember choice and duplicate confirmation. Successful approval publishes both Inbox and transaction changes through the repositories.
+- Android accepts manual plain-text shares. Consume each intent once, wait for a confirmed owner and encrypt the alert before scheduling WorkManager. Keep plaintext out of navigation, logs and work input. Read the original RN queue only for that owner and preserve its receipt dates. Verify the worker’s profile through the shared client, pause on expiry or owner mismatch and retry transient failures. Leave unreadable records intact.
+- Start the development server with `INBOX_MODE=fixture androidApp/scripts/dev-backend.sh` to extract synthetic alerts without a model call. Use a development database and SMS encryption key. A sample share such as `Paid INR 125.50` produces a Demo merchant draft. The fixture processes queued records in that database. Use `INBOX_MODE=live` only for a configured provider. The script defaults to imports off.
 
 ### Native authentication
 

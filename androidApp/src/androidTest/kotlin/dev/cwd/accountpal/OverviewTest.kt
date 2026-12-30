@@ -90,7 +90,8 @@ class OverviewTest {
         ui.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 val auth = viewModel { AuthViewModel(session, session) {} }
-                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions, reports)
+                val inbox = androidx.compose.runtime.remember { TestInbox() }
+                activity.AccountPalApp(auth, { error("Unexpected Google picker") }, accounts, transactions, reports, inbox, { inbox })
             }
         }
         ui.waitForIdle()

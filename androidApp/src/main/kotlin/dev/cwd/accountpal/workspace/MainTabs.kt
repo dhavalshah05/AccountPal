@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.Brand
@@ -93,7 +97,14 @@ private fun TabBar(selected: MainTab, select: (MainTab) -> Unit) {
                     selected = selected == tab,
                     onClick = { select(tab) },
                     icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                    label = {
+                        BasicText(
+                            tab.label,
+                            style = MaterialTheme.typography.labelSmall.copy(color = LocalContentColor.current),
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
+                        )
+                    },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = colors.onPrimary,
                         selectedTextColor = colors.primary,

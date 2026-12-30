@@ -14,9 +14,9 @@ class WorkspaceViewModelTest {
     private val model = WorkspaceViewModel()
 
     @Test
-    fun startsAtTransactionsWithFourTabs() {
+    fun startsAtTransactionsWithFiveTabs() {
         assertEquals(MainTab.TRANSACTIONS, model.selectedTab)
-        assertEquals(listOf("Transactions", "Overview", "Balances", "Accounts"), MainTab.entries.map { it.label })
+        assertEquals(listOf("Transactions", "Overview", "Balances", "Accounts", "Inbox"), MainTab.entries.map { it.label })
         assertEquals(listOf(Destination.Tabs), model.backStack)
     }
 

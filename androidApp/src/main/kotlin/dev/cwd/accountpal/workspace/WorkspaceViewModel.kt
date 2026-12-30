@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.inbox.ExpenseDraft
 import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.api.reports.FinancialSummary
 import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
@@ -39,6 +40,11 @@ internal class WorkspaceViewModel : ViewModel() {
         destinations.add(Destination.TransactionForm(mode, range))
     }
 
+    fun openReview(draft: ExpenseDraft) {
+        if (destinations.last() != Destination.Tabs || selectedTab != MainTab.INBOX || !draft.readyForReview) return
+        destinations.add(Destination.Review(TransactionFormMode.ReviewExpense(draft)))
+    }
+
     fun openAccountForm(original: Account?) {
         if (destinations.last() != Destination.Tabs) return
         val addingFromBalances = selectedTab == MainTab.BALANCES && original == null
@@ -51,7 +57,7 @@ internal class WorkspaceViewModel : ViewModel() {
         val mode = when (selectedTab) {
             MainTab.ACCOUNTS -> AccountLedgerMode.FullHistory
             MainTab.OVERVIEW, MainTab.BALANCES -> AccountLedgerMode.Report(reportPeriods.period.value.range)
-            MainTab.TRANSACTIONS -> return
+            MainTab.TRANSACTIONS, MainTab.INBOX -> return
         }
         destinations.add(Destination.AccountLedger(name, mode))
     }

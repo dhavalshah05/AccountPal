@@ -6,11 +6,13 @@ import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.api.inbox.*
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.api.transactions.TransactionError
 import dev.cwd.accountpal.api.transactions.TransactionInput
-import dev.cwd.accountpal.feature.transactions.listing.TestTransactionsRepository
+import dev.cwd.accountpal.feature.testing.TestInboxRepository
 import dev.cwd.accountpal.feature.testing.getOrCreate
+import dev.cwd.accountpal.feature.transactions.listing.TestTransactionsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,6 +40,9 @@ class TransactionFormViewModelTest {
     private val accountsRepository = TestAccountsRepository { RepositoryResult.Success(accounts) }
     private val transactionsRepository = TestTransactionsRepository()
     private val store = ViewModelStore()
+    private val inbox = TestInboxRepository()
+    private val draft = ExpenseDraft("draft", today, 12550L, "Card", "Cafe", bank.id, food.id,
+        ExpenseDraftStatus.READY_FOR_REVIEW, false)
     private lateinit var viewModel: TransactionFormViewModel
     private val state get() = viewModel.state.value
 
@@ -50,7 +55,7 @@ class TransactionFormViewModelTest {
     ) = runTest {
         viewModel = store.getOrCreate {
             TransactionFormViewModel(
-                mode, accountsRepository, transactionsRepository, StandardTestDispatcher(testScheduler),
+                mode, accountsRepository, transactionsRepository, StandardTestDispatcher(testScheduler), inbox,
             )
         }
         try {
@@ -601,5 +606,87 @@ class TransactionFormViewModelTest {
         assertEquals(2, transactionsRepository.updates.size)
         assertEquals(transactionsRepository.updates.first(), transactionsRepository.updates.last())
         assertEquals(1, accountsRepository.loadCount)
+    }
+
+    @Test
+    fun approveUneditedSuggestionsOnceThroughInbox() = runViewModelTest(TransactionFormMode.ReviewExpense(draft)) {
+        runCurrent()
+        assertTrue(state.canSave)
+        assertFalse(state.isDirty)
+        assertEquals("125.50", state.data.amount)
+        assertEquals("Cafe", state.data.description)
+        assertTrue(state.review!!.remember)
+        viewModel.rememberChoices(false)
+        viewModel.save()
+        viewModel.save()
+        runCurrent()
+        assertEquals(listOf("approve draft"), inbox.writes)
+        val entry = TransactionInput(today, 12550, bank.id, food.id, "Cafe")
+        assertEquals(ExpenseApproval(entry, false, false), inbox.approval)
+        assertEquals(TransactionFormStatus.SAVED, state.status)
+    }
+
+    @Test
+    fun reviewDoesNotKeepDisabledAccountsOrInventAmounts() =
+        runViewModelTest(TransactionFormMode.ReviewExpense(draft.copy(amountInPaisa = null, creditAccountId = wallet.id))) {
+            runCurrent()
+            assertNull(state.data.creditAccountId)
+            assertTrue(wallet !in state.creditAccounts)
+            assertEquals("", state.data.amount)
+            viewModel.save()
+            assertEquals(TransactionError.INVALID_AMOUNT, state.errors.amount)
+            assertTrue(inbox.writes.isEmpty())
+        }
+
+    @Test
+    fun duplicateConfirmationIsBoundToDateAndAmount() =
+        runViewModelTest(TransactionFormMode.ReviewExpense(draft.copy(possibleDuplicate = true))) {
+            runCurrent()
+            viewModel.save()
+            assertFalse(state.canSave)
+            assertTrue(inbox.writes.isEmpty())
+            viewModel.confirmDuplicate(true)
+            assertTrue(state.canSave)
+            viewModel.onAmountChanged("150")
+            assertFalse(state.review!!.confirmed)
+            assertFalse(state.review!!.possibleDuplicate)
+            viewModel.onAmountChanged("125.5")
+            assertFalse(state.canSave)
+            viewModel.confirmDuplicate(true)
+            viewModel.onDateChanged(yesterday)
+            assertFalse(state.review!!.confirmed)
+            viewModel.save()
+            runCurrent()
+            assertEquals(false, inbox.approval?.confirmDuplicate)
+        }
+
+    @Test
+    fun serverDuplicateKeepsEditsAndAllowsExplicitConfirmation() =
+        runViewModelTest(TransactionFormMode.ReviewExpense(draft)) {
+            runCurrent()
+            inbox.error = InboxError.DUPLICATE_EXPENSE
+            viewModel.onDescriptionChanged("Edited")
+            viewModel.save()
+            runCurrent()
+            assertFalse(state.canSave)
+            assertEquals("Edited", state.data.description)
+            assertTrue(state.review!!.possibleDuplicate)
+            viewModel.confirmDuplicate(true)
+            inbox.error = null
+            viewModel.save()
+            runCurrent()
+            assertEquals(true, inbox.approval?.confirmDuplicate)
+            assertEquals(TransactionFormStatus.SAVED, state.status)
+        }
+
+    @Test
+    fun staleReviewCannotBeResubmitted() = runViewModelTest(TransactionFormMode.ReviewExpense(draft)) {
+        runCurrent()
+        inbox.error = InboxError.DRAFT_UNAVAILABLE
+        viewModel.save()
+        runCurrent()
+        viewModel.onAmountChanged("222")
+        assertFalse(state.canSave)
+        assertEquals(InboxError.DRAFT_UNAVAILABLE, state.review?.error)
     }
 }

@@ -36,15 +36,17 @@ internal class RemoteAuthRepository(
     override suspend fun restoreSession() {
         val previous = sessionState.beginRestore()
         try {
-            val state = when (val result = apiClient.get<UserDto>("profile")) {
-                is ApiResult.Success -> profileState(result.data)
-                is ApiResult.Failure -> failureState(result.error)
-            }
+            val state = fetchProfile()
             sessionState.finishRestore(state)
         } catch (cancelled: CancellationException) {
             sessionState.finishRestore(previous)
             throw cancelled
         }
+    }
+
+    suspend fun fetchProfile(): AuthState = when (val result = apiClient.get<UserDto>("profile")) {
+        is ApiResult.Success -> profileState(result.data)
+        is ApiResult.Failure -> failureState(result.error)
     }
 
     private fun profileState(profile: UserDto): AuthState {
