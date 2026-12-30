@@ -11,7 +11,7 @@ import java.util.UUID
 private data class Job(val id: UUID, val owner: String, val bytes: ByteArray, val date: LocalDate, val attempt: Int)
 
 @Component
-class SmsWorker(private val db: JdbcClient, private val cipher: SmsCipher, private val extractor: AlertExtractor) {
+class SmsWorker(private val db: JdbcClient, private val cipher: SmsCipher, private val extractor: ExpenseExtractor) {
 	// Lease a row without keeping a database transaction open during the model call.
 	private fun claim() = db.sql("""
 		UPDATE accountpal.sms_imports SET retrying=false, attempts=attempts+1, next_attempt=now()+interval '2 minutes'

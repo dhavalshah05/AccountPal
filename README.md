@@ -37,6 +37,14 @@ Use the development Supabase database and Google OAuth client on your computer. 
 
 Flyway applies pending migrations to the `accountpal` schema at startup. The database named in your `.env` is where the app reads and writes accounts and transactions. [Migrations](src/main/resources/db/migration)
 
+### Inbox extraction
+
+Development and production use [ExpenseExtractor](src/main/kotlin/dev/cwd/accountpal/imports/ExpenseExtractor.kt) whenever SMS imports are enabled. [SmsWorker](src/main/kotlin/dev/cwd/accountpal/imports/SmsWorker.kt) uses it directly. A provider failure leaves the alert queued for retry. [FixtureExtractor](src/test/kotlin/dev/cwd/accountpal/imports/FixtureExtractor.kt) is a test helper and is excluded from both application JARs.
+
+Set `ACCOUNTPAL_SMS_ENABLED=true` in the container environment to enable imports. Configure a stable `ACCOUNTPAL_SMS_KEY` and the provider's `ACCOUNTPAL_AI_API_KEY` first. Enabling imports also processes existing queued alerts in that database.
+
+For native Android development, configure those keys in `../accountpal/.env` and run `INBOX_MODE=live androidApp/scripts/dev-backend.sh` from the sibling KMP project. The script defaults to imports off. Live mode sends redacted alert text to the configured provider, including synthetic messages. Run `./gradlew test --tests '*SmsTests'` in the server project to test extraction without a provider call.
+
 ### Google login
 
 In each Google Cloud project, open **Google Auth Platform → Clients**, select the **Web application** client, and enter the matching URL under **Authorized redirect URIs**. If you change the browser-facing host or port, update the callback to match. [Spring Security Google login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html)
@@ -91,7 +99,7 @@ Keep `accountPal-server` and `accountPal-kmp` as siblings on the build machine. 
 
 The [release script](build-release.sh) installs the locked frontend dependencies, builds the web client, runs React and Kotlin/JS tests and passes the production `dist` folder to [Gradle](build.gradle.kts). Spring serves the bundled files from the same origin as Google Login and the API. The manifest records both Git revisions. Commit the source changes in each project before building a release.
 
-[Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) launch the actual JAR against temporary PostgreSQL and a local OAuth stub. Only a successful build replaces `deploy/accountpal.jar`. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs` and leaves the release untouched.
+[Release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the packaged app with temporary PostgreSQL and a local OAuth stub. They also check that the JAR includes `ExpenseExtractor` and excludes `FixtureExtractor`. Only a successful build replaces `deploy/accountpal.jar`. Ordinary `./gradlew bootJar` builds a server-only JAR in `build/libs` and leaves the release untouched.
 
 Include the tested JAR and its corresponding server changes in `releases/production`. Keep the previous production commit available for rollback. The Pi only needs the server checkout and its existing runtime configuration.
 

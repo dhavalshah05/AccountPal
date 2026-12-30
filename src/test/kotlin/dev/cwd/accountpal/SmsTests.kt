@@ -1,8 +1,8 @@
 package dev.cwd.accountpal
 
 import dev.cwd.accountpal.imports.ExpenseExtractor
-import dev.cwd.accountpal.imports.SmsPrivacy
 import dev.cwd.accountpal.imports.FixtureExtractor
+import dev.cwd.accountpal.imports.SmsPrivacy
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.ObjectMapper
 import java.time.LocalDate

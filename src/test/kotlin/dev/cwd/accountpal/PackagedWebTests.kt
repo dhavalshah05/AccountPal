@@ -20,9 +20,12 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.TimeUnit
+import java.util.jar.JarFile
 import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @Testcontainers
@@ -91,6 +94,15 @@ class PackagedWebTests {
 		val response = http.send(request(path).build(), HttpResponse.BodyHandlers.ofString())
 		assertEquals(status, response.statusCode(), path)
 		return response
+	}
+
+	@Test
+	fun `release packages the real expense extractor and excludes the test fixture`() {
+		JarFile(System.getProperty("release.jar")).use { jar ->
+			val imports = "BOOT-INF/classes/dev/cwd/accountpal/imports"
+			assertNotNull(jar.getEntry("$imports/ExpenseExtractor.class"))
+			assertNull(jar.getEntry("$imports/FixtureExtractor.class"))
+		}
 	}
 
 	@Test
