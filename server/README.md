@@ -91,32 +91,32 @@ Docker is required for the PostgreSQL integration tests. Testcontainers skips th
 
 ### Build and release a server ZIP
 
-The [local release script](release.sh) builds the web client and server on your Mac. Run the commands in this section from `server/`. See the [root README](../README) for the equivalent commands from the monorepo root.
+The [local release script](../scripts/release-server.sh) builds the web client and server on your Mac. Run the commands in this section from `server/`. See the [root README](../README) for the equivalent commands from the monorepo root.
 
 #### Prepare the Mac
 
 Install JDK 21, Node.js with npm, Chrome, Docker with Compose 2.30 or newer, `zip`, `unzip` and `shasum`. Start Docker for the PostgreSQL tests. Set `JAVA_21_HOME` to choose a JDK explicitly.
 
-Publishing also requires Git push access to `dhavalshah05/AccountPal` and [GitHub CLI](https://cli.github.com/) with write access to that repository. Git uses the configured `origin` to push the tag. The CLI uses its own credentials to publish the release.
+#### Configure publishing credentials
 
-- If the CLI already has write access, use it as configured. Check the active login with `gh auth status`.
-- To keep a separate work login, you can store an AccountPal-only fine-grained GitHub token with **Contents: Read and write** in macOS Keychain as a generic password. Set the item name to `AccountPal GitHub` and account to `dhavalshah05`. Supply it only to the release command using the example below. Keep the token out of the repository and the server's `.env`.
+Publishing requires Git push access to `dhavalshah05/AccountPal` and [GitHub CLI](https://cli.github.com/). Git pushes the tag using `origin`. The script reads `GH_TOKEN` from `scripts/.env` and passes it only to GitHub CLI commands. Your usual GitHub CLI login stays unchanged.
+
+From `server/`, copy the [template](../scripts/.env.example) if needed and set owner-only permissions.
 
 ```sh
-(
-  GH_TOKEN=$(security find-generic-password -s "AccountPal GitHub" -a dhavalshah05 -w) || exit 1
-  export GH_TOKEN
-  ./release.sh 1.2.3
-)
+cp -n ../scripts/.env.example ../scripts/.env
+chmod 600 ../scripts/.env
 ```
+
+Edit `../scripts/.env` and put the token after `GH_TOKEN=` on a single line without quotes or spaces. Use a fine-grained token limited to AccountPal with **Contents** set to **Read and write**. The token is stored in plaintext. Git ignores this file. Keep credentials out of the example file. The ZIP contains the server's `.env.example` only.
 
 #### Build or publish
 
 Choose one of these commands. Replace the example version with three numbers, without a leading `v`. The publish command always rebuilds and tests the selected commit.
 
 ```sh
-./release.sh --build-only 1.2.3  # Local ZIP only, no GitHub login required
-./release.sh 1.2.3               # Build and publish a new version
+../scripts/release-server.sh --build-only 1.2.3  # Local ZIP only, no GitHub login required
+../scripts/release-server.sh 1.2.3               # Build and publish a new version
 ```
 
 Publish from a clean `main` checkout after pushing your source changes. The script rejects existing local or remote tags and duplicate GitHub releases. It confirms that `main` still matches the original commit and GitHub before tagging.
@@ -140,9 +140,10 @@ On a **new installation**, extract the verified ZIP, supply a private `.env` bes
 Keep the verified files in `build/packages/`. Check `git show server-v1.2.3`, the remote tag and [GitHub Releases](https://github.com/dhavalshah05/AccountPal/releases) before retrying. If only the tag push failed, push that same tag after resolving the error. If the remote tag already points at the tested commit and no release or draft exists, finish the upload using the original files.
 
 ```sh
-gh release create server-v1.2.3 build/packages/accountpal-server-v1.2.3.zip \
-  build/packages/accountpal-server-v1.2.3.zip.sha256 \
-  --repo dhavalshah05/AccountPal --verify-tag --generate-notes --title "AccountPal Server 1.2.3"
+GH_TOKEN=$(sed -n 's/^GH_TOKEN=//p' ../scripts/.env) \
+  gh release create server-v1.2.3 build/packages/accountpal-server-v1.2.3.zip \
+    build/packages/accountpal-server-v1.2.3.zip.sha256 \
+    --repo dhavalshah05/AccountPal --verify-tag --generate-notes --title "AccountPal Server 1.2.3"
 ```
 
 If GitHub created a draft, inspect its attachments and complete it using those same files. Use a new version for changed code. Publishing does not deploy to the Pi.

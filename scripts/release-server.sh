@@ -2,6 +2,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+token_file="$PWD/.env"
+cd ../server
+unset GH_TOKEN GITHUB_TOKEN
 repository=dhavalshah05/AccountPal
 output="$PWD/build/packages"
 web="$PWD/../kmp/webApp"
@@ -9,6 +12,17 @@ web="$PWD/../kmp/webApp"
 fail() {
     echo "$1" >&2
     exit 1
+}
+
+load_release_token() {
+    [[ -r "$token_file" ]] || fail "Copy scripts/.env.example to scripts/.env and set GH_TOKEN."
+    # Read the token as data. Never execute the contents of the file.
+    release_token=$(sed -n 's/^GH_TOKEN=//p' "$token_file")
+    [[ "$release_token" =~ ^[A-Za-z0-9_-]+$ ]] || fail "Set one unquoted GH_TOKEN in scripts/.env."
+}
+
+github() {
+    GH_TOKEN="$release_token" gh "$@"
 }
 
 check_checkout() {
@@ -28,20 +42,21 @@ check_version() {
     remote_tag=$(git ls-remote --tags origin "refs/tags/$tag")
     [[ -z "$remote_tag" ]] || fail "Remote tag $tag already exists."
 
-    releases=$(gh api --paginate "repos/$repository/releases" --jq '.[].tag_name')
+    releases=$(github api --paginate "repos/$repository/releases" --jq '.[].tag_name')
     if grep -Fxq "$tag" <<< "$releases"; then
         fail "A release or draft for $tag already exists."
     fi
 }
 
 check_publishing() {
+    load_release_token
     case "$(git remote get-url --push origin)" in
         git@github-personal:"$repository.git"|git@github.com:"$repository.git"|https://github.com/"$repository.git"|https://github.com/"$repository") ;;
         *) fail "Expected origin to point to $repository." ;;
     esac
     check_checkout
     command -v gh >/dev/null || fail "Install GitHub CLI before publishing."
-    access=$(gh api "repos/$repository" --jq '.permissions.push')
+    access=$(github api "repos/$repository" --jq '.permissions.push')
     [[ "$access" == true ]] || fail "GitHub CLI needs write access to $repository."
     check_version
 }
@@ -59,7 +74,6 @@ build_server() {
 }
 
 build_and_test() (
-    unset GH_TOKEN GITHUB_TOKEN
     if [[ -n ${JAVA_21_HOME:-} ]]; then
         export JAVA_HOME="$JAVA_21_HOME"
     elif [[ -x "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java" ]]; then
@@ -113,7 +127,7 @@ publish_release() {
     check_checkout
     git tag -a "$tag" "$revision" -m "AccountPal Server $version"
     git -c push.followTags=false push origin "refs/tags/$tag:refs/tags/$tag"
-    gh release create "$tag" "$output/$archive" "$output/$archive.sha256" \
+    github release create "$tag" "$output/$archive" "$output/$archive.sha256" \
         --repo "$repository" --verify-tag --generate-notes \
         --title "AccountPal Server $version"
 }
@@ -123,7 +137,7 @@ if [[ ${1:-} == --build-only ]]; then
     publish=false
     shift
 fi
-[[ $# == 1 ]] || fail "Usage: ./server/release.sh [--build-only] 1.2.3"
+[[ $# == 1 ]] || fail "Usage: ./scripts/release-server.sh [--build-only] 1.2.3"
 version=$1
 [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "Expected a version like 1.2.3."
 tag="server-v$version"

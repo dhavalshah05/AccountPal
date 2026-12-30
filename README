@@ -9,6 +9,7 @@ Directory guide
 
 server/    Spring Boot API, database migrations and web release build
 kmp/       Android app, shared Kotlin modules and React web app
+scripts/   Local release tools and private publishing configuration
 docs/      Architecture and development guides
 
 Local builds
@@ -30,8 +31,19 @@ See docs/architecture_and_design_decisions.MD for Android and web setup.
 Release the server
 ------------------
 
-Build, test and publish from your Mac with server/release.sh. Ordinary
-Git pushes do not publish anything. No GitHub Actions runner is required.
+Run scripts/release-server.sh from the repository root on your Mac.
+Ordinary Git pushes do not publish anything.
+
+For publishing only, create scripts/.env from scripts/.env.example if it
+doesn't already exist. Keep the file private.
+
+    cp -n scripts/.env.example scripts/.env
+    chmod 600 scripts/.env
+
+Edit scripts/.env and set GH_TOKEN to an unquoted GitHub token with
+Contents read and write access to dhavalshah05/AccountPal. This file
+stays on your Mac. Keep server/.env for application configuration.
+The --build-only command works without a token.
 
 1. Finish your feature, merge it into main and push main. Start Docker.
    See server/README.md for build tools and GitHub CLI authentication.
@@ -39,12 +51,12 @@ Git pushes do not publish anything. No GitHub Actions runner is required.
 2. To test packaging without creating a tag or contacting GitHub Releases,
    run this optional command from the repository root.
 
-       ./server/release.sh --build-only 1.2.3
+       ./scripts/release-server.sh --build-only 1.2.3
 
 3. To publish, choose an unused version and run the command below from a
    clean main checkout matching origin/main. Replace 1.2.3 with your version.
 
-       ./server/release.sh 1.2.3
+       ./scripts/release-server.sh 1.2.3
 
    The script checks GitHub access and version availability, runs the
    build and tests, verifies the ZIP, and rechecks main. It then creates
