@@ -1,8 +1,10 @@
 package dev.cwd.accountpal
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.ui.components.DateRangeSheet
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
@@ -19,6 +22,7 @@ import dev.cwd.accountpal.ui.transactions.TransactionsRoute
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -28,8 +32,9 @@ class TransactionsScreenTest {
     private val offline = "Check your internet connection and try again."
 
     private fun show() {
+        val messages = SnackbarHostState()
         ui.setContent {
-            AccountPalTheme(dark = false) { TransactionsRoute(repository) { _, _ -> error("Unexpected form") } }
+            AccountPalTheme(dark = false) { TransactionsRoute(repository, messages) { _, _ -> error("Unexpected form") } }
         }
         ui.waitForIdle()
     }
@@ -62,8 +67,12 @@ class TransactionsScreenTest {
         repository.offline = true
         show()
         ui.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        text("All dates").assertIsDisplayed()
+        text("+ New").assertIsDisplayed()
         ui.runOnIdle { gate.complete(Unit) }
         text(offline).assertIsDisplayed()
+        text("All dates").assertIsDisplayed()
+        text("+ New").assertIsEnabled()
         repository.offline = false
         text("Retry").performClick()
         text("3 transactions").assertIsDisplayed()
@@ -77,12 +86,22 @@ class TransactionsScreenTest {
     }
 
     @Test
+    fun swipingAShortListKeepsBothActionsAvailable() {
+        show()
+        ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        text("All dates").assertIsDisplayed()
+        text("+ New").assertIsDisplayed()
+    }
+
+    @Test
     fun pullToRefreshKeepsRowsAndOffersRetry() {
         show()
         repository.offline = true
         ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
         text(offline).assertIsDisplayed()
         text("Weekly shopping").assertIsDisplayed()
+        text("All dates").assertIsDisplayed()
+        text("+ New").assertIsDisplayed()
         repository.offline = false
         repository.rows = emptyList()
         text("Retry").performClick()
@@ -94,6 +113,8 @@ class TransactionsScreenTest {
     @Test
     fun cancelAndConfirmDeleteThenUndoReloadsOncePerWrite() {
         show()
+        val newButton = text("+ New")
+        val initialBounds = newButton.fetchSemanticsNode().boundsInRoot
         text("HDFC Bank → Groceries").assertIsDisplayed()
         requestDelete()
         text("₹1,250.00 · 28 Dec 2026").assertIsDisplayed()
@@ -103,18 +124,24 @@ class TransactionsScreenTest {
         repository.deleteGate = deleting
         delete()
         actions().assertIsNotEnabled()
+        newButton.assertIsNotEnabled()
         ui.runOnIdle { deleting.complete(Unit) }
         text("No transactions yet.").assertIsDisplayed()
         text("Transaction deleted").assertIsDisplayed()
+        newButton.assertIsEnabled()
+        assertEquals(initialBounds, newButton.fetchSemanticsNode().boundsInRoot)
+        assertTrue(text("Undo").fetchSemanticsNode().boundsInRoot.bottom <= initialBounds.top)
         assertEquals(2, repository.loads.size)
         val restoring = CompletableDeferred<Unit>()
         repository.restoreGate = restoring
         text("Undo").performClick()
         text("Restoring transaction…").assertIsDisplayed()
+        newButton.assertIsNotEnabled()
         ui.onNodeWithContentDescription("Dismiss undo").assertIsNotEnabled()
         ui.runOnIdle { restoring.complete(Unit) }
         text("Weekly shopping").assertIsDisplayed()
         text("Undo").assertDoesNotExist()
+        newButton.assertIsEnabled()
         assertEquals(1, repository.deletes)
         assertEquals(1, repository.restores)
         assertEquals(3, repository.loads.size)

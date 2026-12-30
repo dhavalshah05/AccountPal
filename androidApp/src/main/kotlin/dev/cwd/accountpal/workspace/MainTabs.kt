@@ -53,7 +53,7 @@ internal fun MainTabs(
         topBar = { WorkspaceHeader(user, model::openProfile) },
         bottomBar = {
             Column {
-                SnackbarHost(messages)
+                if (selected != MainTab.TRANSACTIONS) SnackbarHost(messages)
                 TabBar(selected, model::selectTab)
             }
         },

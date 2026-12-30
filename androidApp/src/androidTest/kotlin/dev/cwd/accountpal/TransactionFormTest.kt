@@ -59,6 +59,12 @@ class TransactionFormTest {
     private fun tap(label: String) = text(label).performScrollTo().performClick()
     private fun type(label: String, value: String) = text(label).performScrollTo().performTextReplacement(value)
 
+    private fun saveWithKeyboardOpen(action: String) {
+        tap(action)
+        val message = text("Transaction saved")
+        ui.waitUntil(timeoutMillis = 3000) { message.isDisplayed() }
+    }
+
     private fun newTransaction() {
         text("+ New").performClick()
         text("New transaction").assertIsDisplayed()
@@ -149,8 +155,7 @@ class TransactionFormTest {
         tap("Debit account")
         text("Groceries").performClick()
         type("Description (optional)", "Dinner")
-        tap("Save transaction")
-        text("Transaction saved").assertIsDisplayed()
+        saveWithKeyboardOpen("Save transaction")
         text("Dinner").assertIsDisplayed()
         assertEquals(listOf(TransactionInput(date, 12505, "bank", "food", "Dinner")), transactions.created)
         assertEquals(2, transactions.loads.size)
@@ -346,6 +351,7 @@ class TransactionFormTest {
         text("Apply dates").performClick()
         ui.waitForIdle()
         val range = transactions.loads.last()
+        val buttonBounds = text("+ New").fetchSemanticsNode().boundsInRoot
         newTransaction()
         type("Amount", "22")
         tap("Credit account")
@@ -353,7 +359,9 @@ class TransactionFormTest {
         tap("Debit account")
         text("Groceries").performClick()
         tap("Save transaction")
-        text("Transaction saved. It is outside the selected date range.").assertIsDisplayed()
+        val message = text("Transaction saved. It is outside the selected date range.").assertIsDisplayed()
+        assertTrue(message.fetchSemanticsNode().boundsInRoot.bottom <= buttonBounds.top)
+        assertEquals(buttonBounds, text("+ New").fetchSemanticsNode().boundsInRoot)
         text(range.label()).assertIsDisplayed()
         text("₹22.00").assertDoesNotExist()
         assertEquals(3, transactions.loads.size)
@@ -384,8 +392,7 @@ class TransactionFormTest {
         val description = text("Description (optional)")
         description.performScrollTo().performClick()
         description.performTextInput(" list")
-        tap("Save changes")
-        text("Transaction saved").assertIsDisplayed()
+        saveWithKeyboardOpen("Save changes")
         assertTrue(transactions.updated.single().second.description.contains("list"))
     }
 }

@@ -2,7 +2,6 @@ package dev.cwd.accountpal.ui.transactions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,24 +9,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionGroup
@@ -37,28 +31,22 @@ import dev.cwd.accountpal.ui.components.DateHeader
 import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.RefreshBox
 import dev.cwd.accountpal.ui.components.transactionCount
-import dev.cwd.accountpal.ui.formatting.label
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransactionList(
     state: TransactionsScreenState,
-    onFilter: () -> Unit,
+    listState: LazyListState,
     onClear: () -> Unit,
     onRefresh: () -> Unit,
-    onCreate: () -> Unit,
     onEdit: (Transaction) -> Unit,
     onDelete: (Transaction) -> Unit,
 ) {
     val loaded = state.content as? TransactionsContent.Loaded
     RefreshBox(isRefreshing = loaded?.isRefreshing == true, onRefresh = onRefresh) {
-        key(state.dateRange) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                item(key = "filter") {
-                    ListHeader(state.dateRange.label(), loaded?.count, onFilter, state.deletion == TransactionDeletionState.Idle, onCreate)
-                }
-                transactionContent(state, onClear, onRefresh, onEdit, onDelete)
-            }
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+            item(key = "header") { ListHeader(loaded?.count) }
+            transactionContent(state, onClear, onRefresh, onEdit, onDelete)
         }
     }
 }
@@ -100,35 +88,11 @@ private fun LazyListScope.dateGroup(
 }
 
 @Composable
-private fun ListHeader(range: String, count: Int?, onFilter: () -> Unit, enabled: Boolean, onCreate: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Transactions", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-            Button(onClick = onCreate, enabled = enabled, shape = MaterialTheme.shapes.medium) {
-                Text("+ New")
-            }
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilledTonalButton(
-                onClick = onFilter,
-                shape = MaterialTheme.shapes.medium,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(18.dp))
-                Text(range, Modifier.padding(start = 8.dp))
-            }
-            if (count != null) {
-                Text(transactionCount(count), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
+private fun ListHeader(count: Int?) {
+    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Transactions", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        if (count != null) {
+            Text(transactionCount(count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
