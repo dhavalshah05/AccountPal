@@ -61,6 +61,9 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("production")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", googleClientId("productionGoogleWebClientId"))
             buildConfigField("String", "API_BASE_URL", "\"https://accountpal.tail5a5ebd.ts.net/api/mobile/\"")
         }
