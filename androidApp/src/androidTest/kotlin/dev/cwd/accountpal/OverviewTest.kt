@@ -167,6 +167,24 @@ class OverviewTest {
     }
 
     @Test
+    fun breakdownShowsKnownSummaryDuringSlideAndRevealsRowsAfterwards() {
+        overview()
+        ui.withPausedClock {
+            tap("Income")
+            ui.mainClock.advanceTimeBy(112)
+            text("Income received minus reversals").assertIsDisplayed()
+            ui.runOnIdle { assertEquals(1, accounts.loads) }
+            text("Income by account").assertDoesNotExist()
+            text("Salary").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Loading breakdown").assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(320)
+            text("Income by account").assertIsDisplayed()
+            text("Salary").assertIsDisplayed()
+            assertEquals(1, accounts.loads)
+        }
+    }
+
+    @Test
     fun incomeAndExpensesExplainBothSidesAndOpenPeriodLedgers() {
         overview()
         tap("Income")
@@ -248,7 +266,11 @@ class OverviewTest {
     fun mismatchHidesRowsAndReturnsForExactlyOneFreshSummary() {
         transactions.rows = emptyList()
         overview()
-        tap("Expenses")
+        ui.withPausedClock {
+            tap("Expenses")
+            ui.mainClock.advanceTimeBy(112)
+            text("Refresh Overview").assertDoesNotExist()
+        }
         text("These accounts no longer match the Overview total.").assertIsDisplayed()
         text("Food").assertDoesNotExist()
         reports.summary = empty
@@ -313,10 +335,17 @@ class OverviewTest {
         accounts.loadGate = gate
         accounts.offline = true
         overview()
-        tap("Income")
+        val placeholder = ui.onNodeWithContentDescription("Loading breakdown")
+        ui.withPausedClock {
+            tap("Income")
+            ui.mainClock.advanceTimeBy(272)
+            placeholder.assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(128)
+            placeholder.assertIsDisplayed()
+        }
         text("₹1,000.00").assertIsDisplayed()
-        ui.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         ui.runOnIdle { gate.complete(Unit) }
+        placeholder.assertDoesNotExist()
         text(offline).assertIsDisplayed()
         accounts.offline = false
         transactions.offline = true

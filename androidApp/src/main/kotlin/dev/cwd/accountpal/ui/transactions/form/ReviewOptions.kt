@@ -28,6 +28,7 @@ internal fun ReviewHeader(review: ExpenseReview) {
 internal fun ReviewOptions(
     review: ExpenseReview,
     state: TransactionFormScreenState,
+    accountsReady: Boolean,
     enabled: Boolean,
     remember: (Boolean) -> Unit,
     confirm: (Boolean) -> Unit,
@@ -37,8 +38,8 @@ internal fun ReviewOptions(
         Column {
             ReviewSwitch("Remember choices", review.remember, enabled, remember)
             if (review.remember) {
-                draft.source?.let { MappingPreview(it, state.selectedCreditAccount?.name) }
-                draft.merchant?.let { MappingPreview(it, state.selectedDebitAccount?.name) }
+                draft.source?.let { MappingPreview(it, state.selectedCreditAccount?.name, accountsReady) }
+                draft.merchant?.let { MappingPreview(it, state.selectedDebitAccount?.name, accountsReady) }
             }
         }
     }
@@ -52,8 +53,9 @@ internal fun ReviewOptions(
 }
 
 @Composable
-private fun MappingPreview(label: String, name: String?) {
-    Text("$label → ${name ?: "Choose an account"}", style = MaterialTheme.typography.bodyMedium,
+private fun MappingPreview(label: String, name: String?, accountsReady: Boolean) {
+    val account = if (accountsReady) name ?: "Choose an account" else "—"
+    Text("$label → $account", style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

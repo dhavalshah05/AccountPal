@@ -11,11 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.transactions.TransactionError
+import dev.cwd.accountpal.feature.transactions.form.TransactionAccountsState
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormScreenState
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormStatus
+import dev.cwd.accountpal.ui.components.DeferredContent
 import dev.cwd.accountpal.ui.components.FormError
 import dev.cwd.accountpal.ui.components.FormLayout
 import dev.cwd.accountpal.ui.components.formFieldColors
+import dev.cwd.accountpal.ui.components.rememberDeferredContent
 import dev.cwd.accountpal.ui.message
 import kotlinx.datetime.LocalDate
 
@@ -34,6 +37,8 @@ internal fun TransactionFormScreen(
     onConfirmDuplicate: (Boolean) -> Unit,
 ) {
     val enabled = state.status == TransactionFormStatus.EDITING
+    val presentation = rememberDeferredContent(state.accounts == TransactionAccountsState.Loading)
+    val accountsReady = presentation == DeferredContent.VISIBLE && state.accounts is TransactionAccountsState.Loaded
     val focus = LocalFocusManager.current
     val title = when {
         state.review != null -> "Review expense"
@@ -44,7 +49,7 @@ internal fun TransactionFormScreen(
         state.review?.let { ReviewHeader(it) }
         AmountField(state.data.amount, enabled, state.errors.amount != null, onAmount)
         TransactionDateField(state.data.date, enabled, state.errors.dateRequired, onDate)
-        AccountFields(state, enabled, onCredit, onDebit, onRetryAccounts)
+        AccountFields(state, presentation, enabled, onCredit, onDebit, onRetryAccounts)
         OutlinedTextField(
             value = state.data.description,
             onValueChange = onDescription,
@@ -55,7 +60,7 @@ internal fun TransactionFormScreen(
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
         )
-        state.review?.let { ReviewOptions(it, state, enabled, onRemember, onConfirmDuplicate) }
+        state.review?.let { ReviewOptions(it, state, accountsReady, enabled, onRemember, onConfirmDuplicate) }
         state.submissionError?.let { FormError(it.message()) }
         state.errors.transaction?.let { FormError(it.formMessage()) }
         Button(
@@ -63,7 +68,7 @@ internal fun TransactionFormScreen(
                 focus.clearFocus()
                 onSave()
             },
-            enabled = state.canSave,
+            enabled = accountsReady && state.canSave,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             shape = MaterialTheme.shapes.medium,
         ) {

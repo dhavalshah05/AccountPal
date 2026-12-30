@@ -37,6 +37,7 @@ internal fun SelectionField(
     icon: Int,
     enabled: Boolean,
     error: String?,
+    valueModifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -58,7 +59,7 @@ internal fun SelectionField(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Text(value, style = MaterialTheme.typography.titleMedium)
+                    Text(value, modifier = valueModifier, style = MaterialTheme.typography.titleMedium)
                 }
                 Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.primary)
             }

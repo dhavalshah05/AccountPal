@@ -1,14 +1,10 @@
 package dev.cwd.accountpal.ui.reports
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -19,10 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.common.DateRange
@@ -81,28 +74,6 @@ private fun AccountStatus(enabled: Boolean?, modifier: Modifier) {
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelMedium,
         )
-    }
-}
-
-@Composable
-internal fun LedgerPlaceholder(fullHistory: Boolean) {
-    val bar = Modifier.height(14.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
-    Surface(
-        modifier = Modifier.fillMaxWidth().semantics {
-            contentDescription = "Loading account ledger"
-            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-        },
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            repeat(if (fullHistory) 3 else 4) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Spacer(bar.fillMaxWidth(0.35f))
-                    Spacer(bar.fillMaxWidth(0.3f))
-                }
-            }
-        }
     }
 }
 

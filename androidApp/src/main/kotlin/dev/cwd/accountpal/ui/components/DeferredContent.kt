@@ -1,11 +1,17 @@
 package dev.cwd.accountpal.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import kotlinx.coroutines.delay
@@ -28,4 +34,12 @@ internal fun rememberDeferredContent(loading: Boolean): DeferredContent {
         }
     }
     return content
+}
+
+@Composable
+internal fun DeferredContent.revealModifier(): Modifier {
+    val opacity = animateFloatAsState(if (this == DeferredContent.VISIBLE) 1f else 0f, tween(120), label = "Detail content reveal")
+    val fullyVisible by remember { derivedStateOf { opacity.value == 1f } }
+    if (fullyVisible) return Modifier
+    return Modifier.graphicsLayer { alpha = opacity.value }
 }

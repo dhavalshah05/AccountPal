@@ -1,6 +1,7 @@
 package dev.cwd.accountpal.ui.reports
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,11 +21,12 @@ import dev.cwd.accountpal.ui.formatting.formatMoney
 internal fun LazyListScope.breakdownSection(
     section: BreakdownSection,
     metric: FinancialMetric,
+    reveal: Modifier,
     onOpenLedger: (String) -> Unit,
 ) {
     item("section-${section.accountType}") {
         FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp)
+            modifier = reveal.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp)
                 .semantics(mergeDescendants = true) { heading() },
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -36,15 +38,19 @@ internal fun LazyListScope.breakdownSection(
         }
     }
     if (section.accounts.isEmpty()) {
-        item { ReportEmpty(if (metric.isActivity) "No entries in this period." else "No accounts in this group.") }
+        item {
+            Box(reveal) { ReportEmpty(if (metric.isActivity) "No entries in this period." else "No accounts in this group.") }
+        }
     }
     items(section.accounts, key = { "account-${it.account.id}" }) { row ->
-        ReportAccountRow(
-            name = row.account.name,
-            amount = row.amount,
-            calculation = row.activity?.calculation(metric),
-        ) {
-            onOpenLedger(row.account.name)
+        Box(reveal) {
+            ReportAccountRow(
+                name = row.account.name,
+                amount = row.amount,
+                calculation = row.activity?.calculation(metric),
+            ) {
+                onOpenLedger(row.account.name)
+            }
         }
     }
 }

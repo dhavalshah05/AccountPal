@@ -20,6 +20,8 @@ Features receive repositories through their contracts. They do not depend on con
 
 Android uses Jetpack Compose, web uses React with TypeScript, and iOS uses SwiftUI. Screen state and ViewModels live in shared Kotlin. React components live in the web project and consume the shared Kotlin code through Kotlin/JS.
 
+Shared ViewModels decide when to fetch data and expose loading, content, errors and action outcomes. Each platform decides when to reveal that state and how to animate transitions and provide interaction feedback. Keep navigation timing and haptic effects out of shared ViewModels.
+
 Shared screen ViewModels extend AndroidX `ViewModel` and run their work in `viewModelScope`. Each platform owns the ViewModel lifetime. Clear the owning `ViewModelStore` when the screen is discarded so pending work and repository subscriptions stop.
 
 ## Android application
@@ -40,7 +42,33 @@ Keep Compose screens in feature packages within `:androidApp`. The app also owns
 - Overview retains the shared `OverviewViewModel` on the tab root. It shares the report period with Balances and refreshes after account and transaction changes. Display signed report amounts with exact paisa throughout Overview and its breakdowns. Savings is informational. The other five totals open Metric Breakdown.
 - Metric Breakdown is one full-screen destination for Income, Expenses, Assets, Liabilities and Net worth. Capture the selected metric, summary and range when opening it. Its entry owns a shared `MetricBreakdownViewModel`. Keep calculations in KMP and use the state's `ledgerRange` for account rows. If the figures disagree, hide the rows and offer **Refresh Overview**. This returns to Overview and requests one refresh. Ordinary Back preserves the loaded report.
 - Account Ledger is one full-screen destination with an entry-scoped `AccountLedgerViewModel`. Balances, Overview expense rows and Income or Expenses breakdowns use the selected period for totals and history. Assets, Liabilities and Net worth breakdowns include all history through the closing date. Back returns to the screen that opened the ledger. Accounts always shows full history and remembers a separate totals filter across accounts until the signed-in workspace ends. The Edit button still opens the account form.
-- Profile uses the existing authentication ViewModel for confirmed sign-out and stores the appearance preference on the device.
+- Profile uses the existing authentication ViewModel for confirmed sign-out and stores appearance and haptic preferences on the device.
+
+### Navigation animations
+
+Define full-screen transitions in [NavigationTransitions](androidApp/src/main/kotlin/dev/cwd/accountpal/navigation/NavigationTransitions.kt) and apply them once in the workspace’s `NavDisplay`. Switching main tabs does not push a screen or play this slide.
+
+- On forward navigation, slide the incoming screen a full width from the end edge over 210 ms. Move the underlying screen 16% of its width to preserve context.
+- Use the same `slideBack()` for ordinary Back and predictive Back so the outgoing screen slides away consistently. The ordinary return takes 180 ms. Predictive Back follows gesture progress. Cancelling restores the current screen and its content.
+
+### Navigation-aware content presentation
+
+Start requests as soon as the destination’s ViewModel is created. Show known information during the slide and reserve space for pending fields. Use [DeferredContent](androidApp/src/main/kotlin/dev/cwd/accountpal/ui/components/DeferredContent.kt) to wait for the Navigation 3 entry to reach `RESUMED` before revealing new results or errors. Never time a request or reveal with a copy of the slide duration.
+
+- Show a loading indicator only if the request is still pending after 300 ms and the entry has resumed. This delay runs alongside navigation. A ready result does not wait for the timer. Fade newly revealed content in over 120 ms.
+- Keep already visible content in place during Back and cancellation. Do not replay the initial reveal on returning to a loaded screen or replace existing rows with placeholders during a refresh.
+- Account Ledger keeps the account name and date controls stable while the status, totals and history load. Metric Breakdown shows the selected total and period immediately. Both use report placeholders for slow requests.
+- New Transaction, Edit Transaction and Review Expense reserve space for both account selectors. Show known form values, including the original account names on Edit. Wait for the account result before enabling selectors, revealing mapping choices or allowing submission.
+- Profile, Create Account and Edit Account have no initial request and render immediately.
+
+### Haptics
+
+Android screens choose feedback for user actions through [AppHaptics](androidApp/src/main/kotlin/dev/cwd/accountpal/ui/haptics/AppHaptics.kt). Use Compose’s platform haptic feedback for selection changes, toggles, confirmation, rejection and the pull-to-refresh threshold.
+
+- Use [actionFeedback](androidApp/src/main/kotlin/dev/cwd/accountpal/ui/haptics/ActionFeedback.kt) to observe a user-initiated attempt and give feedback once for its outcome. Confirm a save only after it succeeds. Keep reselection, cancellation, restored state and background refreshes silent.
+- **Profile → Haptic feedback** defaults to on. [HapticPreferences](androidApp/src/main/kotlin/dev/cwd/accountpal/ui/haptics/HapticPreferences.kt) stores the choice locally in the `haptics` preferences under `enabled`. Apply changes immediately and only emit feedback while the app is resumed.
+
+### Android appearance and builds
 
 Use the [React styles](webApp/src/styles.css) and [wallet logo](webApp/public/logo.svg) as the visual reference for both Android builds. Android bundles DM Sans from the web app’s Fontsource package for offline use. Light mode uses the web palette. Dark mode adapts its violet accents and neutral surfaces.
 

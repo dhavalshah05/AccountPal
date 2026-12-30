@@ -68,16 +68,6 @@ class ReportsTest {
         ui.waitForIdle()
     }
 
-    private fun withPausedClock(block: () -> Unit) {
-        ui.waitForIdle()
-        ui.mainClock.autoAdvance = false
-        try {
-            block()
-        } finally {
-            ui.mainClock.autoAdvance = true
-        }
-    }
-
     private fun balances() {
         show()
         assertTrue(reports.dates.isEmpty())
@@ -189,7 +179,7 @@ class ReportsTest {
     fun fastLedgerStartsLoadingDuringNavigationButRevealsOnlyAfterTheSlide() {
         show()
         tab("Accounts").performClick()
-        withPausedClock {
+        ui.withPausedClock {
             tap("Card")
             ui.mainClock.advanceTimeBy(112)
             text("Account ledger").assertIsDisplayed()
@@ -215,7 +205,7 @@ class ReportsTest {
         val gate = CompletableDeferred<Unit>()
         reports.gate = gate
         val placeholder = ui.onNodeWithContentDescription("Loading account ledger")
-        withPausedClock {
+        ui.withPausedClock {
             tap("Bank")
             ui.mainClock.advanceTimeBy(272)
             text("Account ledger").assertIsDisplayed()
@@ -235,7 +225,7 @@ class ReportsTest {
     fun backDuringOpeningSlideSkipsLedgerReveal() {
         show()
         tab("Accounts").performClick()
-        withPausedClock {
+        ui.withPausedClock {
             tap("Card")
             ui.mainClock.advanceTimeBy(112)
             text("Account ledger").assertIsDisplayed()
@@ -256,7 +246,7 @@ class ReportsTest {
         reports.gate = gate
         tap("Card")
         text("Account ledger").assertIsDisplayed()
-        withPausedClock {
+        ui.withPausedClock {
             back()
             ui.mainClock.advanceTimeBy(64)
             ui.runOnUiThread { gate.complete(Unit) }
@@ -392,7 +382,7 @@ class ReportsTest {
         reports.entries = emptyList()
         balances()
         val unavailable = ui.onNodeWithText("This account is unavailable", substring = true)
-        withPausedClock {
+        ui.withPausedClock {
             tap("Bank")
             ui.mainClock.advanceTimeBy(112)
             text("Account ledger").assertIsDisplayed()

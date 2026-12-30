@@ -45,6 +45,28 @@ class InboxTest {
     private fun text(label: String) = ui.onNodeWithText(label)
 
     @Test
+    fun reviewShowsDraftBeforeRevealingAccountMappings() {
+        inbox.contents = InboxContents(listOf(draft.copy(possibleDuplicate = false)), emptyList())
+        show()
+        text("Inbox").performClick()
+        ui.withPausedClock {
+            text("Review").performClick()
+            ui.mainClock.advanceTimeBy(112)
+            text("125.50").assertIsDisplayed()
+            text("1 Dec 2026").assertIsDisplayed()
+            text("Credit account").assertIsNotEnabled()
+            text("Card → Bank").assertDoesNotExist()
+            text("Cafe → Food").assertDoesNotExist()
+            text("Approve expense").assertIsNotEnabled()
+            ui.mainClock.advanceTimeBy(320)
+            text("Credit account").assertIsEnabled()
+            text("Card → Bank").assertExists()
+            text("Cafe → Food").assertExists()
+            text("Approve expense").assertIsEnabled()
+        }
+    }
+
+    @Test
     fun reviewRequiresConfirmationAndReturnsToPending() {
         inbox.contents = InboxContents(listOf(draft), emptyList())
         show()

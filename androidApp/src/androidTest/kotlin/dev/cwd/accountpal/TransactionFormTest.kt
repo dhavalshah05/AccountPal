@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -73,6 +74,63 @@ class TransactionFormTest {
         ui.waitForIdle()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.waitForIdle()
+    }
+
+    @Test
+    fun newTransactionKeepsFieldsStillUntilAccountsCanBeSelected() {
+        show()
+        ui.withPausedClock {
+            text("+ New").performClick()
+            ui.mainClock.advanceTimeBy(112)
+            text("Amount").assertIsDisplayed()
+            ui.runOnIdle { assertEquals(1, accounts.loads) }
+            text("Credit account").assertIsNotEnabled()
+            text("Debit account").assertIsNotEnabled()
+            text("Save transaction").assertIsNotEnabled()
+            ui.onNodeWithContentDescription("Loading accounts").assertDoesNotExist()
+            val description = text("Description (optional)")
+            val top = description.fetchSemanticsNode().positionInRoot.y
+            ui.mainClock.advanceTimeBy(320)
+            text("Credit account").assertIsEnabled()
+            text("Debit account").assertIsEnabled()
+            text("Save transaction").assertIsEnabled()
+            assertEquals(top, description.fetchSemanticsNode().positionInRoot.y, 1f)
+            assertEquals(1, accounts.loads)
+        }
+    }
+
+    @Test
+    fun editShowsOriginalNamesUntilTheLatestAccountsCanBeDisplayed() {
+        accounts.rows = listOf(bank.copy(name = "Renamed bank"), food)
+        show()
+        ui.withPausedClock {
+            text("Weekly shopping").performClick()
+            ui.mainClock.advanceTimeBy(112)
+            text("1250.00").assertIsDisplayed()
+            text("HDFC Bank").assertIsDisplayed()
+            text("Groceries").assertIsDisplayed()
+            text("Renamed bank").assertDoesNotExist()
+            text("Credit account").assertIsNotEnabled()
+            ui.mainClock.advanceTimeBy(320)
+            text("Renamed bank").assertIsDisplayed()
+            text("Credit account").assertIsEnabled()
+            text("Save changes").assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun accountErrorWaitsForTheOpeningSlideBeforeOfferingRetry() {
+        accounts.offline = true
+        show()
+        ui.withPausedClock {
+            text("+ New").performClick()
+            ui.mainClock.advanceTimeBy(112)
+            text("Amount").assertIsDisplayed()
+            text(offline).assertDoesNotExist()
+            text("Retry").assertDoesNotExist()
+        }
+        text(offline).assertIsDisplayed()
+        text("Retry").assertIsDisplayed()
     }
 
     @Test
@@ -170,11 +228,18 @@ class TransactionFormTest {
         val loading = CompletableDeferred<Unit>()
         accounts.loadGate = loading
         show()
-        newTransaction()
-        text("Loading accounts…").assertIsDisplayed()
+        val progress = ui.onNodeWithContentDescription("Loading accounts")
+        ui.withPausedClock {
+            text("+ New").performClick()
+            ui.mainClock.advanceTimeBy(272)
+            progress.assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(128)
+            progress.assertIsDisplayed()
+        }
         text("Save transaction").assertIsNotEnabled()
         type("Amount", "18.50")
         ui.runOnIdle { loading.complete(Unit) }
+        progress.assertDoesNotExist()
         text(offline).assertIsDisplayed()
         text("Save transaction").assertIsNotEnabled()
         accounts.offline = false

@@ -1,5 +1,6 @@
 package dev.cwd.accountpal.ui.reports
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +28,11 @@ import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownContent
 import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownScreenState
 import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownViewModel
+import dev.cwd.accountpal.ui.components.DeferredContent
 import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.ScreenHeader
+import dev.cwd.accountpal.ui.components.rememberDeferredContent
+import dev.cwd.accountpal.ui.components.revealModifier
 import dev.cwd.accountpal.ui.formatting.label
 
 @Composable
@@ -63,6 +67,8 @@ private fun MetricBreakdownScreen(
     onRefreshOverview: () -> Unit,
     onOpenLedger: (String) -> Unit,
 ) {
+    val presentation = rememberDeferredContent(state.content == MetricBreakdownContent.Loading)
+    val reveal = presentation.revealModifier()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             ScreenHeader(state.metric.label(), enabled = true, onBack = onBack)
@@ -71,12 +77,20 @@ private fun MetricBreakdownScreen(
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
                 item("total") { BreakdownTotal(state, equation) }
+                if (presentation == DeferredContent.PLACEHOLDER) {
+                    item("placeholder") { ReportPlaceholder("Loading breakdown", rows = 3) }
+                }
+                if (presentation != DeferredContent.VISIBLE) return@LazyColumn
                 when (val content = state.content) {
-                    MetricBreakdownContent.Loading -> item { ReportLoading() }
-                    is MetricBreakdownContent.Error -> item { ErrorBanner(content.error.message(), onRetry = onRetry) }
-                    MetricBreakdownContent.SummaryMismatch -> item { SummaryMismatch(onRefreshOverview) }
+                    MetricBreakdownContent.Loading -> Unit
+                    is MetricBreakdownContent.Error -> item("error") {
+                        Box(reveal) { ErrorBanner(content.error.message(), onRetry = onRetry) }
+                    }
+                    MetricBreakdownContent.SummaryMismatch -> item("mismatch") {
+                        Box(reveal) { SummaryMismatch(onRefreshOverview) }
+                    }
                     is MetricBreakdownContent.Loaded -> content.breakdown.sections.forEach { section ->
-                        breakdownSection(section, state.metric, onOpenLedger)
+                        breakdownSection(section, state.metric, reveal, onOpenLedger)
                     }
                 }
             }
