@@ -86,7 +86,7 @@ Use the existing Android appearance preference (`appearance` file, `theme` key).
 
 | Build | Application ID | Signing | API base |
 | --- | --- | --- | --- |
-| AccountPal Dev (debug) | `dev.cwd.accountpal.rn` | Existing Android debug key | `https://localhost:8443/api/mobile/` |
+| AccountPal Dev (debug) | `dev.cwd.accountpal.rn` | Existing Android debug key | `http://localhost:8080/api/mobile/` |
 | AccountPal (release) | `dev.cwd.accountpal` | Existing production key | `https://accountpal.tail5a5ebd.ts.net/api/mobile/` |
 
 Build with JDK 21 and Android SDK 37 from the KMP project root.
@@ -96,7 +96,7 @@ Build with JDK 21 and Android SDK 37 from the KMP project root.
 ./gradlew :androidApp:assembleRelease -PaccountPalSigningDir=../..
 ```
 
-The signing directory is relative to the project root or absolute. It holds `accountpal-production.p12` and `accountpal-production-password.txt` outside Git. Omitting the property produces an unsigned release. Keep local development certificates out of Release.
+The signing directory is relative to the project root or absolute. It holds `accountpal-production.p12` and `accountpal-production-password.txt` outside Git. Omitting the property produces an unsigned release.
 
 The APKs share IDs and signing keys with the React Native apps and can replace them. Resume the original owner’s pending shares after fresh sign-in. Preserve existing learning data without running learning.
 
@@ -123,8 +123,8 @@ Android stores the session cookie and rotating credential as one encrypted entry
 
 Configure `googleWebClientId` and `productionGoogleWebClientId` as separate Gradle properties or in the ignored `kmp/local.properties`. Each value is the corresponding Spring Google **web client ID**. Register the matching Android package and signing SHA-1 in each Google project. Keep OAuth client secrets on the server.
 
-1. From the KMP root, run `androidApp/scripts/dev-backend.sh`. It builds the sibling `server` project, reads the development `../server/.env` and starts HTTPS on loopback port 8443. It copies the public localhost certificate into ignored debug resources. Rebuild Debug after generating or changing it. Only Debug trusts this certificate for localhost.
-2. Run `./gradlew :androidApp:assembleDebug`. Connect the test device over USB and run `adb reverse tcp:8443 tcp:8443` after each reconnect. Install the debug APK on the intended test device.
+1. From the KMP root, run `androidApp/scripts/dev-backend.sh`. It builds the sibling `server` project, reads the development `../server/.env` and starts HTTP on `127.0.0.1:8080`. Only the [debug network policy](../kmp/androidApp/src/debug/res/xml/dev_network_security.xml) allows HTTP for the exact hostname `localhost`. The release app uses HTTPS.
+2. In another terminal, connect the test device over USB and run `adb reverse tcp:8080 tcp:8080` after each reconnect. Run `./gradlew :androidApp:installDebug` from the KMP root. If the [web development backend](#web-authentication) is already running, skip step 1 and use `adb reverse tcp:8080 tcp:18082` to share it while Vite uses port 8080 on the Mac.
 3. Sign in, force-stop and reopen to check restoration, then sign out and reopen to check cleanup. Use a test installation. The native app replaces AccountPal Dev and requires a fresh login.
 
 For automated verification on an isolated emulator, run `:implementation:connectedAndroidDeviceTest` for Keystore checks. Run `:androidApp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.liveDevelopment=true` with the local server and port forwarding active for an opt-in rejection test using an invalid Google token.

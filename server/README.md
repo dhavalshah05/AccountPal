@@ -33,7 +33,7 @@ Use the development Supabase database and Google OAuth client on your computer. 
    ACCOUNTPAL_GOOGLE_CLIENT_SECRET=your-google-web-client-secret
    ```
 
-`ACCOUNTPAL_PORT` sets Docker's published port and defaults to `8080`. Spring Boot reads the database and Google credentials from `.env` during local development. Docker passes them to the container at startup. Keep the development `.env` in `server/` and the production `.env` in the deployment directory. Git and the Docker build context exclude it. [Spring Boot configuration](src/main/resources/application.properties) · [Git ignore rules](.gitignore) · [Docker build exclusions](.dockerignore)
+`ACCOUNTPAL_PORT` sets Docker's published port and defaults to `8080`. Spring Boot reads the database and Google credentials from `.env` during local development. Docker passes them to the container at startup. Keep the development `.env` in `server/` and the production `.env` in the deployment directory. [Git ignores the file](.gitignore) and the [release script](../scripts/release-server.sh) packages only the example settings. See [Spring Boot configuration](src/main/resources/application.properties).
 
 Flyway applies pending migrations to the `accountpal` schema at startup. The database named in your `.env` is where the app reads and writes accounts and transactions. [Migrations](src/main/resources/db/migration)
 
@@ -74,6 +74,28 @@ java -version
 ```
 
 Check [the session endpoint](http://localhost:8080/api/mobile/csrf) for a JSON response. The server runs without a bundled frontend. Press `Ctrl+C` in the terminal to stop the app. To use another local development port on macOS or Linux, run `SERVER_PORT=9090 ./gradlew bootRun`. [Spring Boot environment variables](https://docs.spring.io/spring-boot/reference/features/external-config.html)
+
+### Run the development API for Android
+
+Use the KMP app in `kmp/androidApp`. Configure the development database and Google credentials above. Set `googleWebClientId` in the private `kmp/local.properties` and register the debug package `dev.cwd.accountpal.rn` and its signing SHA-1 in the same Google project. See [Development login](../docs/architecture_and_design_decisions.MD#development-login).
+
+From the **monorepo root**, run the following command instead of `bootRun`. It binds Spring to `127.0.0.1:8080` and disables Inbox imports by default.
+
+```sh
+./kmp/androidApp/scripts/dev-backend.sh
+```
+
+Connect the test device over USB. In a second terminal at the monorepo root, verify the API, forward the device port and install the debug app.
+
+```sh
+curl -fsS http://127.0.0.1:8080/api/mobile/csrf
+adb reverse tcp:8080 tcp:8080
+(cd kmp && ./gradlew :androidApp:installDebug)
+```
+
+Repeat the forwarding command after reconnecting the device. Open AccountPal Dev, sign in and confirm that your session survives reopening the app. The [debug network policy](../kmp/androidApp/src/debug/res/xml/dev_network_security.xml) permits HTTP only for `localhost`. No certificate setup is required. The [release client](../kmp/androidApp/build.gradle.kts) continues to use HTTPS.
+
+**Running the web app at the same time** — Vite uses port 8080 on the Mac. Start the [web development stack](../docs/architecture_and_design_decisions.MD#web-authentication) and use `adb reverse tcp:8080 tcp:18082` to reach its Spring backend directly. Skip the Android backend command in this case.
 
 ### Run from IntelliJ IDEA
 
@@ -123,7 +145,7 @@ Publish from a clean `main` checkout after pushing your source changes. The scri
 
 The build installs locked frontend dependencies, builds React, runs Playwright and Kotlin/JS tests and passes the production `dist` directory to [Gradle](build.gradle.kts). Both revision fields in the JAR manifest record the monorepo commit. [Server release tests](src/test/kotlin/dev/cwd/accountpal/PackagedWebTests.kt) exercise the bundled app with temporary PostgreSQL and a local OAuth stub.
 
-The ZIP and checksum are written under `build/packages/`. The script extracts the ZIP, compares its JAR with the tested build and validates Compose using the example environment. The ZIP contains only these files.
+The ZIP and checksum are written under `build/packages/`. The script builds a fresh `build/release/accountpal.jar` and places it at `deploy/accountpal.jar` inside the ZIP. [Compose](compose.yaml) mounts that JAR into a Java runtime image. To run the packaged app, use the extracted ZIP with its own `.env`. The script verifies the JAR and Compose configuration before publishing. The ZIP contains only these files.
 
 ```text
 compose.yaml
@@ -290,56 +312,3 @@ tail -n 50 deployment.log
 docker compose --env-file /dev/null -p accountpal ps
 docker compose --env-file /dev/null -p accountpal logs --tail 100 accountpal
 ```
-
-### Android builds
-
-| Build | App name | Android application ID | API |
-| --- | --- | --- | --- |
-| Trial and debug | AccountPal Dev | `dev.cwd.accountpal.rn` | `https://localhost:8443/api/mobile` |
-| Release | AccountPal | `dev.cwd.accountpal` | `https://accountpal.tail5a5ebd.ts.net/api/mobile` |
-
-The trial updates the existing development installation. Dev has a blue icon with an orange corner. The two application IDs keep sessions and offline queues separate. Only the trial build packages the development certificate. Both apps import expenses through Android sharing without requesting SMS access.
-
-For release, set `ORG_GRADLE_PROJECT_productionGoogleWebClientId` to the production **web** OAuth client ID. From `mobile-rn/android`, run `./gradlew :app:assembleRelease` with Java 21. Without this property the unsigned APK can be inspected but Google sign-in is disabled. The production build never uses the development Google client ID. Before distribution, sign the release with your permanent signing key and register the package and certificate SHA-1 as an Android OAuth client in the same Google project. The server must also have the mobile endpoints and [V7](src/main/resources/db/migration/V7__persistent_mobile_login.sql).
-
-### Mobile sign-in
-
-Sign in with Google once after upgrading. The mobile backend returns a session cookie and a separate random credential for this installation. Android encrypts both with a Keystore key. The server stores the credential hash, Google subject and email in the environment's database. When the Spring session expires, the app or SMS worker can exchange the credential once for a new session and a rotated credential. Each exchange starts a new 90-day window. Signing out revokes that installation's renewal and clears the local login. Browser login is unchanged.
-
-### Test the React Native Android app
-
-The separate **AccountPal Dev** app uses React Native 0.88, Fabric, Hermes and a code-generated Android TurboModule. Spring manages login sessions and provides the mobile ledger API. The installable trial APK includes its JavaScript bundle, so the phone only needs the connection to the HTTPS development backend.
-
-1. Register the Android package `dev.cwd.accountpal.rn` with the development Google OAuth project and the SHA-1 of your Android debug signing key. The build reads the web client ID from the development `.env`.
-2. From `mobile-rn`, run `npm ci`. From the `server/` directory, start `scripts/react-native-trial server` with Java 21 and leave it running.
-3. Run `scripts/react-native-trial build` with Java 21, then `scripts/react-native-trial install` with your Android phone connected over ADB. The default APK targets arm64. Set `ANDROID_ABI=x86_64` for an x86_64 emulator or `ANDROID_SERIAL` to choose between connected devices.
-4. Open **AccountPal Dev** and sign in. Overview shows closing balances, Entries handles transfers and undo, and Accounts opens ledgers and account settings. The app uses the development database configured in `server/.env`.
-
-Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` to check the React Native client.
-
-### Review SMS expenses locally
-
-Use the development Supabase project in `.env`. The trial server runs Flyway (including [V5](src/main/resources/db/migration/V5__sms_imports.sql) and [V6](src/main/resources/db/migration/V6__distinguish_live_sms_receipts.sql)), enables SMS processing, and serves the API on loopback over HTTP on port 8080 and HTTPS on port 8443.
-
-1. Set `ACCOUNTPAL_AI_API_KEY` in the ignored `.env` to a client key for the home AI proxy. Set `ACCOUNTPAL_SMS_KEY` once to the output of `openssl rand -hex 32`. Keep this encryption key stable while messages are queued. The optional model and endpoint settings are in [.env.example](.env.example).
-2. Start, build and install the trial as above. Sign in on the phone. After reconnecting a phone, run `adb reverse tcp:8443 tcp:8443` again.
-3. In Messages, select a single expense alert and share it as **plain text** to **AccountPal Dev**. For a synthetic test, use “INR 125.50 spent at Cafe using Example Bank card XX1234 Ref 123456789012”. Choosing the app immediately queues the full text without an import prompt or content checks. Share only messages you intend to send to the backend.
-4. Review the suggested date, amount, credit account (payment source) and debit account (expense) in the Android Inbox. Approve once or ignore. Leave **Remember choices** selected to reuse the payment source and merchant mappings. Change or forget mappings in the app. Sharing the same SMS again should produce no new transaction.
-
-The app encrypts shared text in the signed-in account’s offline queue. WorkManager retries connection failures. After a session expires, sign in with the original Google account to resume. The backend accepts shared text without content checks, including messages containing OTPs. Only share expenses. It checks for duplicates by payment reference or normalized text. AI suggests fields for review. If it cannot extract the amount, enter it during review. An identical manual share cannot distinguish two payments without distinct references or message text. A server rejection clears that share from the upload queue and leaves a notice in Inbox.
-
-The backend redacts common identifiers and balances and encrypts the queued text. It removes the payload after extraction or dismissal. The home proxy receives the redacted message over LAN HTTP and can log or forward it upstream. Redaction is best effort. Use synthetic data if that exposure is unacceptable.
-
-### On-device expense learning
-
-Open **Inbox → AI learning** in the React Native app. Learning starts automatically for future manual shares on this device. AccountPal queues the original text for upload first. A separate local task scores each share before recording it as an expense example. This task runs in the app process. If Android stops the process before it finishes, that observation can be missed. Upload retries never teach the model a second time.
-
-- **Progress** shows the latest score and how often new expense formats were recognized on first sight. Scores describe model predictions. They never determine whether a message is sent. Practice with **Test SMS** to score text locally without adding it to the training set or upload queue.
-- **Review** shows the first prediction for each masked format. Select **All** to review every format. A label correction applies to the whole format. Two different alerts can have the same masked text. Ignoring or approving a draft has no effect on training.
-- **Train now** runs early when changes are pending. Otherwise the model retrains after 10 distinct new or corrected formats. Repeated shares of a format increase the share count without overweighting it. Training uses logistic regression with character sequences of length 3–5 and adjacent word pairs. Each run fits the current labels and starter examples from scratch so corrections replace earlier labels.
-- **History** shows the last 30 runs. A candidate replaces the active model only if the validation set includes both classes and the candidate has no more total mistakes or OTP false alarms. The separate synthetic test set on Progress is excluded from model selection. Formats matching training data are excluded from evaluation. These small synthetic sets cannot establish real-world precision or safety.
-- **Pause** stops recording new examples without changing expense imports. **Reset learning** erases this account’s local training data, corrections and learned weights, restores the starter model and preserves the pause setting.
-
-The learning store uses the Android Keystore encryption already used for the upload queue. It retains masked formats, labels, scores, counts, timestamps, training history and model weights per account. Only a fixed vocabulary and placeholders survive masking. This store is separate from the original message in the upload queue. No SMS permissions, background inbox scanning or model uploads are required.
-
-Run `./gradlew :app:testDebugUnitTest` from `mobile-rn/android` to test learning on synthetic inputs. Run `npm test -- --runInBand` and `npx tsc --noEmit` from `mobile-rn` for the dashboard and app.

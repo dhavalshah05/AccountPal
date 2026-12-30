@@ -87,7 +87,7 @@ class MobileLedgerFlowTests {
 	}
 
 	@Test
-	fun `React Native round trips exact integer strings for amounts and transaction snapshots`() {
+	fun `mobile API round trips exact integer strings for amounts and transaction snapshots`() {
 		val client = login("native-integer-test")
 		client.post("accounts", mapOf("name" to "Cash", "enabled" to true, "usage" to "CREDIT_AND_DEBIT", "accountType" to "ASSET"), 201)
 		val accountId = client.get("accounts")[0]["id"].asString()

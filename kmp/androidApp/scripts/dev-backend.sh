@@ -10,8 +10,6 @@ esac
 cd "$(dirname "$0")/../../.."
 server="$PWD/server"
 env_file="$server/.env"
-tls="$server/build/android-trial"
-resources="$PWD/kmp/androidApp/src/debug/res/raw"
 
 if [ ! -r "$env_file" ]; then
     echo "Missing development configuration at $env_file" >&2
@@ -27,18 +25,8 @@ if [ -n "${JAVA_HOME:-}" ]; then
     export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-"$server/scripts/react-native-trial" cert
-mkdir -p "$resources"
-if ! cmp -s "$tls/localhost.pem" "$resources/accountpal_local.pem"; then
-    cp "$tls/localhost.pem" "$resources/accountpal_local.pem"
-    echo 'The local certificate changed. Rebuild the debug APK before testing.'
-fi
-
 "$server/gradlew" -p "$server" bootJar
-export SERVER_SSL_KEY_STORE_PASSWORD
-SERVER_SSL_KEY_STORE_PASSWORD=$(cat "$tls/tls-password")
 exec java -jar "$server/build/libs/accountpal.jar" \
     "--spring.config.additional-location=file:$env_file[.properties]" \
-    --server.address=127.0.0.1 --server.port=8443 --server.ssl.enabled=true \
-    "--server.ssl.key-store=file:$tls/localhost.p12" --server.ssl.key-store-type=PKCS12 \
+    --server.address=127.0.0.1 --server.port=8080 --server.ssl.enabled=false \
     "--accountpal.sms.enabled=$imports_enabled"

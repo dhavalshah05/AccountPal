@@ -25,6 +25,26 @@ For local sign-in, configure server/.env from server/.env.example and
 set the Google client IDs in kmp/local.properties. Keep the signing key
 and its password outside the repository.
 
+Run AccountPal Dev over USB
+---------------------------
+
+Start the development API on the Mac from the repository root.
+
+    ./kmp/androidApp/scripts/dev-backend.sh
+
+In another terminal, connect the test device and run
+
+    adb reverse tcp:8080 tcp:8080
+    (cd kmp && ./gradlew :androidApp:installDebug)
+
+Repeat adb reverse after reconnecting. The debug app permits HTTP only
+for localhost. Spring listens on 127.0.0.1:8080. No local certificate is
+needed. Release builds continue to use the production HTTPS endpoint.
+
+If the web development stack is running, reuse its Spring backend instead
+of starting a second one. Run adb reverse tcp:8080 tcp:18082 to send the
+app's requests to that backend and leave Mac port 8080 available to Vite.
+
 See server/README.md for server setup and the bundled web release.
 See docs/architecture_and_design_decisions.MD for Android and web setup.
 

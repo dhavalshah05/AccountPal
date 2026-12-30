@@ -46,18 +46,11 @@ android {
         }
     }
 
-    if (file("src/debug/res/raw/accountpal_local.pem").isFile) {
-        sourceSets.getByName("debug") {
-            manifest.srcFile("src/localTls/AndroidManifest.xml")
-            res.directories.add("src/localTls/res")
-        }
-    }
-
     buildTypes {
         debug {
             applicationIdSuffix = ".rn"
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", googleClientId("googleWebClientId"))
-            buildConfigField("String", "API_BASE_URL", "\"https://localhost:8443/api/mobile/\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://localhost:8080/api/mobile/\"")
         }
         release {
             signingConfig = signingConfigs.findByName("production")
