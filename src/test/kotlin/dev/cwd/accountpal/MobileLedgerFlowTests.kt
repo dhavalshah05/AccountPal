@@ -192,7 +192,7 @@ class MobileLedgerFlowTests {
 		val approval = mapOf("entry" to entry, "remember" to true, "confirmDuplicate" to false)
 		other.post("inbox/$id/approve", approval, 400)
 		owner.post("inbox/$id/approve", approval, 200)
-		owner.post("inbox/$id/approve", approval, 400)
+		assertEquals("DRAFT_UNAVAILABLE", json.readTree(owner.post("inbox/$id/approve", approval, 400))["code"].asString())
 		assertEquals(1, owner.get("transactions").size())
 		assertEquals("12550", owner.get("summary")["expenses"].asString())
 		assertEquals(0, drafts().size())
@@ -204,7 +204,13 @@ class MobileLedgerFlowTests {
 		assertEquals(accounts[1]["id"], second["debitAccountId"])
 		assertTrue(second["duplicate"].asBoolean())
 		val next = second["id"].asString()
-		owner.post("inbox/$next/approve", approval, 400)
+		val duplicate = owner.post("inbox/$next/approve", approval, 400)
+		assertEquals("DUPLICATE_EXPENSE", json.readTree(duplicate)["code"].asString())
+		val mapping = owner.get("inbox")["mappings"][0]["id"].asString()
+		val change = "mappings/$mapping"
+		assertEquals("MAPPING_UNAVAILABLE", json.readTree(other.post(change, mapOf("accountId" to null), 400))["code"].asString())
+		owner.post(change, mapOf("accountId" to null), 200)
+		assertEquals(1, owner.get("inbox")["mappings"].size())
 		owner.post("inbox/$next/ignore", emptyMap<String,String>(), 200)
 
 		assertTrue(submit("Cafe • OTP disclaimer • " + "x".repeat(2001)))

@@ -42,6 +42,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @SpringBootTest(properties = [
+	"accountpal.sms.enabled=false",
 	"spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
 	"spring.flyway.enabled=false", "ACCOUNTPAL_GOOGLE_CLIENT_ID=test-client", "ACCOUNTPAL_GOOGLE_CLIENT_SECRET=test-secret",
 ])
@@ -82,6 +83,18 @@ class MobileSessionTests {
 		val session = result.request.getSession(false) as MockHttpSession
 		assertNotEquals(old.id, session.id)
 		return session
+	}
+
+	@Test
+	fun `disabled import and wrong owner are distinguishable before storage`() {
+		val session = login("alice")
+		fun share(owner: String) = mvc.perform(post("/api/mobile/inbox").session(session)
+			.header("X-CSRF-TOKEN", csrf(session)).contentType(MediaType.APPLICATION_JSON)
+			.content("""{"owner":"$owner","received":"2026-12-01","text":"sample"}"""))
+		share("alice").andExpect(status().isServiceUnavailable)
+			.andExpect(jsonPath("$.code").value("SMS_IMPORT_DISABLED"))
+		share("other").andExpect(status().isBadRequest)
+			.andExpect(jsonPath("$.code").value("OWNER_MISMATCH"))
 	}
 
 	@Test

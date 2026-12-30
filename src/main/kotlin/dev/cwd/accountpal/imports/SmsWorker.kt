@@ -11,7 +11,7 @@ import java.util.UUID
 private data class Job(val id: UUID, val owner: String, val bytes: ByteArray, val date: LocalDate, val attempt: Int)
 
 @Component
-class SmsWorker(private val db: JdbcClient, private val cipher: SmsCipher, private val ai: ExpenseExtractor) {
+class SmsWorker(private val db: JdbcClient, private val cipher: SmsCipher, private val extractor: AlertExtractor) {
 	// Lease a row without keeping a database transaction open during the model call.
 	private fun claim() = db.sql("""
 		UPDATE accountpal.sms_imports SET retrying=false, attempts=attempts+1, next_attempt=now()+interval '2 minutes'
@@ -26,7 +26,7 @@ class SmsWorker(private val db: JdbcClient, private val cipher: SmsCipher, priva
 	fun processOne() {
 		val job = claim() ?: return
 		val expense = try {
-			ai.extract(cipher.decrypt(job.owner, job.bytes), job.date)
+			extractor.extract(cipher.decrypt(job.owner, job.bytes), job.date)
 		} catch (_: Exception) {
 			// Provider errors and parsing exceptions can contain the SMS. Never log them.
 			db.sql("""UPDATE accountpal.sms_imports SET retrying=true, next_attempt=now()+least(attempts*30,900)*interval '1 second'

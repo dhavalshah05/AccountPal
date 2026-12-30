@@ -30,7 +30,9 @@ object SmsPrivacy {
 @Component
 class SmsCipher(@Value("\${ACCOUNTPAL_SMS_KEY:}") private val secret: String) {
 	private fun key(): SecretKeySpec {
-		require(secret.matches(Regex("[a-fA-F0-9]{64}"))) { "SMS encryption key is missing." }
+		if (!secret.matches(Regex("[a-fA-F0-9]{64}"))) {
+			throw InboxProblem("SMS_IMPORT_DISABLED", "SMS import is unavailable.")
+		}
 		return SecretKeySpec(HexFormat.of().parseHex(secret), "AES")
 	}
 

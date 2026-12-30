@@ -5,6 +5,7 @@ import dev.cwd.accountpal.accounts.AccountConflict
 import dev.cwd.accountpal.accounts.AccountService
 import dev.cwd.accountpal.imports.Inbox
 import dev.cwd.accountpal.imports.IncomingSms
+import dev.cwd.accountpal.imports.InboxProblem
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -36,6 +37,13 @@ class SetupRequired : RuntimeException()
 
 @RestControllerAdvice(assignableTypes = [MobileLedgerController::class, MobileSetupController::class])
 class LedgerErrors {
+	@ExceptionHandler(InboxProblem::class)
+	fun inboxProblem(error: InboxProblem): ResponseEntity<Map<String, String?>> {
+		// Older mobile clients discard a queued alert on HTTP 400.
+		val status = if (error.code == "SMS_IMPORT_DISABLED") HttpStatus.SERVICE_UNAVAILABLE else HttpStatus.BAD_REQUEST
+		return ResponseEntity.status(status).body(mapOf("code" to error.code, "message" to error.message))
+	}
+
 	@ExceptionHandler(SetupRequired::class)
 	fun setupRequired() = ResponseEntity.status(HttpStatus.CONFLICT).body(mapOf(
 		"code" to "SETUP_REQUIRED",

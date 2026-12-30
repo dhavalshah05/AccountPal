@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.util.UUID
 
+class InboxProblem(val code: String, message: String) : RuntimeException(message)
+
 data class IncomingSms(
 	val owner: String,
 	val text: String,
@@ -38,8 +40,8 @@ class Inbox(
 ) {
 	fun receive(sms: IncomingSms): Map<String, Boolean> {
 		val owner = user.googleId()
-		require(owner == sms.owner) { "Sign in with the original account." }
-		check(enabled) { "SMS import is disabled." }
+		if (owner != sms.owner) throw InboxProblem("OWNER_MISMATCH", "Sign in with the original account.")
+		if (!enabled) throw InboxProblem("SMS_IMPORT_DISABLED", "SMS import is disabled.")
 		val ref = SmsPrivacy.paymentRef(sms.text)?.let { SmsPrivacy.digest(owner, it) }
 		val receipt = if (ref == null) sms.receivedAtMillis?.takeIf { it > 0 } else null
 		// A manual share has no timestamp, so also check for a prior live copy.
@@ -99,13 +101,13 @@ class Inbox(
 		val row = db.sql("""SELECT source,merchant FROM accountpal.sms_imports
 			WHERE id=? AND user_id=? AND status='REVIEW' FOR UPDATE""")
 			.params(id, owner).query { rs, _ -> rs.getString(1) to rs.getString(2) }.optional()
-		require(row.isPresent) { "This expense is no longer available. Refresh your inbox." }
+		if (row.isEmpty) throw InboxProblem("DRAFT_UNAVAILABLE", "This expense is no longer available. Refresh your inbox.")
 		val entry = approval.entry
 		if (!approval.confirmDuplicate) {
 			val exists = db.sql("""SELECT EXISTS (SELECT 1 FROM accountpal.transactions
 				WHERE user_id=? AND transaction_date=? AND amount_in_paisa=? AND deleted_at IS NULL)""")
 				.params(owner, entry.date, entry.amountInPaisa).query(Boolean::class.java).single()
-			require(!exists) { "Same date and amount already entered. Confirm this is a separate expense." }
+			if (exists) throw InboxProblem("DUPLICATE_EXPENSE", "Same date and amount already entered. Confirm this is a separate expense.")
 		}
 		transactions.addTransaction(entry.date, entry.amountInPaisa, entry.creditAccountId, entry.debitAccountId, entry.description)
 		if (approval.remember) {
@@ -121,25 +123,26 @@ class Inbox(
 		val changed = db.sql("""UPDATE accountpal.sms_imports SET status=?, payload=NULL, source=NULL, merchant=NULL,
 			amount=NULL, expense_date=NULL WHERE id=? AND user_id=? AND status IN ('QUEUED','REVIEW')""")
 			.params(status, id, user.googleId()).update()
-		require(changed == 1) { "This alert was already handled. Refresh your inbox." }
+		if (changed != 1) throw InboxProblem("DRAFT_UNAVAILABLE", "This alert was already handled. Refresh your inbox.")
 	}
 
 	fun retry(id: UUID) {
 		val changed = db.sql("""UPDATE accountpal.sms_imports SET retrying=false,next_attempt=now()
 			WHERE id=? AND user_id=? AND status='QUEUED' AND retrying""").params(id, user.googleId()).update()
-		require(changed == 1) { "Refresh your inbox to see the latest expense." }
+		if (changed != 1) throw InboxProblem("DRAFT_UNAVAILABLE", "Refresh your inbox to see the latest expense.")
 	}
 
 	@Transactional
 	fun changeMapping(id: UUID, account: UUID?) {
 		val owner = user.googleId()
 		if (account == null) {
-			db.sql("DELETE FROM accountpal.sms_mappings WHERE id=? AND user_id=?").params(id, owner).update()
+			val deleted = db.sql("DELETE FROM accountpal.sms_mappings WHERE id=? AND user_id=?").params(id, owner).update()
+			if (deleted == 0) throw InboxProblem("MAPPING_UNAVAILABLE", "Mapping no longer exists.")
 			return
 		}
 		val kind = db.sql("SELECT kind FROM accountpal.sms_mappings WHERE id=? AND user_id=?")
 			.params(id, owner).query(String::class.java).optional()
-		require(kind.isPresent) { "Mapping no longer exists." }
+		if (kind.isEmpty) throw InboxProblem("MAPPING_UNAVAILABLE", "Mapping no longer exists.")
 		if (kind.get() == "SOURCE") accounts.validateTransactionAccounts(account, null)
 		else accounts.validateTransactionAccounts(null, account)
 		db.sql("UPDATE accountpal.sms_mappings SET account_id=? WHERE id=? AND user_id=?")

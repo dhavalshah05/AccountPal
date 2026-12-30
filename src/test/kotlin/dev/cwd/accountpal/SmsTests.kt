@@ -2,6 +2,7 @@ package dev.cwd.accountpal
 
 import dev.cwd.accountpal.imports.ExpenseExtractor
 import dev.cwd.accountpal.imports.SmsPrivacy
+import dev.cwd.accountpal.imports.FixtureExtractor
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.ObjectMapper
 import java.time.LocalDate
@@ -9,6 +10,16 @@ import kotlin.test.*
 
 class SmsTests {
 	private val today = LocalDate.of(2026, 12, 1)
+
+	@Test
+	fun `fixture extraction needs no provider and allows a missing amount`() {
+		val extractor = FixtureExtractor()
+		val expense = extractor.extract("Paid INR 1,250.50", today)
+		assertEquals(125050L, expense.amount)
+		assertEquals(today, expense.date)
+		assertEquals("Demo merchant", expense.merchant)
+		assertNull(extractor.extract("Payment complete", today).amount)
+	}
 
 	@Test
 	fun `payment reference and privacy`() {
