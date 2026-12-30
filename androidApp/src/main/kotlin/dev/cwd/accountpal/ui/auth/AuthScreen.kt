@@ -50,6 +50,7 @@ import dev.cwd.accountpal.feature.auth.AuthScreenState
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.ui.Brand
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
+import dev.cwd.accountpal.ui.lock.AppLock
 import dev.cwd.accountpal.ui.message
 import kotlinx.coroutines.launch
 
@@ -57,14 +58,20 @@ import kotlinx.coroutines.launch
 internal fun AuthScreen(
     viewModel: AuthViewModel,
     requestToken: suspend () -> GoogleResult,
+    lock: AppLock,
     workspace: @Composable (User, AuthScreenState) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = LocalAppHaptics.current
     var awaitingLogin by remember { mutableStateOf(false) }
     LaunchedEffect(state.authState, state.error) {
+        if (state.authState == AuthState.SignedOut) lock.lock()
         if (!awaitingLogin || state.authState == AuthState.Loading) return@LaunchedEffect
-        if (state.authState is AuthState.SignedIn) haptics.success()
+        val signedIn = state.authState as? AuthState.SignedIn
+        if (signedIn != null) {
+            lock.onGoogleSignIn(signedIn.user.googleId)
+            haptics.success()
+        }
         awaitingLogin = false
     }
     when (val auth = state.authState) {

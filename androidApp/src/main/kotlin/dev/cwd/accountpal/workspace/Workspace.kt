@@ -40,6 +40,9 @@ import dev.cwd.accountpal.ui.accounts.AccountsRoute
 import dev.cwd.accountpal.ui.auth.message
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.inbox.InboxRoute
+import dev.cwd.accountpal.ui.lock.AppLock
+import dev.cwd.accountpal.ui.lock.LockAction
+import dev.cwd.accountpal.ui.lock.LockScreen
 import dev.cwd.accountpal.ui.profile.ProfileScreen
 import dev.cwd.accountpal.ui.reports.BalancesRoute
 import dev.cwd.accountpal.ui.reports.LedgerRoute
@@ -68,6 +71,8 @@ internal fun Workspace(
     inbox: InboxRepository,
     pending: PendingAlertsRepository,
     sharedBy: Flow<String>,
+    lock: AppLock,
+    authenticate: (LockAction) -> Unit,
 ) {
     // This owner outlives tab switches, but never a sign-out.
     val owner = rememberViewModelStoreOwner()
@@ -108,6 +113,12 @@ internal fun Workspace(
     }
 
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+        val savedState = rememberSaveableStateHolderNavEntryDecorator<Destination>()
+        val viewModels = rememberViewModelStoreNavEntryDecorator<Destination>()
+        if (lock.isLocked(user.googleId)) {
+            LockScreen(lock, auth, logout) { lock.request(user.googleId, LockAction.UNLOCK, authenticate) }
+            return@CompositionLocalProvider
+        }
         BackHandler(model.backStack.size == 1 && model.selectedTab != MainTab.TRANSACTIONS) {
             model.back()
         }
@@ -120,10 +131,7 @@ internal fun Workspace(
                 onBack = {
                     if (model.backStack.last() == Destination.Profile) closeProfile() else model.back()
                 },
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator(),
-                ),
+                entryDecorators = listOf(savedState, viewModels),
                 entryProvider = entryProvider {
                     entry<Destination.Tabs> {
                         MainTabs(model, user, messages) { tab ->
@@ -184,6 +192,8 @@ internal fun Workspace(
                     entry<Destination.Profile> {
                         ProfileScreen(
                             user = user,
+                            lock = lock,
+                            authenticate = authenticate,
                             selected = appearance.selected,
                             onSelect = { preference ->
                                 appearance.select(preference)

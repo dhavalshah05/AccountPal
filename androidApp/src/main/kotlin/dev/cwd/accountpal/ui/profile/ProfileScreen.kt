@@ -47,12 +47,16 @@ import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.haptics.LocalHapticPreferences
+import dev.cwd.accountpal.ui.lock.AppLock
+import dev.cwd.accountpal.ui.lock.LockAction
 import dev.cwd.accountpal.ui.theme.ThemePreference
 import dev.cwd.accountpal.workspace.initial
 
 @Composable
 internal fun ProfileScreen(
     user: User,
+    lock: AppLock,
+    authenticate: (LockAction) -> Unit,
     selected: ThemePreference,
     onSelect: (ThemePreference) -> Unit,
     signingOut: Boolean,
@@ -80,7 +84,7 @@ internal fun ProfileScreen(
         ) {
             AccountDetails(user)
             AppearancePicker(selected, onSelect)
-            HapticSettings()
+            Preferences(lock, signingOut) { action -> lock.request(user.googleId, action, authenticate) }
             if (error != null) Text(error, color = colors.error)
             OutlinedButton(
                 onClick = { confirm = true },
@@ -146,32 +150,52 @@ private fun AccountDetails(user: User) {
 }
 
 @Composable
-private fun HapticSettings() {
+private fun Preferences(lock: AppLock, signingOut: Boolean, request: (LockAction) -> Unit) {
     val preferences = LocalHapticPreferences.current
     val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Preferences", color = colors.onBackground, style = MaterialTheme.typography.titleMedium)
-        Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                .toggleable(preferences.enabled, role = Role.Switch) { enabled ->
-                    preferences.setFeedbackEnabled(enabled)
-                    if (enabled) haptics.toggle(true)
-                }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Haptic feedback", color = colors.onBackground, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Feel taps when selecting and confirming actions.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            Switch(checked = preferences.enabled, onCheckedChange = null)
+        PreferenceSwitch("Haptic feedback", "Feel taps when selecting and confirming actions.", preferences.enabled) {
+            preferences.setFeedbackEnabled(it)
+            if (it) haptics.toggle(true)
         }
+        val description = when {
+            lock.deviceSecure -> "Use your fingerprint or screen lock at startup and after 5 minutes in the background."
+            lock.enabled -> "Set a phone screen lock to use it instead of signing in again with Google."
+            else -> "Set a PIN, pattern or password in Android Settings to turn on App Lock."
+        }
+        PreferenceSwitch(
+            "App Lock", description, lock.enabled,
+            enabled = (lock.deviceSecure || lock.enabled) && !signingOut && !lock.authenticating,
+        ) {
+            request(if (it) LockAction.ENABLE else LockAction.DISABLE)
+        }
+        lock.error?.let { Text(it, color = colors.error) }
+    }
+}
+
+@Composable
+private fun PreferenceSwitch(
+    title: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = colors.onBackground, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
