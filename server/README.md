@@ -93,7 +93,7 @@ Docker is required for the PostgreSQL integration tests. Testcontainers skips th
 
 Follow the [release steps in the root README](../README) to publish a version from `main`. Publication ends at GitHub Releases. The Pi continues using its existing production checkout.
 
-[Server CI](../.github/workflows/server-ci.yml) runs for changes to the server, web app, shared KMP code or server workflows on pushes to `main` and `ci/**` and pull requests into `main`. It skips Android-only and documentation-only changes. [Server release](../.github/workflows/server-release.yml) runs the same checks for a tag such as `server-v1.2.3`. Only the publish job can write to GitHub Releases.
+[Server release](../.github/workflows/server-release.yml) runs only on pushes of tags matching `server-v*`. It requires a numeric version such as `server-v1.2.3` and a commit on `main`. Its build job tests the web app and server, then verifies the ZIP. A separate publish job checks the downloaded artifact against its SHA-256 checksum and attaches both files to a GitHub Release with generated notes. Only the publish job has write access. Ordinary branch pushes and pull requests do not trigger a build.
 
 To build locally, use JDK 21, Node.js 24 with npm, Chrome, Docker with Compose 2.30 or newer, `zip`, `unzip` and `shasum`. Set `JAVA_21_HOME` to select a specific JDK. Run this from `server/` to produce a local ZIP without creating a Git tag or publishing anything.
 

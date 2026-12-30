@@ -30,35 +30,32 @@ See docs/architecture_and_design_decisions.MD for Android and web setup.
 Release the server
 ------------------
 
-1. Merge the changes into main. Wait for Server CI to pass on the commit
-   you want to release. Check the run and download its temporary
-   server-bundle artifact at https://github.com/dhavalshah05/AccountPal/actions
-   if you want to inspect the ZIP. The artifact expires after one day.
+The server workflow runs only when you push a server version tag.
+Ordinary commits and pull requests do not start a build.
 
-2. From a clean checkout, fetch main and confirm the displayed commit
-   matches the successful run.
+1. Merge the changes into main. From a clean checkout, fetch main and
+   confirm the displayed commit is the one you want to release.
 
        git fetch origin main --tags
        git log -1 --oneline origin/main
 
-3. Choose an unused server-vMAJOR.MINOR.PATCH tag. Replace the example
+2. Choose an unused server-vMAJOR.MINOR.PATCH tag. Replace the example
    version below. Pushing the tag starts the Server release workflow.
 
        tag=server-v1.2.3
        git tag -a "$tag" origin/main -m "AccountPal $tag"
        git push origin "refs/tags/$tag"
 
-4. Check https://github.com/dhavalshah05/AccountPal/releases for the
-   generated notes, ZIP and SHA-256 checksum. The workflow checks that
-   the commit belongs to main, rebuilds it, runs the tests, then publishes
-   the exact ZIP that passed verification. A failed build blocks publication.
+3. Follow the run at https://github.com/dhavalshah05/AccountPal/actions.
+   GitHub checks that the commit belongs to main, builds and tests the
+   server and web app, and verifies the ZIP. A failure stops publication.
    Use a new version for a corrected commit.
 
-5. Download both assets into the same directory. From that directory,
-   verify the checksum before extracting into a fresh folder.
+4. Download the ZIP and checksum from
+   https://github.com/dhavalshah05/AccountPal/releases into the same
+   directory. Verify the checksum before extracting into a fresh folder.
 
-       shasum -a 256 -c accountpal-server-v1.2.3.zip.sha256
-       unzip accountpal-server-v1.2.3.zip -d accountpal-server-v1.2.3
+       shasum -a 256 -c "accountpal-$tag.zip.sha256" && unzip "accountpal-$tag.zip" -d "accountpal-$tag"
 
 Publishing leaves the Pi and releases/production unchanged. See
 server/README.md for the ZIP contents and runtime configuration.
