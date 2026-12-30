@@ -8,6 +8,11 @@ elif [ -x "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java"
     export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 fi
 
+if [ "$#" -gt 1 ]; then
+    echo "Usage: ./build-release.sh [server-v1.2.3]" >&2
+    exit 1
+fi
+
 web=$(cd "${ACCOUNTPAL_WEB_DIR:-../kmp/webApp}" && pwd)
 
 (
@@ -20,6 +25,10 @@ web=$(cd "${ACCOUNTPAL_WEB_DIR:-../kmp/webApp}" && pwd)
 ./gradlew test bootJar -PwebDist="$web/dist" \
     -PserverRevision="$(git rev-parse HEAD)" \
     -PwebRevision="$(git -C "$web" rev-parse HEAD)"
+
+if [ "$#" -eq 1 ]; then
+    exec ./scripts/package-release.sh "$1"
+fi
 
 mkdir -p deploy
 temporary=$(mktemp deploy/accountpal.jar.XXXXXX)

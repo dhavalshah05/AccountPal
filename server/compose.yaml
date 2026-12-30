@@ -1,3 +1,4 @@
+name: accountpal
 services:
   accountpal:
     image: eclipse-temurin:21-jre
