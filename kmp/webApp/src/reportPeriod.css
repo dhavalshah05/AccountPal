@@ -1,0 +1,15 @@
+.period-options {
+  display: flex;
+  background: #ffffffb3;
+  border: 1px solid white;
+  border-radius: 14px;
+  padding: 4px;
+  gap: 3px;
+}
+.period-options button { padding: 10px 16px; color: #545273; }
+.period-options button:hover { background: white; color: var(--violet); }
+.period-options [aria-pressed=true] { color: white; background: var(--violet); box-shadow: 0 2px 4px #39259626; }
+@media(max-width: 650px) {
+  .period-options { width: 100%; }
+  .period-options button { flex: 1 0 auto; padding: 10px 3px; font-size: 13px; gap: 5px; }
+}

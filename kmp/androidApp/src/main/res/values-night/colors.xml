@@ -1,0 +1,4 @@
+<resources>
+    <color name="app_background">#141526</color>
+    <bool name="light_status_bar">false</bool>
+</resources>

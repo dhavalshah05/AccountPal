@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+node_modules/
+local.properties
+androidApp/src/debug/res/raw/accountpal_local.pem
+.DS_Store

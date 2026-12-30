@@ -1,0 +1,62 @@
+@file:OptIn(ExperimentalJsExport::class)
+
+import dev.cwd.accountpal.api.accounts.AccountsRepository
+import dev.cwd.accountpal.api.transactions.TransactionsRepository
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
+import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
+import kotlin.js.Date
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.LocalDate
+
+@JsExport
+typealias TransactionsStore = ScreenStore<TransactionsSnapshot, TransactionsActions>
+
+internal fun createTransactionsStore(
+    repository: TransactionsRepository,
+    accountsRepository: AccountsRepository,
+): TransactionsStore =
+    viewModelScreenStore(
+        createViewModel = { TransactionsViewModel(repository) },
+        state = TransactionsViewModel::state,
+        actions = { TransactionsActions(it, repository, accountsRepository) },
+        toSnapshot = ::TransactionsSnapshot,
+    )
+
+@JsExport
+class TransactionsActions internal constructor(
+    private val viewModel: TransactionsViewModel,
+    private val repository: TransactionsRepository,
+    private val accountsRepository: AccountsRepository,
+) {
+    fun createTransactionStore(): TransactionFormStore =
+        openForm(TransactionFormMode.Create(todayInIndia()))
+
+    fun editTransactionStore(transaction: WebTransaction): TransactionFormStore =
+        openForm(TransactionFormMode.Edit(transaction.transaction))
+
+    private fun openForm(mode: TransactionFormMode): TransactionFormStore =
+        transactionFormStore(mode, accountsRepository, repository, viewModel.state.value.dateRange)
+
+    fun applyDateRange(start: String, end: String): Boolean {
+        val range = parseDateRange(start, end) ?: return false
+        viewModel.applyDateRange(range)
+        return true
+    }
+
+    fun clearDateRange() = viewModel.clearDateRange()
+    fun refresh() = viewModel.refresh()
+    fun retry() = viewModel.retry()
+    fun dismissRefreshError() = viewModel.dismissRefreshError()
+    fun requestDelete(transaction: WebTransaction) = viewModel.requestDelete(transaction.transaction)
+    fun cancelDelete() = viewModel.cancelDelete()
+    fun confirmDelete() = viewModel.confirmDelete()
+    fun undoDelete() = viewModel.undoDelete()
+    fun dismissUndo() = viewModel.dismissUndo()
+    fun dismissActionError() = viewModel.dismissActionError()
+}
+
+private fun todayInIndia(): LocalDate {
+    val indiaOffset = 330.minutes
+    val localTime = Date(Date.now() + indiaOffset.inWholeMilliseconds.toDouble())
+    return LocalDate.parse(localTime.toISOString().substringBefore('T'))
+}

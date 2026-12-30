@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.AccountPal" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:windowLightStatusBar">@bool/light_status_bar</item>
+        <item name="android:colorAccent">#6345DC</item>
+    </style>
+    <color name="app_background">#F7F8FC</color>
+    <bool name="light_status_bar">true</bool>
+</resources>
