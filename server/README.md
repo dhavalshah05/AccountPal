@@ -13,7 +13,7 @@ This Spring Boot application serves the AccountPal REST API, handles Google sign
 
 ## Configure each environment
 
-Use the development Supabase database and Google OAuth client on your computer. Use the production database and client on the Pi. Run commands from the `server/` directory, where `gradlew` and `compose.yaml` are located.
+Use the development Supabase database and Google OAuth client on your computer. Use production credentials on the Pi or VPS. Run local development commands from `server/`, where `gradlew` and `compose.yaml` are located.
 
 1. Open your Supabase project, choose **Connect**, and select **Session pooler**. Copy its host and database username. Use the database password you set for the project. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres#shared-pooler-session-mode)
 2. If the checkout has no `.env` yet, create one from the template.
@@ -152,19 +152,106 @@ If GitHub created a draft, inspect its attachments and complete it using those s
 
 The [deployment script](../scripts/deploy-server.sh) contains both the Mac and Linux commands. Each run sends the Linux commands to Bash over SSH. The host downloads public release assets directly from GitHub. It needs no installed deployment script, AccountPal management service, source checkout, build tools or publishing credentials.
 
-### Prepare the host once
+### Production on the Pi
 
-1. Use a Linux host with SSH, Bash, curl, Info-ZIP `unzip`, GNU coreutils (including `sha256sum` and `timeout`), `flock` from util-linux, Docker Engine and the [Docker Compose plugin](https://docs.docker.com/compose/install/linux/) 2.30 or newer. Use a trusted SSH account with password authentication, shell access and permission to run Docker without a prompt. Use a dedicated directory writable by that account, with at least 256 MiB free plus space for the Java runtime image.
-2. Supply one private file, `/opt/accountpal/.env` by default. Follow [Configure each environment](#configure-each-environment) with production values. Keep it readable only by the deployment account. The Mac's `scripts/.env` stays on the Mac.
-3. [Compose](compose.yaml) publishes the application on loopback at `127.0.0.1:8080` by default. Point your HTTPS proxy at that port or the value of `ACCOUNTPAL_PORT`. Register the external [Google callback](#google-login) and set the matching redirect URI in the host's `.env`. For the Pi use
+AccountPal runs in a dedicated Linux container on the Pi. The migration to ZIP releases is complete. The old checkout, `accountpal-deploy.socket`, `accountpal-deploy@.service`, SSH command handler and Git release script were removed. The `accountpal-deploy` **user** remains in use.
 
-   ```dotenv
-   SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_REDIRECTURI=https://accountpal.tail5a5ebd.ts.net/login/oauth2/code/google
-   ```
+- Connect over Tailscale. SSH permits this account from the Tailscale IPv4 range `100.64.0.0/10`. Password login and non-interactive Bash commands are enabled. There is no forced command. Forwarding and terminal allocation are disabled.
+- The user belongs to the `docker` group. On the Pi, `root:accountpal-deploy` owns both `/opt/accountpal` (mode `0775`) and the shared `.env` (mode `0640`). The deployment account can read the configuration and write release directories.
+- [Compose](compose.yaml) runs the Java 21 container with a read-only JAR mount and a loopback port. Docker restarts it unless it was explicitly stopped.
 
-4. On the Mac, install `sshpass` and configure the destination, `DEPLOY_USER` and `DEPLOY_PASSWORD` in the private `scripts/.env`. Follow the [root README](../README) to verify the host key and save it in your Mac's `~/.ssh/known_hosts` before the first deployment check. Repeat this for each new host or SSH port. For a different VPS, also update the public hostname for HTTPS and Google sign-in.
+The verified layout immediately after migration was
 
-**First Pi migration** — Connect to Tailscale. The old restricted `accountpal-deploy` login cannot run Bash over SSH. Arrange a shell-capable account and retire any old automated deployments before switching. Back up the production configuration and database. Use the existing installation directory if migrating in place. When the healthy Compose service mounts that directory's `deploy/accountpal.jar`, the first deployment saves a rollback copy in `releases/legacy`. An unexpected JAR mount or incompatible startup files stop migration before restart. The script leaves the old checkout and host services in place.
+```text
+/opt/accountpal/
+├── .env
+├── current -> releases/v1.0.1
+├── previous -> releases/legacy
+├── deployment.log
+└── releases/
+    ├── v1.0.1/
+    │   ├── .env -> ../../.env
+    │   ├── compose.yaml
+    │   ├── start-docker.sh
+    │   └── deploy/accountpal.jar
+    └── legacy/
+        ├── .env -> ../../.env
+        ├── compose.yaml
+        ├── start-docker.sh
+        └── deploy/accountpal.jar
+```
+
+The tree shows the runtime files. Keep `VERSION`, `.verified` and any `.successful` markers alongside them. The legacy JAR is an independent copy of the last build from the Git checkout. Later deployments move `previous` to the most recent distinct working version. Always check `status` before rollback.
+
+### Set up a fresh VPS
+
+These commands target an empty **Debian or Ubuntu** VPS. Use an administrator session on the new host for steps 1–3. Skip these steps on the configured Pi. A fresh installation needs no Git checkout, legacy backup, management service or copy of the Mac's credentials.
+
+#### 1. Install the runtime tools
+
+Install Docker Engine and the Compose plugin using the official [Debian](https://docs.docker.com/engine/install/debian/) or [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) instructions. Use Compose 2.30 or newer for the raw environment file format. Then run
+
+```sh
+sudo apt-get update
+sudo apt-get install -y openssh-server bash ca-certificates curl unzip coreutils util-linux diffutils
+sudo systemctl enable --now docker
+sudo docker info --format '{{.ServerVersion}}'
+sudo docker compose version --short
+df -h /opt
+```
+
+Reserve at least 256 MiB free for the deployment check, plus space for the Java image and retained releases. Allow outbound connections to GitHub release assets, Docker Hub, the production database and Google.
+
+#### 2. Prepare the deployment account
+
+Restrict SSH access to a private network or trusted source addresses before allowing password login. Keep your administrator session open until the new login is verified. The [Docker group grants root-level privileges](https://docs.docker.com/engine/install/linux-postinstall/) with a standard rootful daemon. Use a trusted, dedicated account with a unique password.
+
+```sh
+sudo useradd --create-home --user-group --shell /bin/bash accountpal-deploy
+sudo passwd accountpal-deploy
+sudo usermod -aG docker accountpal-deploy
+sudo install -d -o root -g accountpal-deploy -m 0770 /opt/accountpal
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+The script needs SSH password authentication for this account and permission to execute `bash -s`. If the provider disables password login, have the administrator scope any exception to this account and trusted network. Keep forwarding and PTY allocation disabled where practical. Check changes with `sudo sshd -t` before applying them. See [OpenSSH server settings](https://man.openbsd.org/sshd_config). Sign in through a new session to pick up Docker group membership.
+
+#### 3. Configure the application and HTTPS
+
+Create the private production file once. These commands preserve existing contents. Use your preferred editor to fill in the settings from [the template](.env.example) and [environment guide](#configure-each-environment).
+
+```sh
+sudo touch /opt/accountpal/.env
+sudo chown root:accountpal-deploy /opt/accountpal/.env
+sudo chmod 0640 /opt/accountpal/.env
+sudoedit /opt/accountpal/.env
+```
+
+Set the production database URL, username, password and Google client ID and secret. Keep the same SMS encryption key if moving an installation with queued messages. Back up the database before deploying a release with migrations.
+
+Point the new hostname at the VPS and configure a TLS certificate and HTTPS reverse proxy on the same host. Forward requests to `http://127.0.0.1:8080`, replacing `8080` if you set `ACCOUNTPAL_PORT`. Register the exact public callback in [Google Cloud](#google-login) and set the same URL in the production `.env`. Replace the example hostname with yours.
+
+```dotenv
+SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_REDIRECTURI=https://your-server.example.com/login/oauth2/code/google
+```
+
+#### 4. Connect from the Mac
+
+Install `sshpass`. From the monorepo root, create the private file if needed and restrict its permissions.
+
+```sh
+cp -n scripts/.env.example scripts/.env
+chmod 600 scripts/.env
+```
+
+Set `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_PASSWORD`, `DEPLOY_DIRECTORY` and `DEPLOY_KEEP_RELEASES` following the [root README](../README). Check the destination before each deployment, especially when switching between the Pi and a VPS. The publishing token stays on the Mac.
+
+Connect once with the same host, port and user. Compare the ED25519 fingerprint with the one printed in step 2 before accepting it into `~/.ssh/known_hosts`. The command checks Docker access and the directory permissions without printing secrets.
+
+```sh
+ssh -F /dev/null -T -p 22 -o PreferredAuthentications=password -o HostKeyAlgorithms=ssh-ed25519 accountpal-deploy@your-server.example.com \
+  'docker info >/dev/null && docker compose version && test -w /opt/accountpal && test -r /opt/accountpal/.env'
+```
 
 ### Deploy and verify
 
@@ -175,7 +262,7 @@ From the **monorepo root on the Mac**, run the read-only checks first. `check` v
 ./scripts/deploy-server.sh status
 ```
 
-Choose a published version without the tag prefix. Expect brief downtime during container replacement.
+On a fresh VPS, expect `check` to report no mounted JAR. Before the first deployment, `status` shows no release links and the app will normally be unhealthy. Choose a [published server version](https://github.com/dhavalshah05/AccountPal/releases) without the tag prefix. The example installs `server-v1.0.1`. Expect brief downtime when replacing an existing container.
 
 ```sh
 ./scripts/deploy-server.sh 1.0.1
@@ -184,21 +271,24 @@ Choose a published version without the tag prefix. Expect brief downtime during 
 
 On first download the script checks the ZIP's SHA-256, file list, version and JAR. The startup script and Compose file must match the Mac checkout. If they differ, review the changes and use the matching trusted checkout. The script stores extracted files under `releases/v1.0.1/`, links the shared `.env`, checks Compose and runs the packaged [startup script](start-docker.sh). Redeploying a cached version verifies the saved file hashes and recreates the container, which also applies changes to `.env`.
 
-The script checks the mounted JAR, homepage, JavaScript asset and a signed-out HTTP 401 from `/api/mobile/profile` before updating `current` and `previous`. It keeps three successful numbered releases by default and preserves the legacy backup separately. Check Google sign-in and sign-out from your browser after deployment.
+The script checks the mounted JAR, homepage, JavaScript asset and a signed-out HTTP 401 from `/api/mobile/profile` before updating the release links. Confirm that `status` reports the requested version, its mounted JAR and healthy HTTP status. Check Google sign-in and sign-out through the public HTTPS URL. The script keeps three successful numbered releases by default and preserves the Pi's legacy backup separately.
 
 ### Recover or inspect a deployment
 
-If a different release fails to start or pass health checks, the script attempts to restart the previous app and returns an error. To switch back manually from the Mac, run
+On a fresh VPS the first successful deployment creates `current`. The first successful upgrade to a different version creates `previous`. If an upgrade fails to start or pass health checks, the script attempts to restart the working version and returns an error. To switch back manually from the Mac, first confirm that `status` lists the version you want under `previous`, then run
 
 ```sh
 ./scripts/deploy-server.sh rollback
+./scripts/deploy-server.sh status
 ```
 
-Rollback reuses the previous files and the current production `.env`. It does **not** undo Flyway migrations. Check database compatibility before switching versions. After a failed recovery or interrupted SSH session, inspect `status`, `deployment.log` in the deployment directory and container logs on the host.
+Rollback reuses the previous files and the current production `.env`. It does **not** undo Flyway migrations. Check database compatibility before switching versions. After a failed recovery or interrupted SSH session, inspect `status` from the Mac. On the host, use the deployment directory and the fixed Compose project name to inspect logs.
 
 ```sh
-docker compose -p accountpal ps
-docker compose -p accountpal logs --tail 100 accountpal
+cd /opt/accountpal
+tail -n 50 deployment.log
+docker compose --env-file /dev/null -p accountpal ps
+docker compose --env-file /dev/null -p accountpal logs --tail 100 accountpal
 ```
 
 ### Android builds
