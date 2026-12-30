@@ -1,9 +1,0 @@
-[Service]
-WorkingDirectory=/opt/accountpal
-Environment=HOME=/root GIT_TERMINAL_PROMPT=0
-ExecStart=/usr/local/sbin/accountpal-release
-StandardInput=socket
-StandardOutput=socket
-StandardError=journal
-NoNewPrivileges=yes
-PrivateTmp=yes

@@ -9,7 +9,7 @@ Directory guide
 
 server/    Spring Boot API, database migrations and web release build
 kmp/       Android app, shared Kotlin modules and React web app
-scripts/   Local release tools and private publishing configuration
+scripts/   Local release and deployment tools
 docs/      Architecture and development guides
 
 Local builds
@@ -34,7 +34,7 @@ Release the server
 Run scripts/release-server.sh from the repository root on your Mac.
 Ordinary Git pushes do not publish anything.
 
-For publishing only, create scripts/.env from scripts/.env.example if it
+For publishing or deployment, create scripts/.env from scripts/.env.example if it
 doesn't already exist. Keep the file private.
 
     cp -n scripts/.env.example scripts/.env
@@ -72,6 +72,72 @@ The --build-only command works without a token.
 
 Publishing leaves the Pi and releases/production unchanged. See
 server/README.md for troubleshooting and runtime configuration.
+
+Deploy the server
+-----------------
+
+Run scripts/deploy-server.sh on your Mac from the repository root. Choose a
+published version explicitly. Publishing and deploying are separate steps.
+
+1. Prepare the Linux host once. It needs SSH, Bash, curl, Info-ZIP unzip,
+   sha256sum, flock, timeout, Docker Engine with Compose 2.30+, and access
+   to GitHub and the runtime image.
+   The SSH account needs password authentication, shell access, Docker
+   access and write access to the deployment directory. The only file
+   to supply there is a private .env based on server/.env.example with
+   production settings.
+   See server/README.md for the HTTPS callback and first Pi migration.
+
+2. Install sshpass on the Mac if needed. Check it with sshpass -V.
+   Set these values in the Mac's private scripts/.env, one per line.
+   Keep GH_TOKEN for publishing only. The script sends its Bash commands
+   over SSH each time. The host needs no Git checkout, GitHub token or
+   installed deployment script.
+
+       DEPLOY_HOST=your-server.example.com
+       DEPLOY_PORT=22
+       DEPLOY_USER=your-ssh-user
+       DEPLOY_PASSWORD=
+       DEPLOY_DIRECTORY=/opt/accountpal
+       DEPLOY_KEEP_RELEASES=3
+
+   Enter the SSH password directly after DEPLOY_PASSWORD= without adding
+   quotes or escaping special characters. The file stores it in plaintext.
+   Run chmod 600 scripts/.env and keep credentials out of .env.example.
+   Use an absolute deployment path without spaces and keep at least two
+   releases.
+
+   The script uses your Mac's ~/.ssh/known_hosts and skips ~/.ssh/config.
+   Strict host key checking is enabled. For a new host or port, connect
+   once from the Mac using the same SSH destination as scripts/.env.
+
+       ssh -F /dev/null -o PreferredAuthentications=password -p 22 your-ssh-user@your-server.example.com
+
+   Before accepting the host key, compare its fingerprint with one from
+   the server console or administrator. Deployment runs without prompts
+   and stops if SSH cannot verify the host.
+
+3. Check the destination before deploying. Both commands are read-only.
+
+       ./scripts/deploy-server.sh check
+       ./scripts/deploy-server.sh status
+
+4. Deploy a published version, then verify the running version and health.
+
+       ./scripts/deploy-server.sh 1.0.1
+       ./scripts/deploy-server.sh status
+
+   The host downloads the ZIP and checksum for server-v1.0.1 on first use,
+   verifies the files and links the release to its existing .env. Docker
+   recreates the app, causing a brief interruption. A failed startup or
+   health check triggers an attempt to restart the prior version.
+
+5. To switch back to the previous installation, run
+
+       ./scripts/deploy-server.sh rollback
+
+   Rollback uses files on the host. It does not restore .env or reverse
+   database migrations. Review migration compatibility before upgrading.
 
 History
 -------
