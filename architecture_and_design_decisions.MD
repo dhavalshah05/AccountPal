@@ -44,6 +44,16 @@ Keep Compose screens in feature packages within `:androidApp`. The app also owns
 - Account Ledger is one full-screen destination with an entry-scoped `AccountLedgerViewModel`. Balances, Overview expense rows and Income or Expenses breakdowns use the selected period for totals and history. Assets, Liabilities and Net worth breakdowns include all history through the closing date. Back returns to the screen that opened the ledger. Accounts always shows full history and remembers a separate totals filter across accounts until the signed-in workspace ends. The Edit button still opens the account form.
 - Profile uses the existing authentication ViewModel for confirmed sign-out and stores appearance and haptic preferences on the device.
 
+### Android control placement
+
+Use [ScreenWithActionBar](androidApp/src/main/kotlin/dev/cwd/accountpal/ui/components/ScreenActionBar.kt) with the active list’s `LazyListState`. Android Compose owns control placement and scroll behaviour. Keep these decisions out of shared KMP ViewModels.
+
+- Place primary actions, search and filters directly above bottom navigation on all five main tabs. Keep navigation fixed and visible as the list scrolls.
+- Hide the action bar when the user swipes up to browse further down the list. Reveal it when they reverse direction. Let the list use the freed space.
+- Keep the bar visible at the top of the list and when the content fits on screen. Ignore small movements below Android’s touch threshold, flings, overscroll and programmatic scrolling.
+- Keep actions that affect one record, such as **Edit**, **Review** and **Forget**, beside that record.
+- In Account Ledger opened from Accounts, place **Filter totals** at the bottom of the full-screen view with the same scroll behaviour. Omit the action bar when the ledger inherits its period from a report.
+
 ### Navigation animations
 
 Define full-screen transitions in [NavigationTransitions](androidApp/src/main/kotlin/dev/cwd/accountpal/navigation/NavigationTransitions.kt) and apply them once in the workspace’s `NavDisplay`. Switching main tabs does not push a screen or play this slide.
