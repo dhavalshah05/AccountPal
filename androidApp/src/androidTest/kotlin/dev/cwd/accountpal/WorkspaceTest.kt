@@ -15,6 +15,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +87,35 @@ class WorkspaceTest {
     private fun confirmSignOut() {
         ui.onNodeWithText("Sign out").performClick()
         ui.onNode(hasText("Sign out") and hasAnyAncestor(isDialog())).performClick()
+    }
+
+    @Test
+    fun profileSlidesInFromTheRightAndBackOutOverTheSelectedTab() {
+        show()
+        tab("Accounts").performClick()
+        ui.waitForIdle()
+        val width = ui.onRoot().fetchSemanticsNode().size.width
+        val profile = ui.onNodeWithText("Profile")
+        ui.mainClock.autoAdvance = false
+        try {
+            ui.onNodeWithContentDescription("Open profile").performClick()
+            ui.mainClock.advanceTimeBy(48)
+            val entering = profile.fetchSemanticsNode().positionInRoot.x
+            ui.mainClock.advanceTimeBy(224)
+            val settled = profile.fetchSemanticsNode().positionInRoot.x
+            assertTrue("Profile should slide in from the right", entering - settled > width / 2)
+            tab("Accounts").assertDoesNotExist()
+
+            ui.onNodeWithContentDescription("Back").performClick()
+            ui.mainClock.advanceTimeBy(112)
+            val leaving = profile.fetchSemanticsNode().positionInRoot.x
+            assertTrue("Profile should slide back out to the right", leaving - settled > width / 2)
+            ui.mainClock.advanceTimeBy(128)
+            profile.assertDoesNotExist()
+            tab("Accounts").assertIsSelected()
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
     }
 
     @Test

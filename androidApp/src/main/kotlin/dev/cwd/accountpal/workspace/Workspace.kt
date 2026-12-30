@@ -33,6 +33,8 @@ import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.auth.AuthScreenState
 import dev.cwd.accountpal.navigation.Destination
 import dev.cwd.accountpal.navigation.MainTab
+import dev.cwd.accountpal.navigation.slideBack
+import dev.cwd.accountpal.navigation.slideForward
 import dev.cwd.accountpal.ui.accounts.AccountFormRoute
 import dev.cwd.accountpal.ui.accounts.AccountsRoute
 import dev.cwd.accountpal.ui.auth.message
@@ -112,6 +114,9 @@ internal fun Workspace(
         Box(Modifier.fillMaxSize()) {
             NavDisplay(
                 backStack = model.backStack,
+                transitionSpec = { slideForward() },
+                popTransitionSpec = { slideBack() },
+                predictivePopTransitionSpec = { slideBack() },
                 onBack = {
                     if (model.backStack.last() == Destination.Profile) closeProfile() else model.back()
                 },

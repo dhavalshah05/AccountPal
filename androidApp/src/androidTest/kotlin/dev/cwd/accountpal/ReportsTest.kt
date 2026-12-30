@@ -1,5 +1,6 @@
 package dev.cwd.accountpal
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -171,6 +173,33 @@ class ReportsTest {
         tab("Balances").assertIsSelected()
         text("Lifetime").assertIsSelected()
         assertEquals(2, reports.dates.size)
+    }
+
+    @Test
+    fun predictiveBackSlidesLedgerRightAndCancellationRestoresIt() {
+        show()
+        tab("Accounts").performClick()
+        tap("Card")
+        val ledger = text("Account ledger")
+        ledger.assertIsDisplayed()
+        val start = ledger.fetchSemanticsNode().positionInRoot
+        val width = ui.onRoot().fetchSemanticsNode().size.width
+        val dispatcher = ui.activity.onBackPressedDispatcher
+
+        ui.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_NONE))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.35f, BackEventCompat.EDGE_NONE))
+        }
+        ui.waitForIdle()
+        val preview = ledger.fetchSemanticsNode().positionInRoot
+        assertTrue("Ledger should slide right", preview.x - start.x > width / 4)
+        assertEquals(start.y, preview.y, 1f)
+
+        ui.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        ui.waitForIdle()
+        assertEquals(start, ledger.fetchSemanticsNode().positionInRoot)
+        back()
+        tab("Accounts").assertIsSelected()
     }
 
     @Test
