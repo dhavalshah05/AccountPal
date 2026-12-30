@@ -1,5 +1,8 @@
 package dev.cwd.accountpal.ui.reports
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,12 +13,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -33,8 +39,10 @@ import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerViewModel
 import dev.cwd.accountpal.feature.reports.ledger.LedgerDateGroup
 import dev.cwd.accountpal.ui.components.DateHeader
 import dev.cwd.accountpal.ui.components.DateRangeSheet
+import dev.cwd.accountpal.ui.components.DeferredContent
 import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.ScreenHeader
+import dev.cwd.accountpal.ui.components.rememberDeferredContent
 import dev.cwd.accountpal.ui.message
 
 @Composable
@@ -58,7 +66,10 @@ private fun LedgerScreen(
     onDismiss: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val loaded = state.content as? AccountLedgerContent.Loaded
+    val presentation = rememberDeferredContent(state.content == AccountLedgerContent.Loading)
+    val content = state.content.takeIf { presentation == DeferredContent.VISIBLE }
+    val loaded = content as? AccountLedgerContent.Loaded
+    val reveal = ledgerRevealModifier(presentation == DeferredContent.VISIBLE)
     val fullHistory = state.mode == AccountLedgerMode.FullHistory
     var filtering by rememberSaveable { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -67,14 +78,19 @@ private fun LedgerScreen(
             key(state.range) {
                 ReportList(loaded?.isRefreshing == true, loaded?.refreshError?.message(), onRefresh, onDismiss) {
                     item("account") {
-                        LedgerHeader(state.accountName, loaded?.account?.enabled, state.range, fullHistory) {
+                        LedgerHeader(state.accountName, loaded?.account?.enabled, state.range, fullHistory, reveal) {
                             filtering = true
                         }
                     }
-                    when (val content = state.content) {
-                        AccountLedgerContent.Loading -> item { ReportLoading() }
-                        is AccountLedgerContent.Error -> item { ErrorBanner(content.error.message(), onRetry = onRefresh) }
-                        is AccountLedgerContent.Loaded -> ledgerHistory(content, fullHistory)
+                    if (presentation == DeferredContent.PLACEHOLDER) {
+                        item("placeholder") { LedgerPlaceholder(fullHistory) }
+                    }
+                    when (content) {
+                        is AccountLedgerContent.Error -> item("error") {
+                            Box(reveal) { ErrorBanner(content.error.message(), onRetry = onRefresh) }
+                        }
+                        is AccountLedgerContent.Loaded -> ledgerHistory(content, fullHistory, reveal)
+                        AccountLedgerContent.Loading, null -> Unit
                     }
                 }
             }
@@ -92,27 +108,37 @@ private fun LedgerScreen(
     }
 }
 
-private fun LazyListScope.ledgerHistory(content: AccountLedgerContent.Loaded, fullHistory: Boolean) {
-    item("summary") { LedgerTotals(content.summary) }
+@Composable
+private fun ledgerRevealModifier(visible: Boolean): Modifier {
+    val opacity = animateFloatAsState(if (visible) 1f else 0f, tween(120), label = "Ledger reveal")
+    val fullyVisible by remember { derivedStateOf { opacity.value == 1f } }
+    if (fullyVisible) return Modifier
+    return Modifier.graphicsLayer { alpha = opacity.value }
+}
+
+private fun LazyListScope.ledgerHistory(content: AccountLedgerContent.Loaded, fullHistory: Boolean, reveal: Modifier) {
+    item("summary") { Box(reveal) { LedgerTotals(content.summary) } }
     item("history") {
         Text(
             "Transaction history",
-            Modifier.padding(top = 20.dp).semantics { heading() },
+            reveal.padding(top = 20.dp).semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
         )
     }
     if (content.groups.isEmpty()) {
         item {
-            ReportEmpty(if (fullHistory) "No transactions for this account yet." else "No transactions in this period.")
+            Box(reveal) {
+                ReportEmpty(if (fullHistory) "No transactions for this account yet." else "No transactions in this period.")
+            }
         }
     }
-    content.groups.forEach { ledgerDay(it) }
+    content.groups.forEach { ledgerDay(it, reveal) }
 }
 
-private fun LazyListScope.ledgerDay(group: LedgerDateGroup) {
-    stickyHeader(key = "date-${group.date}") { DateHeader(group.date, group.entries.size) }
+private fun LazyListScope.ledgerDay(group: LedgerDateGroup, reveal: Modifier) {
+    stickyHeader(key = "date-${group.date}") { Box(reveal) { DateHeader(group.date, group.entries.size) } }
     itemsIndexed(group.entries, key = { _, entry -> "entry-${entry.id}" }) { index, entry ->
-        LedgerRow(entry, last = index == group.entries.lastIndex)
+        Box(reveal) { LedgerRow(entry, last = index == group.entries.lastIndex) }
     }
 }
 

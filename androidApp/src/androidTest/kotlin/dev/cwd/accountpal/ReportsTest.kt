@@ -68,6 +68,16 @@ class ReportsTest {
         ui.waitForIdle()
     }
 
+    private fun withPausedClock(block: () -> Unit) {
+        ui.waitForIdle()
+        ui.mainClock.autoAdvance = false
+        try {
+            block()
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
     private fun balances() {
         show()
         assertTrue(reports.dates.isEmpty())
@@ -176,6 +186,89 @@ class ReportsTest {
     }
 
     @Test
+    fun fastLedgerStartsLoadingDuringNavigationButRevealsOnlyAfterTheSlide() {
+        show()
+        tab("Accounts").performClick()
+        withPausedClock {
+            tap("Card")
+            ui.mainClock.advanceTimeBy(112)
+            text("Account ledger").assertIsDisplayed()
+            assertEquals("Card", reports.requests.single().name)
+            val filterTop = text("Filter totals").fetchSemanticsNode().positionInRoot.y
+            text("Disabled account").assertDoesNotExist()
+            text("Net balance").assertDoesNotExist()
+            text("Transaction history").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Loading account ledger").assertDoesNotExist()
+
+            ui.mainClock.advanceTimeBy(320)
+            text("Disabled account").assertIsDisplayed()
+            text("Net balance").assertIsDisplayed()
+            text("Transaction history").assertIsDisplayed()
+            assertEquals(filterTop, text("Filter totals").fetchSemanticsNode().positionInRoot.y, 1f)
+            assertEquals(1, reports.requests.size)
+        }
+    }
+
+    @Test
+    fun slowLedgerShowsDelayedPlaceholderThenRevealsBalances() {
+        balances()
+        val gate = CompletableDeferred<Unit>()
+        reports.gate = gate
+        val placeholder = ui.onNodeWithContentDescription("Loading account ledger")
+        withPausedClock {
+            tap("Bank")
+            ui.mainClock.advanceTimeBy(272)
+            text("Account ledger").assertIsDisplayed()
+            placeholder.assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(128)
+            placeholder.assertIsDisplayed()
+            text("Opening balance").assertDoesNotExist()
+            ui.runOnUiThread { gate.complete(Unit) }
+            ui.mainClock.advanceTimeBy(240)
+            placeholder.assertDoesNotExist()
+            text("Opening balance").assertIsDisplayed()
+            assertEquals(1, reports.requests.size)
+        }
+    }
+
+    @Test
+    fun backDuringOpeningSlideSkipsLedgerReveal() {
+        show()
+        tab("Accounts").performClick()
+        withPausedClock {
+            tap("Card")
+            ui.mainClock.advanceTimeBy(112)
+            text("Account ledger").assertIsDisplayed()
+            back()
+            ui.mainClock.advanceTimeBy(80)
+            text("Net balance").assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(320)
+            text("Account ledger").assertDoesNotExist()
+            tab("Accounts").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun leavingWhileLedgerLoadsDoesNotRevealLateResults() {
+        show()
+        tab("Accounts").performClick()
+        val gate = CompletableDeferred<Unit>()
+        reports.gate = gate
+        tap("Card")
+        text("Account ledger").assertIsDisplayed()
+        withPausedClock {
+            back()
+            ui.mainClock.advanceTimeBy(64)
+            ui.runOnUiThread { gate.complete(Unit) }
+            ui.mainClock.advanceTimeBy(64)
+            text("Net balance").assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(200)
+            tab("Accounts").assertIsSelected()
+            text("Account ledger").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun predictiveBackSlidesLedgerRightAndCancellationRestoresIt() {
         show()
         tab("Accounts").performClick()
@@ -192,12 +285,15 @@ class ReportsTest {
         }
         ui.waitForIdle()
         val preview = ledger.fetchSemanticsNode().positionInRoot
+        text("Net balance").assertExists()
         assertTrue("Ledger should slide right", preview.x - start.x > width / 4)
         assertEquals(start.y, preview.y, 1f)
 
         ui.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
         ui.waitForIdle()
         assertEquals(start, ledger.fetchSemanticsNode().positionInRoot)
+        text("Net balance").assertIsDisplayed()
+        assertEquals(1, reports.requests.size)
         back()
         tab("Accounts").assertIsSelected()
     }
@@ -295,8 +391,14 @@ class ReportsTest {
         reports.ledgerError = LedgerError.ACCOUNT_UNAVAILABLE
         reports.entries = emptyList()
         balances()
-        tap("Bank")
-        ui.onNodeWithText("This account is unavailable", substring = true).assertIsDisplayed()
+        val unavailable = ui.onNodeWithText("This account is unavailable", substring = true)
+        withPausedClock {
+            tap("Bank")
+            ui.mainClock.advanceTimeBy(112)
+            text("Account ledger").assertIsDisplayed()
+            unavailable.assertDoesNotExist()
+        }
+        unavailable.assertIsDisplayed()
         reports.ledgerError = null
         tap("Retry")
         text("No transactions in this period.").assertIsDisplayed()
