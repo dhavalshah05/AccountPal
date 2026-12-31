@@ -92,6 +92,55 @@ class AccountLedgerViewModelTest {
     }
 
     @Test
+    fun filteringKeepsTotalsAndShowsOnlyTheSelectedPostingWithoutReloading() = withModel {
+        advanceUntilIdle()
+        val original = loaded
+        assertEquals(LedgerFilter.ALL, state.filter)
+        val rows = loaded.groups.first().entries
+        assertTrue(rows.all { it.showSideLabels })
+        assertEquals("Lunch", rows.first().title)
+        assertEquals("Food", rows.first().subtitle)
+        assertEquals("Cash", rows.last().title)
+        assertNull(rows.last().subtitle)
+
+        model.selectFilter(LedgerFilter.DEBIT)
+        assertEquals(listOf("2", "1"), loaded.groups.flatMap { it.entries }.map { it.id })
+        assertEquals(rows.last().copy(credit = null, showSideLabels = false), loaded.groups.first().entries.single())
+        assertEquals(original.summary, loaded.summary)
+
+        model.selectFilter(LedgerFilter.CREDIT)
+        val credits = loaded.groups.first().entries
+        assertEquals(rows.first().copy(showSideLabels = false), credits.first())
+        assertEquals(rows.last().copy(debit = null, showSideLabels = false), credits.last())
+        model.selectFilter(LedgerFilter.ALL)
+        assertEquals(original, loaded)
+        advanceUntilIdle()
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun selectingDuringLoadingFiltersTheFirstResult() = withModel {
+        model.selectFilter(LedgerFilter.DEBIT)
+        advanceUntilIdle()
+        assertEquals(LedgerFilter.DEBIT, state.filter)
+        assertEquals("2", loaded.groups.first().entries.single().id)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun filterSurvivesTotalsChangesAndOmitsDaysWithNoMatches() = withModel {
+        advanceUntilIdle()
+        model.selectFilter(LedgerFilter.DEBIT)
+        load = { RepositoryResult.Success(ledger.copy(entries = ledger.entries.take(1))) }
+        model.applyTotalsRange(range)
+        advanceUntilIdle()
+        assertEquals(LedgerFilter.DEBIT, state.filter)
+        assertTrue(loaded.groups.isEmpty())
+        model.selectFilter(LedgerFilter.ALL)
+        assertEquals(last, loaded.groups.single().date)
+    }
+
+    @Test
     fun totalsAllowOneBoundAndPersistAcrossAccountsUntilCleared() = withModel {
         advanceUntilIdle()
         assertFalse(model.applyTotalsRange(DateRange(last, first)))

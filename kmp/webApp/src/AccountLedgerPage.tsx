@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ArrowLeft, CalendarDays, LoaderCircle, ReceiptText, RefreshCw, WifiOff, X } from "lucide-react"
 import {
-  WebLedgerContent, type WebLedgerDateGroup, type WebLedgerError,
+  WebLedgerContent, WebLedgerFilter, type WebLedgerDateGroup, type WebLedgerError,
 } from "./kotlin"
 import type { LedgerRoute } from "./ledgerNavigation"
 import { useScreenState } from "./useScreenState"
@@ -21,24 +21,20 @@ const errors: Record<WebLedgerError["name"], string> = {
 }
 
 function LedgerDay({ group }: { group: WebLedgerDateGroup }) {
-  const count = group.entries.length
   return (
     <section className="ledger-day">
-      <h3 className="line">
+      <h3>
         <time dateTime={group.date}>{formatDate(group.date)}</time>
-        <span>{count === 1 ? "1 entry" : count + " entries"}</span>
       </h3>
       <ul>
         {group.entries.map(entry => (
           <li key={entry.id}>
-            <div>
-              <strong>{entry.otherAccount}</strong>
-              {entry.description && <p>{entry.description}</p>}
-            </div>
             <div className="postings">
-              {entry.debit && <div>{entry.debit} <span className="debit">Debit</span></div>}
-              {entry.credit && <div>{entry.credit} <span className="credit">Credit</span></div>}
+              {entry.debit && <strong>{entry.debit}{entry.showSideLabels && <span className="debit"> Debit</span>}</strong>}
+              {entry.credit && <strong>{entry.credit}{entry.showSideLabels && <span className="credit"> Credit</span>}</strong>}
+              <strong>{entry.title}</strong>
             </div>
+            {entry.subtitle && <p>{entry.subtitle}</p>}
           </li>
         ))}
       </ul>
@@ -52,6 +48,7 @@ export default function AccountLedgerPage({ store, back, label }: LedgerRoute) {
   const { actions } = store
   const [choosingDates, setChoosingDates] = useState(false)
   const loaded = content instanceof WebLedgerContent.Loaded ? content : null
+  const emptyHistory = canFilterTotals ? "No transactions for this account yet" : "No transactions in this period"
   const busy = content === WebLedgerContent.Loading || loaded?.isRefreshing
 
   return (
@@ -67,7 +64,7 @@ export default function AccountLedgerPage({ store, back, label }: LedgerRoute) {
         <div className="ledger-period">
           <div>
             <strong>{formatRange(state)}</strong>
-            {canFilterTotals && <p>Dates apply to totals only. History shows all entries.</p>}
+            {canFilterTotals && <p>Dates apply to totals only.</p>}
           </div>
           {canFilterTotals && <button className="secondary" aria-haspopup="dialog" onClick={() => setChoosingDates(true)}>
             <CalendarDays size={16} />Filter totals
@@ -78,6 +75,13 @@ export default function AccountLedgerPage({ store, back, label }: LedgerRoute) {
       <section className="panel" aria-label="Transaction history" aria-busy={busy}>
         <div className="toolbar">
           <h2>Transaction history</h2>
+          {loaded && <div className="filters" role="group" aria-label="Filter transaction history">
+            {WebLedgerFilter.values().map(filter =>
+              <button key={filter.name} aria-pressed={state.filter === filter} onClick={() => actions.selectFilter(filter)}>
+                {filter.label}
+              </button>
+            )}
+          </div>}
           <button className="secondary refresh" disabled={busy} aria-label="Refresh ledger" onClick={() => actions.refresh()}>
             <RefreshCw size={16} className={busy ? "spin" : ""} /><span>Refresh</span>
           </button>
@@ -94,7 +98,7 @@ export default function AccountLedgerPage({ store, back, label }: LedgerRoute) {
           <button className="secondary" onClick={() => actions.retry()}>Try again</button>
         </div>}
         {loaded && loaded.groups.length === 0 && <div className="message" role="status">
-          <ReceiptText /><h2>{canFilterTotals ? "No transactions for this account yet" : "No transactions in this period"}</h2>
+          <ReceiptText /><h2>{state.filter === WebLedgerFilter.ALL ? emptyHistory : "No matching transactions"}</h2>
         </div>}
         {loaded?.groups.map(group => <LedgerDay key={group.date} group={group} />)}
       </section>

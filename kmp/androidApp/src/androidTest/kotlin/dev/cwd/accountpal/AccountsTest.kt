@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -174,9 +175,21 @@ class AccountsTest {
     }
 
     @Test
+    fun newAccountFocusesNameDuringTheOpeningSlide() {
+        openAccounts()
+        ui.withPausedClock {
+            icon("Add account").performClick()
+            ui.mainClock.advanceTimeBy(112)
+            text("Account name").assertIsFocused()
+        }
+        text("Account name").assertIsFocused()
+    }
+
+    @Test
     fun createRequiresTypeAndNameAndRejectsDuplicatesEvenWhenDisabled() {
         openAccounts()
         newAccount()
+        text("Account name").assertIsFocused()
         text("Enabled").assertIsOn()
         text("Credit & debit").assertIsDisplayed()
         tap("Save account")

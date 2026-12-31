@@ -12,11 +12,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.transactions.TransactionError
 import dev.cwd.accountpal.feature.transactions.form.TransactionAccountsState
+import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormScreenState
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormStatus
 import dev.cwd.accountpal.ui.components.DeferredContent
 import dev.cwd.accountpal.ui.components.FormError
 import dev.cwd.accountpal.ui.components.FormLayout
+import dev.cwd.accountpal.ui.components.focusOnOpen
 import dev.cwd.accountpal.ui.components.formFieldColors
 import dev.cwd.accountpal.ui.components.rememberDeferredContent
 import dev.cwd.accountpal.ui.message
@@ -47,7 +49,10 @@ internal fun TransactionFormScreen(
     }
     FormLayout(title, enabled, onBack) {
         state.review?.let { ReviewHeader(it) }
-        AmountField(state.data.amount, enabled, state.errors.amount != null, onAmount)
+        AmountField(
+            state.data.amount, enabled, state.errors.amount != null, onAmount,
+            modifier = Modifier.focusOnOpen(state.mode is TransactionFormMode.Create),
+        )
         TransactionDateField(state.data.date, enabled, state.errors.dateRequired, onDate)
         AccountFields(state, presentation, enabled, onCredit, onDebit, onRetryAccounts)
         OutlinedTextField(

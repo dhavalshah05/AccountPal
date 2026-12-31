@@ -17,7 +17,7 @@ import dev.cwd.accountpal.ui.formatting.label
 import kotlinx.datetime.LocalDate
 
 @Composable
-internal fun DateHeader(date: LocalDate, summary: String) {
+internal fun DateHeader(date: LocalDate, summary: String? = null) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
     FlowRow(
@@ -27,6 +27,6 @@ internal fun DateHeader(date: LocalDate, summary: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(date.label(), Modifier.padding(end = 8.dp), color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleSmall)
-        Text(summary, color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleSmall)
+        if (summary != null) Text(summary, color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleSmall)
     }
 }

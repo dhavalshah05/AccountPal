@@ -4,7 +4,6 @@ import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
-import dev.cwd.accountpal.api.reports.AccountLedgerEntry
 import dev.cwd.accountpal.api.reports.LedgerError
 import kotlinx.datetime.LocalDate
 
@@ -13,11 +12,14 @@ sealed interface AccountLedgerMode {
     data class Report(val range: DateRange) : AccountLedgerMode
 }
 
+enum class LedgerFilter(val label: String) { ALL("All"), CREDIT("Credit"), DEBIT("Debit") }
+
 data class AccountLedgerScreenState(
     val accountName: String,
     val mode: AccountLedgerMode,
     val range: DateRange,
     val content: AccountLedgerContent = AccountLedgerContent.Loading,
+    val filter: LedgerFilter = LedgerFilter.ALL,
 )
 
 sealed interface AccountLedgerContent {
@@ -42,7 +44,16 @@ sealed interface LedgerSummary {
     ) : LedgerSummary
 }
 
-data class LedgerDateGroup(val date: LocalDate, val entries: List<AccountLedgerEntry>)
+data class LedgerDateGroup(val date: LocalDate, val entries: List<LedgerEntryRow>)
+
+data class LedgerEntryRow(
+    val id: String,
+    val title: String,
+    val subtitle: String?,
+    val showSideLabels: Boolean,
+    val debit: String?,
+    val credit: String?,
+)
 
 sealed interface AccountLedgerScreenError {
     data class Common(val error: CommonError) : AccountLedgerScreenError

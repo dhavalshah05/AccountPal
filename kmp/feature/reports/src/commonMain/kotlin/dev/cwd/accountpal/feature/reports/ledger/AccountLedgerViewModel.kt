@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.reports.AccountLedger
 import dev.cwd.accountpal.api.reports.AccountLedgerEntry
 import dev.cwd.accountpal.api.reports.LedgerHistory
@@ -38,9 +39,30 @@ class AccountLedgerViewModel(
     private val mutableState = MutableStateFlow(AccountLedgerScreenState(accountName, mode, initialRange))
     val state = mutableState.asStateFlow()
     private var loadJob: Job? = null
+    private var entries = emptyList<AccountLedgerEntry>()
 
     init {
         refresh()
+    }
+
+    fun selectFilter(filter: LedgerFilter) {
+        if (!viewModelScope.isActive || filter == state.value.filter) return
+        val current = state.value.content
+        val content = if (current is AccountLedgerContent.Loaded) {
+            current.copy(groups = visibleGroups(filter))
+        } else current
+        mutableState.value = state.value.copy(filter = filter, content = content)
+    }
+
+    private fun visibleGroups(filter: LedgerFilter): List<LedgerDateGroup> {
+        val visible = when (filter) {
+            LedgerFilter.ALL -> entries
+            LedgerFilter.CREDIT -> entries.filter { it.creditInPaisa != null }
+            LedgerFilter.DEBIT -> entries.filter { it.debitInPaisa != null }
+        }
+        return visible.groupBy(AccountLedgerEntry::date).map { (date, day) ->
+            LedgerDateGroup(date, day.map { it.toRow(filter) })
+        }
     }
 
     fun applyTotalsRange(range: DateRange): Boolean {
@@ -74,8 +96,8 @@ class AccountLedgerViewModel(
     }
 
     private fun showLedger(ledger: AccountLedger) {
-        val groups = ledger.entries.groupBy(AccountLedgerEntry::date)
-            .map { (date, entries) -> LedgerDateGroup(date, entries) }
+        entries = ledger.entries
+        val groups = visibleGroups(state.value.filter)
         val summary = when (mode) {
             AccountLedgerMode.FullHistory -> LedgerSummary.Totals(ledger.debit, ledger.credit, ledger.net)
             is AccountLedgerMode.Report -> LedgerSummary.Report(ledger.opening, ledger.debit, ledger.credit, ledger.closing)
@@ -100,3 +122,12 @@ class AccountLedgerViewModel(
         mutableState.value = state.value.copy(content = content)
     }
 }
+
+private fun AccountLedgerEntry.toRow(filter: LedgerFilter) = LedgerEntryRow(
+    id = id,
+    title = description.ifBlank { otherAccount },
+    showSideLabels = filter == LedgerFilter.ALL,
+    subtitle = if (description.isBlank()) null else otherAccount,
+    debit = if (filter == LedgerFilter.CREDIT) null else debitInPaisa?.let(::formatMoney),
+    credit = if (filter == LedgerFilter.DEBIT) null else creditInPaisa?.let(::formatMoney),
+)

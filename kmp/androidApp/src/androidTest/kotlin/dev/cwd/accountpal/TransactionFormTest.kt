@@ -5,7 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -89,7 +95,7 @@ class TransactionFormTest {
         ui.withPausedClock {
             text("+ New").performClick()
             ui.mainClock.advanceTimeBy(112)
-            text("Amount").assertIsDisplayed()
+            text("Amount").assertIsDisplayed().assertIsFocused()
             ui.runOnIdle { assertEquals(2, accounts.loads) }
             text("Credit account").assertIsNotEnabled()
             text("Debit account").assertIsNotEnabled()
@@ -142,19 +148,41 @@ class TransactionFormTest {
     }
 
     @Test
+    fun creditPickerKeepsSearchBelowTheScrollingAccountsUntilTapped() {
+        accounts.rows += (1..24).map { bank.copy(id = "card$it", name = "Card $it") }
+        show()
+        newTransaction()
+        tap("Credit account")
+        val search = text("Find an account").assertIsDisplayed().assertIsNotFocused()
+        val top = search.fetchSemanticsNode().boundsInRoot.top
+        val list = ui.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("HDFC Bank")))
+        assertTrue(list.fetchSemanticsNode().boundsInRoot.bottom <= top)
+        list.performScrollToIndex(24)
+        text("Card 24").assertIsDisplayed()
+        assertEquals(top, search.fetchSemanticsNode().boundsInRoot.top, 1f)
+
+        search.performClick().assertIsFocused().performTextInput("missing")
+        text("No matching accounts.").assertIsDisplayed()
+        search.assertIsDisplayed().performTextReplacement("hdfc")
+        text("HDFC Bank").assertIsDisplayed()
+    }
+
+    @Test
     fun createUsesEligibleAccountsAndRefreshesTheListingOnce() {
         show()
         newTransaction()
+        text("Amount").assertIsFocused()
         val date = todayInIndia()
         text(date.label()).assertIsDisplayed()
         type("Amount", "125.05")
         tap("Credit account")
         text("Groceries").assertDoesNotExist()
-        text("Find an account").performTextReplacement("cash")
+        text("Find an account").assertIsNotFocused().performClick().performTextInput("cash")
         text("No matching accounts.").assertIsDisplayed()
         text("Find an account").performTextReplacement(" hdfc ")
         text("HDFC Bank").performClick()
         tap("Debit account")
+        text("Find an account").assertIsNotFocused()
         text("Groceries").performClick()
         type("Description (optional)", "Dinner")
         saveWithKeyboardOpen("Save transaction")
@@ -379,7 +407,7 @@ class TransactionFormTest {
         text("Cancel").performClick()
         text("28 Dec 2026").assertIsDisplayed()
         tap("Credit account")
-        text("Find an account").assertIsDisplayed()
+        text("Find an account").assertIsDisplayed().assertIsNotFocused()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         text("Save changes").assertIsNotEnabled()
         back()

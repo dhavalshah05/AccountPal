@@ -37,7 +37,7 @@ internal fun FilterTabs(modifier: Modifier = Modifier, content: @Composable RowS
 }
 
 @Composable
-internal fun RowScope.FilterTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+internal fun RowScope.FilterTab(label: String, count: Int? = null, selected: Boolean, onClick: () -> Unit) {
     val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     FlowRow(
@@ -58,14 +58,16 @@ internal fun RowScope.FilterTab(label: String, count: Int, selected: Boolean, on
             color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Text(
-            count.toString(),
-            modifier = Modifier.widthIn(min = 22.dp)
-                .background(if (selected) colors.primary else colors.surfaceContainerHighest, CircleShape)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) colors.onPrimary else colors.onSurface,
-            textAlign = TextAlign.Center,
-        )
+        if (count != null) {
+            Text(
+                count.toString(),
+                modifier = Modifier.widthIn(min = 22.dp)
+                    .background(if (selected) colors.primary else colors.surfaceContainerHighest, CircleShape)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) colors.onPrimary else colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

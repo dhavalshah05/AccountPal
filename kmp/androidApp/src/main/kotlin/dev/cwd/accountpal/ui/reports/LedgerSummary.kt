@@ -40,7 +40,7 @@ internal fun LedgerHeader(
         Text(range.label(), style = MaterialTheme.typography.titleSmall)
         if (fullHistory) {
             Text(
-                "Dates apply to totals only. History shows all transactions.",
+                "Dates apply to totals only.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )

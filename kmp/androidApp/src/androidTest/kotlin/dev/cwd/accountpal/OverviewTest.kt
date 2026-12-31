@@ -123,7 +123,7 @@ class OverviewTest {
 
     private fun assertLedger(name: String, range: DateRange) {
         text("Account ledger").assertIsDisplayed()
-        text("Filter totals").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Filter totals").assertDoesNotExist()
         assertEquals(LedgerRequest(name, range, LedgerHistory.WITHIN_RANGE), reports.requests.last())
     }
 

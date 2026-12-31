@@ -43,10 +43,23 @@ test("account name opens full history, while the pencil still edits", async ({ p
   await expect(page.getByText("Opening balance")).toHaveCount(0)
   await expect(page.locator("time")).toHaveText(["12 Dec 2026", "29 Nov 2026"])
   await expect(page.getByRole("listitem")).toContainText([
-    /Food.*Dinner.*₹450 Credit/, /Bank.*₹85 Debit/, /Taxi.*₹10 Credit/,
+    /₹450 Credit.*Dinner.*Food/, /₹85 Debit.*Bank/, /₹10 Credit.*Taxi/,
   ])
   await expect(page.getByText(description)).toBeVisible()
-  await expect(page.getByText("2 entries")).toBeVisible()
+  await expect(page.getByText("2 entries")).toHaveCount(0)
+  const filters = page.getByRole("group", { name: "Filter transaction history" })
+  const all = filters.getByRole("button", { name: "All" })
+  await expect(all).toHaveAttribute("aria-pressed", "true")
+  await filters.getByRole("button", { name: "Debit" }).click()
+  await expect(page.getByRole("listitem")).toHaveText([/₹85\s*Bank/])
+  await expect(page.locator("time")).toHaveText(["12 Dec 2026"])
+  await expect(page.getByText("₹375 Credit")).toBeVisible()
+  await filters.getByRole("button", { name: "Credit" }).click()
+  await expect(page.getByRole("listitem")).toHaveText([/₹450\s*Dinner.*Food/, /₹10\s*Taxi/])
+  await all.click()
+  await expect(page.getByRole("listitem")).toHaveText([
+    /₹450 Credit.*Dinner.*Food/, /₹85 Debit.*Bank/, /₹10 Credit.*Taxi/,
+  ])
   expect(requests).toEqual([{ account: "Old Wallet", filterHistory: "false" }])
   await page.getByRole("link", { name: "Back to Accounts" }).click()
   await expect(page.getByRole("button", { name: "Disabled 1" })).toHaveAttribute("aria-pressed", "true")
@@ -142,8 +155,11 @@ test("lifetime report renders both postings once and omits a side for zero balan
   await page.getByRole("link", { name: /Cash/ }).click()
   expect(new URL((await request).url()).searchParams.toString()).toBe("account=Cash&filterHistory=true")
   await expect(page.locator("dd")).toHaveText(["₹0", "₹1", "₹1", "₹0"])
-  await expect(page.getByRole("listitem")).toHaveText([/Cash.*₹1 Debit.*₹1 Credit/])
-  await expect(page.getByText("1 entry")).toBeVisible()
+  await expect(page.getByRole("listitem")).toHaveText([/₹1 Debit.*₹1 Credit.*Cash/])
+  await expect(page.getByText("1 entry")).toHaveCount(0)
+  await page.getByRole("button", { name: "Credit", exact: true }).click()
+  await expect(page.getByRole("listitem")).toHaveText([/₹1\s*Cash/])
+  await expect(page.getByRole("listitem")).not.toContainText("Debit")
 })
 
 test("retries unavailable accounts, keeps rows on failed refresh and closes on expiry", async ({ page }) => {

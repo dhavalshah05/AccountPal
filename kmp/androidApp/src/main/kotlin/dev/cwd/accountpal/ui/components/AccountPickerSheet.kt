@@ -52,18 +52,10 @@ internal fun AccountPickerSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Find an account") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-            )
             if (matches.isEmpty()) {
                 Text("No matching accounts.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LazyColumn {
+            LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(matches, key = { it.id }) { account ->
                     val selected = account.id == selectedId
                     Row(
@@ -79,6 +71,14 @@ internal fun AccountPickerSheet(
                     }
                 }
             }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Find an account") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+            )
         }
     }
 }

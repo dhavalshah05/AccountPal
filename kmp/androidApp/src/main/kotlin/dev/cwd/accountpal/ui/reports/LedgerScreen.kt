@@ -2,14 +2,15 @@ package dev.cwd.accountpal.ui.reports
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,11 +21,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.reports.LedgerError
 import dev.cwd.accountpal.api.reports.ReportsRepository
@@ -35,10 +38,13 @@ import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerScreenError
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerScreenState
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerViewModel
 import dev.cwd.accountpal.feature.reports.ledger.LedgerDateGroup
+import dev.cwd.accountpal.feature.reports.ledger.LedgerFilter
 import dev.cwd.accountpal.ui.components.DateHeader
 import dev.cwd.accountpal.ui.components.DateRangeSheet
 import dev.cwd.accountpal.ui.components.DeferredContent
 import dev.cwd.accountpal.ui.components.ErrorBanner
+import dev.cwd.accountpal.ui.components.FilterTab
+import dev.cwd.accountpal.ui.components.FilterTabs
 import dev.cwd.accountpal.ui.components.ScreenHeader
 import dev.cwd.accountpal.ui.components.rememberDeferredContent
 import dev.cwd.accountpal.ui.components.revealModifier
@@ -54,12 +60,13 @@ internal fun LedgerRoute(
 ) {
     val model = viewModel { AccountLedgerViewModel(name, mode, reports, totalsRange) }
     val state by model.state.collectAsStateWithLifecycle()
-    LedgerScreen(state, model::applyTotalsRange, model::refresh, model::dismissRefreshError, onBack)
+    LedgerScreen(state, model::selectFilter, model::applyTotalsRange, model::refresh, model::dismissRefreshError, onBack)
 }
 
 @Composable
 private fun LedgerScreen(
     state: AccountLedgerScreenState,
+    onFilter: (LedgerFilter) -> Unit,
     onApply: (DateRange) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
@@ -74,18 +81,12 @@ private fun LedgerScreen(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding()) {
             ScreenHeader("Account ledger", enabled = true, onBack = onBack)
-            key(state.range) {
+            key(state.range, state.filter) {
                 ReportList(
                     loaded?.isRefreshing == true, loaded?.refreshError?.message(), onRefresh, onDismiss,
-                    actions = if (fullHistory) {
-                        {
-                            FilledTonalButton(
-                                onClick = { filtering = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                            ) { Text("Filter totals") }
-                        }
-                    } else null,
+                    actions = {
+                        LedgerActions(state.filter, onFilter, fullHistory) { filtering = true }
+                    },
                 ) {
                     item("account") {
                         LedgerHeader(state.accountName, loaded?.account?.enabled, state.range, fullHistory, reveal)
@@ -99,7 +100,7 @@ private fun LedgerScreen(
                         is AccountLedgerContent.Error -> item("error") {
                             Box(reveal) { ErrorBanner(content.error.message(), onRetry = onRefresh) }
                         }
-                        is AccountLedgerContent.Loaded -> ledgerHistory(content, fullHistory, reveal)
+                        is AccountLedgerContent.Loaded -> ledgerHistory(content, fullHistory, state.filter, reveal)
                         AccountLedgerContent.Loading, null -> Unit
                     }
                 }
@@ -118,7 +119,31 @@ private fun LedgerScreen(
     }
 }
 
-private fun LazyListScope.ledgerHistory(content: AccountLedgerContent.Loaded, fullHistory: Boolean, reveal: Modifier) {
+@Composable
+private fun RowScope.LedgerActions(
+    filter: LedgerFilter,
+    onFilter: (LedgerFilter) -> Unit,
+    fullHistory: Boolean,
+    onFilterTotals: () -> Unit,
+) {
+    FilterTabs(Modifier.weight(1f)) {
+        LedgerFilter.entries.forEach { option ->
+            FilterTab(option.label, selected = filter == option) { onFilter(option) }
+        }
+    }
+    if (fullHistory) {
+        FilledTonalIconButton(onClick = onFilterTotals, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
+            Icon(painterResource(R.drawable.ic_options), "Filter totals")
+        }
+    }
+}
+
+private fun LazyListScope.ledgerHistory(
+    content: AccountLedgerContent.Loaded,
+    fullHistory: Boolean,
+    filter: LedgerFilter,
+    reveal: Modifier,
+) {
     item("summary") { Box(reveal) { LedgerTotals(content.summary) } }
     item("history") {
         Text(
@@ -130,7 +155,12 @@ private fun LazyListScope.ledgerHistory(content: AccountLedgerContent.Loaded, fu
     if (content.groups.isEmpty()) {
         item {
             Box(reveal) {
-                ReportEmpty(if (fullHistory) "No transactions for this account yet." else "No transactions in this period.")
+                val message = when {
+                    filter != LedgerFilter.ALL -> "No matching transactions."
+                    fullHistory -> "No transactions for this account yet."
+                    else -> "No transactions in this period."
+                }
+                ReportEmpty(message)
             }
         }
     }
@@ -138,9 +168,7 @@ private fun LazyListScope.ledgerHistory(content: AccountLedgerContent.Loaded, fu
 }
 
 private fun LazyListScope.ledgerDay(group: LedgerDateGroup, reveal: Modifier) {
-    val count = group.entries.size
-    val summary = if (count == 1) "1 transaction" else "$count transactions"
-    stickyHeader(key = "date-${group.date}") { Box(reveal) { DateHeader(group.date, summary) } }
+    stickyHeader(key = "date-${group.date}") { Box(reveal) { DateHeader(group.date) } }
     itemsIndexed(group.entries, key = { _, entry -> "entry-${entry.id}" }) { index, entry ->
         Box(reveal) { LedgerRow(entry, last = index == group.entries.lastIndex) }
     }

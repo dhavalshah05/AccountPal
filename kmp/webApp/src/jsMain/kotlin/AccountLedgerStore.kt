@@ -4,6 +4,7 @@ import dev.cwd.accountpal.api.reports.ReportsRepository
 import dev.cwd.accountpal.feature.reports.common.LedgerTotalsRange
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerMode
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerViewModel
+import dev.cwd.accountpal.feature.reports.ledger.LedgerFilter
 
 @JsExport
 typealias AccountLedgerStore = ScreenStore<AccountLedgerSnapshot, AccountLedgerActions>
@@ -28,6 +29,7 @@ class AccountLedgerActions internal constructor(private val model: AccountLedger
         return model.applyTotalsRange(range)
     }
 
+    fun selectFilter(filter: WebLedgerFilter) = model.selectFilter(LedgerFilter.valueOf(filter.name))
     fun clearTotalsRange() = model.clearTotalsRange()
     fun refresh() = model.refresh()
     fun retry() = model.retry()

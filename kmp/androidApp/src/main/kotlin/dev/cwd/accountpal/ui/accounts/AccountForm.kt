@@ -38,6 +38,7 @@ import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.ui.components.FormError
 import dev.cwd.accountpal.ui.components.FormLayout
 import dev.cwd.accountpal.ui.components.SelectionField
+import dev.cwd.accountpal.ui.components.focusOnOpen
 import dev.cwd.accountpal.ui.components.formFieldColors
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
@@ -67,7 +68,7 @@ internal fun AccountForm(
             onValueChange = onName ?: {},
             readOnly = onName == null,
             enabled = !saving,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusOnOpen(onName != null),
             singleLine = true,
             label = { Text("Account name") },
             placeholder = { Text("e.g. Wallet") },

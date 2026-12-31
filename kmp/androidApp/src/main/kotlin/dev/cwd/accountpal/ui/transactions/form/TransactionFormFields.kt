@@ -43,7 +43,13 @@ import dev.cwd.accountpal.ui.message
 import kotlinx.datetime.LocalDate
 
 @Composable
-internal fun AmountField(amount: String, enabled: Boolean, invalid: Boolean, onChange: (String) -> Unit) {
+internal fun AmountField(
+    amount: String,
+    enabled: Boolean,
+    invalid: Boolean,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     OutlinedTextField(
         value = amount,
         onValueChange = onChange,
@@ -60,7 +66,7 @@ internal fun AmountField(amount: String, enabled: Boolean, invalid: Boolean, onC
             { FormError("Enter a positive amount with up to two decimal places.") }
         } else null,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

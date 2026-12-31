@@ -39,19 +39,12 @@
   font-size: 13px;
   padding: 10px 26px;
 }
-.ledger-day h3 span { color: #625a83; font-weight: 500; }
 .ledger-day ul { list-style: none; margin: 0; padding: 0; }
-.ledger-day li {
-  display: grid;
-  grid-template-columns: 1fr fit-content(46%);
-  gap: 14px;
-  padding: 16px 26px;
-  align-items: center;
-}
+.ledger-day li { padding: 16px 26px; }
 .ledger-day li + li { border-top: 1px solid var(--line); }
 .ledger-day p { margin-top: 4px; color: var(--muted); font-size: 14px; white-space: pre-wrap; }
-.ledger .postings { text-align: right; font-weight: 700; line-height: 1.6; }
-.ledger .postings span { display: inline-block; width: 48px; }
+.ledger .postings { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ledger .postings span { margin-left: 4px; }
 @media(max-width: 800px) {
   .ledger-summary { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ledger-summary div:last-child:nth-child(3) { grid-column: 1 / -1; }
@@ -63,7 +56,6 @@
   .ledger-summary div { padding: 12px; }
   .ledger-summary dd { font-size: 15px; }
   .ledger-day h3, .ledger-day li { padding-inline: 14px; }
-  .ledger-day li { font-size: 14px; gap: 8px; }
+  .ledger-day li { font-size: 14px; }
   .ledger-day p { font-size: 13px; }
-  .ledger .postings span { width: auto; }
 }

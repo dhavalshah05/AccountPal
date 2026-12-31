@@ -2,15 +2,22 @@
 
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.formatMagnitude
-import dev.cwd.accountpal.api.common.formatMoney
-import dev.cwd.accountpal.api.reports.AccountLedgerEntry
 import dev.cwd.accountpal.api.reports.balanceSide
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerContent
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerMode
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerScreenError
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerScreenState
 import dev.cwd.accountpal.feature.reports.ledger.LedgerDateGroup
+import dev.cwd.accountpal.feature.reports.ledger.LedgerEntryRow
+import dev.cwd.accountpal.feature.reports.ledger.LedgerFilter
 import dev.cwd.accountpal.feature.reports.ledger.LedgerSummary
+
+@JsExport
+enum class WebLedgerFilter {
+    ALL, CREDIT, DEBIT;
+
+    val label get() = LedgerFilter.valueOf(name).label
+}
 
 @JsExport
 enum class WebLedgerError {
@@ -46,12 +53,13 @@ sealed class WebLedgerSummary {
 }
 
 @JsExport
-class WebLedgerEntry internal constructor(entry: AccountLedgerEntry) {
+class WebLedgerEntry internal constructor(entry: LedgerEntryRow) {
     val id = entry.id
-    val otherAccount = entry.otherAccount
-    val description = entry.description
-    val debit = entry.debitInPaisa?.let { formatMoney(it) }
-    val credit = entry.creditInPaisa?.let { formatMoney(it) }
+    val title = entry.title
+    val subtitle = entry.subtitle
+    val showSideLabels = entry.showSideLabels
+    val debit = entry.debit
+    val credit = entry.credit
 }
 
 @JsExport
@@ -83,6 +91,7 @@ sealed class WebLedgerContent {
 @JsExport
 class AccountLedgerSnapshot internal constructor(state: AccountLedgerScreenState) {
     val accountName = state.accountName
+    val filter = WebLedgerFilter.valueOf(state.filter.name)
     val canFilterTotals = state.mode == AccountLedgerMode.FullHistory
     val start = state.range.start?.toString()
     val end = state.range.end?.toString()

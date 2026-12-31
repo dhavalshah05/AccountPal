@@ -39,6 +39,7 @@ test("defaults to today's date in India for each new form", async ({ page }) => 
 
 test("searches eligible accounts, saves once and refreshes the list", async ({ page }) => {
   const form = await openForm(page)
+  await expect(form.getByLabel("Amount (₹)")).toBeFocused()
   await form.getByLabel("Amount (₹)").fill("1250.50")
   await form.getByLabel("Date").fill("2026-12-13")
   const credit = form.getByRole("combobox", { name: "Credit account" })

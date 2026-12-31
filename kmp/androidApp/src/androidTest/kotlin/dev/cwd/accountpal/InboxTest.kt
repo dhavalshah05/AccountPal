@@ -142,6 +142,7 @@ class InboxTest {
         text("Mappings").performClick()
         text("Choose an account").performClick()
         text("Bank").assertDoesNotExist()
+        text("Find an account").assertIsDisplayed().assertIsNotFocused()
         text("Food").performClick()
         text("Food").assertIsDisplayed()
         text("Credit").performClick()
