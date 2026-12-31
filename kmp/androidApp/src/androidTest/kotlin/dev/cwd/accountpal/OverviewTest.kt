@@ -147,6 +147,10 @@ class OverviewTest {
         assertTrue(list().fetchSemanticsNode().boundsInRoot.bottom > report.bottom)
         assertEquals(tabs, tab("Overview").fetchSemanticsNode().boundsInRoot)
 
+        tab("Transactions").performClick()
+        tab("Overview").performClick()
+        labels.forEach { text(it).assertDoesNotExist() }
+
         list().performTouchInput { swipeDown(startY = centerY, endY = centerY + height * 0.15f, durationMillis = 400) }
         text("Savings").assertDoesNotExist()
         assertEquals(controls, labels.map { text(it).fetchSemanticsNode().boundsInRoot })

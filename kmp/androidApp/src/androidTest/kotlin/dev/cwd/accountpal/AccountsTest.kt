@@ -21,10 +21,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.cwd.accountpal.api.accounts.Account
@@ -431,6 +433,39 @@ class AccountsTest {
         tab("Accounts")
         newAccount()
         text("Private account").assertDoesNotExist()
+    }
+
+    @Test
+    fun hiddenAccountActionsStayHiddenAfterProfileAndEdit() {
+        accounts.rows = (1..80).map { bank.copy(id = "$it", name = "Account $it") }
+        openAccounts()
+        val list = ui.onNode(hasScrollToIndexAction())
+        list.performTouchInput { swipeUp() }
+        icon("Search accounts").assertDoesNotExist()
+        icon("Open profile").performClick()
+        text("Profile").assertIsDisplayed()
+        returnToAccountsWithHiddenActions()
+
+        list.performScrollToIndex(16)
+        val position = text("Account 16").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        icon("Edit Account 16").performClick()
+        text("Edit account").assertIsDisplayed()
+        returnToAccountsWithHiddenActions()
+        assertEquals(position, text("Account 16").fetchSemanticsNode().boundsInRoot)
+        list.performScrollToIndex(0)
+        icon("Search accounts").assertIsDisplayed()
+    }
+
+    private fun returnToAccountsWithHiddenActions() {
+        ui.withPausedClock {
+            icon("Back").performClick()
+            ui.mainClock.advanceTimeBy(64)
+            ui.onNode(hasScrollToIndexAction()).assertExists()
+            icon("Search accounts").assertDoesNotExist()
+            ui.mainClock.advanceTimeBy(64)
+            icon("Search accounts").assertDoesNotExist()
+        }
+        icon("Search accounts").assertDoesNotExist()
     }
 
     @Test

@@ -54,7 +54,10 @@ class InboxTest {
         ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"))
         text("Cafe 1").assertDoesNotExist()
         text("Mappings").performClick()
-        ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"), text("Debit"), text("Credit"))
+        ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"), text("Debit"), text("Credit")) {
+            text("Transactions").performClick()
+            text("Inbox").performClick()
+        }
         text("Credit").performClick()
         text("Card").assertIsDisplayed()
         ui.onFilterTab("Credit", 1).assertIsSelected()

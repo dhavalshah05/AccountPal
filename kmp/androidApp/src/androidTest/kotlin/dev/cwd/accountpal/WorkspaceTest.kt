@@ -176,6 +176,12 @@ class WorkspaceTest {
         assertTrue(list.fetchSemanticsNode().boundsInRoot.bottom > listBounds.bottom)
         assertEquals(tabBounds, tabs.fetchSemanticsNode().boundsInRoot)
 
+        tab("Accounts").performClick()
+        ui.onNodeWithContentDescription("Search accounts").assertIsDisplayed()
+        tabs.performClick()
+        dates.assertDoesNotExist()
+        create.assertDoesNotExist()
+
         list.performTouchInput { swipeDown(startY = centerY, endY = centerY + height * 0.15f, durationMillis = 400) }
         ui.onNodeWithText("Item 1").assertDoesNotExist()
         dates.assertIsDisplayed()

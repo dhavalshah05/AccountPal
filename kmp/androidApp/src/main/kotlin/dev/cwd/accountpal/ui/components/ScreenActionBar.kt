@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -53,11 +55,21 @@ internal fun ScreenWithActionBar(
         return
     }
     val touchSlop = LocalViewConfiguration.current.touchSlop
-    val scroll = remember(listState, touchSlop) { ScreenActionBarScroll(touchSlop) }
+    val scroll = rememberSaveable(
+        listState, touchSlop,
+        saver = Saver(
+            save = { it.visible },
+            restore = { ScreenActionBarScroll(touchSlop, initiallyVisible = it) },
+        ),
+    ) { ScreenActionBarScroll(touchSlop) }
     var screenHeight by remember { mutableIntStateOf(0) }
     // If hiding the bar removes all scroll range, the list snaps back to the top.
     val keepVisible by remember(listState) {
-        derivedStateOf { !listState.canScrollBackward || listState.layoutInfo.fitsWithin(screenHeight) }
+        derivedStateOf {
+            // The saved position is available before the first layout computes canScrollBackward.
+            val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            atTop || listState.layoutInfo.fitsWithin(screenHeight)
+        }
     }
     Column(modifier.fillMaxSize().onSizeChanged { screenHeight = it.height }) {
         Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(scroll), contentAlignment = Alignment.TopCenter) {
@@ -76,7 +88,8 @@ internal fun ScreenWithActionBar(
 
 private fun LazyListLayoutInfo.fitsWithin(height: Int): Boolean {
     if (visibleItemsInfo.size != totalItemsCount) return false
-    val first = visibleItemsInfo.firstOrNull() ?: return true
+    // Before the first measurement, keep the restored visibility.
+    val first = visibleItemsInfo.firstOrNull() ?: return false
     val last = visibleItemsInfo.last()
     val contentHeight = last.offset + last.size - first.offset
     return beforeContentPadding + contentHeight + afterContentPadding <= height
@@ -98,8 +111,11 @@ private fun ScreenActionBar(content: @Composable RowScope.() -> Unit) {
     }
 }
 
-internal class ScreenActionBarScroll(private val threshold: Float) : NestedScrollConnection {
-    var visible by mutableStateOf(true)
+internal class ScreenActionBarScroll(
+    private val threshold: Float,
+    initiallyVisible: Boolean = true,
+) : NestedScrollConnection {
+    var visible by mutableStateOf(initiallyVisible)
         private set
     private var distance = 0f
 

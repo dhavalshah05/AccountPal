@@ -90,7 +90,10 @@ class ReportsTest {
         ui.checkBottomControls(
             tab("Balances"), ui.onFilterTab("Credit", 80), ui.onFilterTab("Debit", 0),
             ui.onFilterTab("Settled", 0), ui.onNodeWithContentDescription("Period and sort"),
-        )
+        ) {
+            tab("Transactions").performClick()
+            tab("Balances").performClick()
+        }
         text("Account balances").assertDoesNotExist()
         ui.onFilterTab("Debit", 0).performClick()
         text("No debit accounts.").assertIsDisplayed()
@@ -105,7 +108,11 @@ class ReportsTest {
         tab("Accounts").performClick()
         tap("Bank")
         text("Net balance").assertIsDisplayed()
-        ui.checkBottomControls(null, tab("All"), tab("Credit"), tab("Debit"), totalsOptions())
+        ui.checkBottomControls(null, tab("All"), tab("Credit"), tab("Debit"), totalsOptions()) {
+            ui.activityRule.scenario.recreate()
+            show()
+            text("Account ledger").assertIsDisplayed()
+        }
         text("Net balance").assertDoesNotExist()
         totalsOptions().performClick()
         text("Date range").assertIsDisplayed()

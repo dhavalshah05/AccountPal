@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 internal fun SemanticsNodeInteractionsProvider.checkBottomControls(
     tab: SemanticsNodeInteraction?,
     vararg controls: SemanticsNodeInteraction,
+    whileHidden: () -> Unit = {},
 ) {
     val list = onNode(hasScrollToIndexAction())
     val original = list.fetchSemanticsNode().boundsInRoot
@@ -27,6 +28,9 @@ internal fun SemanticsNodeInteractionsProvider.checkBottomControls(
     controls.forEach { it.assertDoesNotExist() }
     assertTrue(list.fetchSemanticsNode().boundsInRoot.bottom > original.bottom)
     assertEquals(navigation, tab?.fetchSemanticsNode()?.boundsInRoot)
+
+    whileHidden()
+    controls.forEach { it.assertDoesNotExist() }
 
     list.performTouchInput { swipeDown(startY = centerY, endY = centerY + height * 0.15f, durationMillis = 400) }
     assertEquals(positions, controls.map { it.assertIsDisplayed().fetchSemanticsNode().boundsInRoot })
