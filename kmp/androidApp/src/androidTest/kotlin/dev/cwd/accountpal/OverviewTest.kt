@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -181,11 +182,22 @@ class OverviewTest {
     }
 
     @Test
+    fun dailySpendingMatchesOverviewEvenWhenAccountsAreFiltered() {
+        show()
+        text("Spent ₹875.50").assertIsDisplayed()
+        tab("Accounts").performClick()
+        ui.onNodeWithContentDescription("Search accounts").performTextReplacement("Salary")
+        tab("Transactions").performClick()
+        text("Spent ₹875.50").assertIsDisplayed()
+        assertEquals(1, accounts.loads)
+    }
+
+    @Test
     fun overviewShowsSignedTotalsAndSortedExpensesOpenDatedLedgerDirectly() {
         reports.summary = reports.summary.copy(savings = amount(-12450))
         overview()
         text("−₹124.50").assertIsDisplayed()
-        ui.onNode(hasText("Income") and hasText("₹1,000.00")).assertIsDisplayed()
+        ui.onNode(hasText("Income") and hasText("₹1,000")).assertIsDisplayed()
         ui.onNode(hasText("Expenses") and hasText("₹875.50")).assertIsDisplayed()
         text("As of ${today.label()}").assertIsDisplayed()
         ui.onNode(hasText("Net worth") and hasText("₹2,074.50")).assertIsDisplayed()
@@ -199,7 +211,7 @@ class OverviewTest {
         tab("Overview").assertIsSelected()
         text("Food").assertIsDisplayed()
         assertEquals(listOf(month), reports.summaryRequests)
-        assertEquals(0, accounts.loads)
+        assertEquals(1, accounts.loads)
         assertEquals(listOf(DateRange()), transactions.loads)
     }
 
@@ -236,14 +248,14 @@ class OverviewTest {
             tap("Income")
             ui.mainClock.advanceTimeBy(112)
             text("Income received minus reversals").assertIsDisplayed()
-            ui.runOnIdle { assertEquals(1, accounts.loads) }
+            ui.runOnIdle { assertEquals(2, accounts.loads) }
             text("Income by account").assertDoesNotExist()
             text("Salary").assertDoesNotExist()
             ui.onNodeWithContentDescription("Loading breakdown").assertDoesNotExist()
             ui.mainClock.advanceTimeBy(320)
             text("Income by account").assertIsDisplayed()
             text("Salary").assertIsDisplayed()
-            assertEquals(1, accounts.loads)
+            assertEquals(2, accounts.loads)
         }
     }
 
@@ -253,14 +265,14 @@ class OverviewTest {
         tap("Income")
         text("Income by account").assertIsDisplayed()
         tab("Overview").assertDoesNotExist()
-        text("₹1,100.00 credited − ₹100.00 debited").assertIsDisplayed()
+        text("₹1,100 credited − ₹100 debited").assertIsDisplayed()
         tap("Salary")
         assertLedger("Salary", month)
         back()
         text("Salary").assertIsDisplayed()
         back()
         tap("Expenses")
-        text("₹425.50 debited − ₹50.00 credited").assertIsDisplayed()
+        text("₹425.50 debited − ₹50 credited").assertIsDisplayed()
         tap("Food")
         assertLedger("Food", month)
         ui.onNodeWithContentDescription("Back").performClick()
@@ -268,7 +280,7 @@ class OverviewTest {
         ui.onNodeWithContentDescription("Back").performClick()
         tab("Overview").assertIsSelected()
         assertEquals(listOf(DateRange(), month, month), transactions.loads)
-        assertEquals(2, accounts.loads)
+        assertEquals(3, accounts.loads)
         assertEquals(listOf(month), reports.summaryRequests)
     }
 
@@ -290,8 +302,8 @@ class OverviewTest {
         back()
         back()
         tap("Net worth")
-        text("₹2,500.00 − ₹425.50").assertIsDisplayed()
-        ui.onNode(hasText("Assets") and hasText("₹2,500.00")).assertIsDisplayed()
+        text("₹2,500 − ₹425.50").assertIsDisplayed()
+        ui.onNode(hasText("Assets") and hasText("₹2,500")).assertIsDisplayed()
         ui.onNode(hasText("Liabilities") and hasText("₹425.50")).assertIsDisplayed()
         tap("Card")
         assertLedger("Card", throughToday)
@@ -300,7 +312,7 @@ class OverviewTest {
         back()
         tab("Overview").assertIsSelected()
         assertEquals(listOf(DateRange()), transactions.loads)
-        assertEquals(3, accounts.loads)
+        assertEquals(4, accounts.loads)
         assertEquals(listOf(month), reports.summaryRequests)
     }
 
@@ -315,13 +327,13 @@ class OverviewTest {
         )
         overview()
         tap("Net worth")
-        text("−₹40.00 − (−₹10.00)").assertIsDisplayed()
-        ui.onNode(hasText("Card") and hasText("−₹10.00")).assertIsDisplayed()
-        ui.onNode(hasText("Bank") and hasText("−₹40.00")).assertIsDisplayed()
+        text("−₹40 − (−₹10)").assertIsDisplayed()
+        ui.onNode(hasText("Card") and hasText("−₹10")).assertIsDisplayed()
+        ui.onNode(hasText("Bank") and hasText("−₹40")).assertIsDisplayed()
         back()
         tap("Lifetime")
         tap("Expenses")
-        ui.onNode(hasText("Food") and hasText("−₹50.00")).performClick()
+        ui.onNode(hasText("Food") and hasText("−₹50")).performClick()
         assertLedger("Food", DateRange())
     }
 
@@ -339,7 +351,7 @@ class OverviewTest {
         reports.summary = empty
         tap("Refresh Overview")
         tab("Overview").assertIsSelected()
-        ui.onNode(hasText("Expenses") and hasText("₹0.00")).assertIsDisplayed()
+        ui.onNode(hasText("Expenses") and hasText("₹0")).assertIsDisplayed()
         tab("Transactions").performClick()
         tab("Overview").performClick()
         list().performTouchInput { swipeUp() }
@@ -354,7 +366,7 @@ class OverviewTest {
         transactions.rows = emptyList()
         reports.summary = empty
         overview()
-        ui.onNode(hasText("Income") and hasText("₹0.00")).assertIsDisplayed()
+        ui.onNode(hasText("Income") and hasText("₹0")).assertIsDisplayed()
         tap("Income")
         text("No entries in this period.").assertIsDisplayed()
         back()
@@ -387,13 +399,13 @@ class OverviewTest {
             reports.summary = reports.summary.copy(savings = amount(300))
             check(transactions.transactionChanges.tryEmit(Unit))
         }
-        text("₹3.00").assertIsDisplayed()
+        text("₹3").assertIsDisplayed()
         ui.runOnIdle {
             reports.summary = reports.summary.copy(savings = amount(400))
             accounts.rows = listOf(bank)
         }
         runBlocking { accounts.accountChanges.emit(Unit) }
-        text("₹4.00").assertIsDisplayed()
+        text("₹4").assertIsDisplayed()
         assertEquals(5, reports.summaryRequests.size)
     }
 
@@ -411,7 +423,7 @@ class OverviewTest {
             ui.mainClock.advanceTimeBy(128)
             placeholder.assertIsDisplayed()
         }
-        text("₹1,000.00").assertIsDisplayed()
+        text("₹1,000").assertIsDisplayed()
         ui.runOnIdle { gate.complete(Unit) }
         placeholder.assertDoesNotExist()
         text(offline).assertIsDisplayed()
@@ -422,7 +434,7 @@ class OverviewTest {
         transactions.offline = false
         tap("Retry")
         text("Salary").assertIsDisplayed()
-        assertEquals(3, accounts.loads)
+        assertEquals(4, accounts.loads)
         assertEquals(listOf(month), reports.summaryRequests)
     }
 
@@ -445,7 +457,7 @@ class OverviewTest {
         assertLedger("Account 25", month)
         back()
         text("Account 25").assertIsDisplayed()
-        assertEquals(1, accounts.loads)
+        assertEquals(2, accounts.loads)
         assertEquals(1, reports.requests.size)
         assertEquals(listOf(DateRange(), month), transactions.loads)
         tap("Account 25")

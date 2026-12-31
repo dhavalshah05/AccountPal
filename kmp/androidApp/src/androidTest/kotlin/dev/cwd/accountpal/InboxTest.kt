@@ -87,6 +87,17 @@ class InboxTest {
     }
 
     @Test
+    fun wholeRupeesStayCompactInInboxAndReview() {
+        inbox.contents = InboxContents(listOf(draft.copy(amountInPaisa = 1500000)), emptyList())
+        show()
+        text("Inbox").performClick()
+        text("₹15,000").assertIsDisplayed()
+        text("Review").performClick()
+        text("15000").assertIsDisplayed()
+        text("Approve expense").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
     fun reviewRequiresConfirmationAndReturnsToPending() {
         inbox.contents = InboxContents(listOf(draft), emptyList())
         show()

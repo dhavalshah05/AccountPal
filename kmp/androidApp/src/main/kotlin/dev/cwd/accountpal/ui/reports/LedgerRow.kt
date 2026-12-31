@@ -15,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.reports.AccountLedgerEntry
-import dev.cwd.accountpal.ui.formatting.formatMoney
 
 @Composable
 internal fun LedgerRow(entry: AccountLedgerEntry, last: Boolean) {

@@ -2,11 +2,8 @@ package dev.cwd.accountpal.ui.reports
 
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.common.DateRange
-import dev.cwd.accountpal.api.common.ReportAmount
-import dev.cwd.accountpal.api.reports.AccountActivity
 import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.feature.reports.common.ReportLoadError
-import dev.cwd.accountpal.ui.formatting.formatMoney
 import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.message
 
@@ -34,18 +31,6 @@ internal fun AccountType.sectionTitle(): String = when (this) {
     AccountType.ASSET -> "Assets"
     AccountType.LIABILITY -> "Liabilities"
     AccountType.EQUITY -> "Equity"
-}
-
-internal fun AccountActivity.calculation(metric: FinancialMetric): String {
-    val debited = "${formatMoney(debit)} debited"
-    val credited = "${formatMoney(credit)} credited"
-    return if (metric == FinancialMetric.INCOME) "$credited − $debited" else "$debited − $credited"
-}
-
-internal fun netWorthEquation(assets: ReportAmount, liabilities: ReportAmount): String {
-    val amount = formatMoney(liabilities)
-    val deduction = if (liabilities.isNegative) "($amount)" else amount
-    return "${formatMoney(assets)} − $deduction"
 }
 
 internal fun ReportLoadError.message(): String = when (this) {

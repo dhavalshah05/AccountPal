@@ -1,8 +1,9 @@
 package dev.cwd.accountpal.ui.transactions
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,8 +26,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.transactions.Transaction
-import dev.cwd.accountpal.ui.formatting.formatMoney
 
 @Composable
 internal fun TransactionRow(
@@ -41,15 +42,15 @@ internal fun TransactionRow(
     Surface(Modifier.fillMaxWidth(), shape = shape) {
         Column {
             Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
-                Column(
-                    Modifier.weight(1f).clickable(enabled = enabled, onClickLabel = "Edit transaction", onClick = onEdit)
-                        .padding(vertical = 6.dp),
-                ) {
-                    Text(formatMoney(transaction.amountInPaisa), style = MaterialTheme.typography.titleMedium)
-                    Text(transaction.accountNames(), style = MaterialTheme.typography.bodyMedium)
-                    if (transaction.description.isNotBlank()) {
-                        Text(transaction.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(formatMoney(transaction.amountInPaisa), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            transaction.description.ifBlank { transaction.debitAccountName },
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
+                    Text(transaction.accountNames(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
                 TransactionMenu(enabled, onEdit, onDelete)
             }

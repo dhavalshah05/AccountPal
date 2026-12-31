@@ -1,7 +1,8 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
 
 import dev.cwd.accountpal.api.common.ReportAmount
-import dev.cwd.accountpal.api.common.toRupeeDecimal
+import dev.cwd.accountpal.api.common.formatMagnitude
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.reports.AccountLedgerEntry
 import dev.cwd.accountpal.api.reports.balanceSide
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerContent
@@ -24,21 +25,21 @@ private fun AccountLedgerScreenError.toWebError() = when (this) {
 
 @JsExport
 class WebLedgerBalance internal constructor(value: ReportAmount) {
-    val amount = value.toRupeeDecimal().removePrefix("-")
+    val amount = formatMagnitude(value)
     val side = WebBalanceSide.valueOf(value.balanceSide.name)
 }
 
 @JsExport
 sealed class WebLedgerSummary {
     class Totals internal constructor(summary: LedgerSummary.Totals) : WebLedgerSummary() {
-        val debit = summary.debit.toRupeeDecimal()
-        val credit = summary.credit.toRupeeDecimal()
+        val debit = formatMagnitude(summary.debit)
+        val credit = formatMagnitude(summary.credit)
         val net = WebLedgerBalance(summary.net)
     }
 
     class Report internal constructor(summary: LedgerSummary.Report) : WebLedgerSummary() {
-        val debit = summary.debit.toRupeeDecimal()
-        val credit = summary.credit.toRupeeDecimal()
+        val debit = formatMagnitude(summary.debit)
+        val credit = formatMagnitude(summary.credit)
         val opening = WebLedgerBalance(summary.opening)
         val closing = WebLedgerBalance(summary.closing)
     }
@@ -49,8 +50,8 @@ class WebLedgerEntry internal constructor(entry: AccountLedgerEntry) {
     val id = entry.id
     val otherAccount = entry.otherAccount
     val description = entry.description
-    val debit = entry.debitInPaisa?.toRupeeDecimal()
-    val credit = entry.creditInPaisa?.toRupeeDecimal()
+    val debit = entry.debitInPaisa?.let { formatMoney(it) }
+    val credit = entry.creditInPaisa?.let { formatMoney(it) }
 }
 
 @JsExport

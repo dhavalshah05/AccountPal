@@ -4,48 +4,30 @@ import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.reports.AccountActivity
 import dev.cwd.accountpal.api.reports.FinancialMetric
+import dev.cwd.accountpal.feature.reports.breakdown.calculation
+import dev.cwd.accountpal.feature.reports.breakdown.netWorthEquation
 import dev.cwd.accountpal.ui.reports.balanceLabel
-import dev.cwd.accountpal.ui.reports.calculation
-import dev.cwd.accountpal.ui.reports.netWorthEquation
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class FormatterTest {
-    @Test
-    fun formatsRupeesWithTwoDecimalPlacesAndIndianGrouping() {
-        assertEquals("₹0.00", formatMoney(0))
-        assertEquals("₹0.03", formatMoney(3))
-        assertEquals("₹999.99", formatMoney(99999))
-        assertEquals("₹1,000.00", formatMoney(100000))
-        assertEquals("₹1,23,45,678.90", formatMoney(1234567890))
-    }
-
-    @Test
-    fun preservesEveryPaisaAtLongLimits() {
-        assertEquals("₹92,23,37,20,36,85,47,758.07", formatMoney(Long.MAX_VALUE))
-        assertEquals("−₹92,23,37,20,36,85,47,758.08", formatMoney(Long.MIN_VALUE))
-    }
-
     @Test
     fun reportBalancesKeepExactPaisaBeyondLongAndShowSideInsteadOfSign() {
         val value = requireNotNull(ReportAmount.parse("9223372036854775809"))
         val amount = "₹92,23,37,20,36,85,47,758.09"
-        assertEquals(amount, formatMagnitude(-value))
+        assertEquals("₹15,000 Credit", ReportAmount.fromPaisa(-1500000).balanceLabel())
         assertEquals("$amount Credit", (-value).balanceLabel())
         assertEquals("$amount Debit", value.balanceLabel())
-        assertEquals("₹0.00", ReportAmount.ZERO.balanceLabel())
+        assertEquals("₹0", ReportAmount.ZERO.balanceLabel())
     }
 
     @Test
-    fun signedReportsKeepRefundsAndNegativeLiabilitiesExact() {
-        val amount = requireNotNull(ReportAmount.parse("9223372036854775809"))
-        assertEquals("−₹92,23,37,20,36,85,47,758.09", formatMoney(-amount))
-        assertEquals("₹0.00", formatMoney(ReportAmount.ZERO))
+    fun netWorthShowsNegativeLiabilitiesInParentheses() {
         val asset = ReportAmount.fromPaisa(123400)
         val liability = ReportAmount.fromPaisa(1234)
-        assertEquals("₹1,234.00 − ₹12.34", netWorthEquation(asset, liability))
-        assertEquals("₹1,234.00 − (−₹12.34)", netWorthEquation(asset, -liability))
+        assertEquals("₹1,234 − ₹12.34", netWorthEquation(asset, liability))
+        assertEquals("₹1,234 − (−₹12.34)", netWorthEquation(asset, -liability))
     }
 
     @Test

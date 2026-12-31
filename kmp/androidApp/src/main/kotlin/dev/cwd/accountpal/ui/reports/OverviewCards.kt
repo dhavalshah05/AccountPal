@@ -28,9 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.api.reports.FinancialSummary
-import dev.cwd.accountpal.ui.formatting.formatMoney
 import dev.cwd.accountpal.ui.formatting.label
 
 private val reportGradient = Brush.linearGradient(listOf(Color(0xFF28234F), Color(0xFF443694)))

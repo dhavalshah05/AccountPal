@@ -49,7 +49,7 @@ internal fun AmountField(amount: String, enabled: Boolean, invalid: Boolean, onC
         onValueChange = onChange,
         enabled = enabled,
         label = { Text("Amount") },
-        placeholder = { Text("0.00") },
+        placeholder = { Text("0") },
         prefix = { Text("₹ ", style = MaterialTheme.typography.headlineSmall) },
         singleLine = true,
         colors = formFieldColors(),

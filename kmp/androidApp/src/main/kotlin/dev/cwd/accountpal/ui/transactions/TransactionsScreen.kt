@@ -30,9 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.cwd.accountpal.R
+import dev.cwd.accountpal.api.accounts.AccountType
+import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
+import dev.cwd.accountpal.feature.accounts.listing.AccountsViewModel
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
@@ -49,10 +52,13 @@ import dev.cwd.accountpal.ui.transactions.form.todayInIndia
 @Composable
 internal fun TransactionsRoute(
     repository: TransactionsRepository,
+    accounts: AccountsRepository,
     openForm: (TransactionFormMode, DateRange) -> Unit,
 ) {
     val model = viewModel { TransactionsViewModel(repository) }
     val state by model.state.collectAsStateWithLifecycle()
+    val accountsModel = viewModel { AccountsViewModel(accounts) }
+    val accountsState by accountsModel.state.collectAsStateWithLifecycle()
     val haptics = LocalAppHaptics.current
     val deletionFeedback = actionFeedback(model.state, busy = {
         it.deletion is TransactionDeletionState.Deleting || it.deletion == TransactionDeletionState.Restoring
@@ -61,12 +67,16 @@ internal fun TransactionsRoute(
     }
     TransactionsScreen(
         state = state,
+        accountTypes = accountsState.accountTypes,
         onApply = model::applyDateRange,
         onClear = {
             haptics.selection()
             model.clearDateRange()
         },
-        onRefresh = model::refresh,
+        onRefresh = {
+            accountsModel.refresh()
+            model.refresh()
+        },
         onDismissRefreshError = model::dismissRefreshError,
         onDismissActionError = model::dismissActionError,
         onCreate = {
@@ -87,6 +97,7 @@ internal fun TransactionsRoute(
 @Composable
 private fun TransactionsScreen(
     state: TransactionsScreenState,
+    accountTypes: Map<String, AccountType>,
     onApply: (DateRange) -> Unit,
     onClear: () -> Unit,
     onRefresh: () -> Unit,
@@ -116,7 +127,7 @@ private fun TransactionsScreen(
             val loaded = state.content as? TransactionsContent.Loaded
             loaded?.refreshError?.let { ErrorBanner(it.message(), onRefresh, onDismissRefreshError) }
             Box(Modifier.weight(1f)) {
-                TransactionList(state, listState, onClear, onRefresh, onEdit, onDelete)
+                TransactionList(state, accountTypes, listState, onClear, onRefresh, onEdit, onDelete)
             }
             if (state.undoDeletion != null) {
                 TransactionUndoBar(state.deletion, onUndo, onDismissUndo)

@@ -1,11 +1,13 @@
 package dev.cwd.accountpal.feature.accounts.listing
 
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.common.CommonError
 
 data class AccountsScreenState(
     val searchQuery: String = "",
     val selectedFilter: AccountFilter = AccountFilter.ALL,
+    val accountTypes: Map<String, AccountType> = emptyMap(),
     val content: AccountsContent = AccountsContent.Loading,
 ) {
     val showFilters: Boolean get() = searchQuery.isBlank()

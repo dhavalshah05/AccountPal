@@ -2,11 +2,14 @@ package dev.cwd.accountpal
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
+import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.ui.components.DateRangeSheet
 import dev.cwd.accountpal.ui.theme.AccountPalTheme
@@ -28,11 +34,17 @@ import org.junit.Test
 class TransactionsScreenTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val repository = TestTransactions()
+    private val accounts = TestAccounts().apply {
+        rows = listOf(
+            Account("bank", "HDFC Bank", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT),
+            Account("food", "Groceries", AccountType.EXPENSE, false, AccountUsage.DEBIT_ONLY),
+        )
+    }
     private val offline = "Check your internet connection and try again."
 
     private fun show() {
         ui.setContent {
-            AccountPalTheme(dark = false) { TransactionsRoute(repository) { _, _ -> error("Unexpected form") } }
+            AccountPalTheme(dark = false) { TransactionsRoute(repository, accounts) { _, _ -> error("Unexpected form") } }
         }
         ui.waitForIdle()
     }
@@ -73,14 +85,43 @@ class TransactionsScreenTest {
         text("+ New").assertIsEnabled()
         repository.offline = false
         text("Retry").performClick()
-        text("3 transactions").assertIsDisplayed()
-        text("28 Dec 2026").assertIsDisplayed()
-        text("2 transactions").assertIsDisplayed()
-        text("₹450.00").assertIsDisplayed()
-        text("27 Dec 2026").assertIsDisplayed()
-        text("1 transaction").assertIsDisplayed()
+        text("3 transactions").assertDoesNotExist()
+        ui.onNode(hasText("28 Dec 2026") and hasText("Spent ₹1,700")).assertIsDisplayed()
+        text("2 transactions").assertDoesNotExist()
+        text("Groceries").assertIsDisplayed()
+        text("₹450").assertIsDisplayed()
+        ui.onNode(hasText("27 Dec 2026") and hasText("Spent ₹1,250")).assertIsDisplayed()
+        text("1 transaction").assertDoesNotExist()
         text("Dinner").assertIsDisplayed()
         assertEquals(2, repository.loads.size)
+    }
+
+    @Test
+    fun amountAndDescriptionComeBeforeAccountsAndTappingTheRowDoesNothing() {
+        show()
+        val amount = text("₹1,250")
+        val description = text("Weekly shopping")
+        val route = text("HDFC Bank → Groceries")
+        val routeTop = route.fetchSemanticsNode().boundsInRoot.top
+        assertTrue(amount.fetchSemanticsNode().boundsInRoot.bottom <= routeTop)
+        assertTrue(description.fetchSemanticsNode().boundsInRoot.bottom <= routeTop)
+        for (label in listOf(amount, description, route)) {
+            label.assertHasNoClickAction().performTouchInput { click() }
+        }
+        actions().performClick()
+        text("Edit").assertIsDisplayed()
+        text("Delete").assertIsDisplayed()
+    }
+
+    @Test
+    fun unavailableAccountsKeepRowsVisibleAndRefreshRestoresTotals() {
+        accounts.offline = true
+        show()
+        text("Weekly shopping").assertIsDisplayed()
+        text("Spent —").assertIsDisplayed()
+        accounts.offline = false
+        ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        text("Spent ₹1,250").assertIsDisplayed()
     }
 
     @Test
@@ -115,7 +156,7 @@ class TransactionsScreenTest {
         val initialBounds = newButton.fetchSemanticsNode().boundsInRoot
         text("HDFC Bank → Groceries").assertIsDisplayed()
         requestDelete()
-        text("₹1,250.00 · 28 Dec 2026").assertIsDisplayed()
+        text("₹1,250 · 28 Dec 2026").assertIsDisplayed()
         text("Cancel").performClick()
         assertEquals(0, repository.deletes)
         val deleting = CompletableDeferred<Unit>()
@@ -125,6 +166,7 @@ class TransactionsScreenTest {
         newButton.assertIsNotEnabled()
         ui.runOnIdle { deleting.complete(Unit) }
         text("No transactions yet.").assertIsDisplayed()
+        text("Spent ₹1,250").assertDoesNotExist()
         text("Transaction deleted").assertIsDisplayed()
         newButton.assertIsEnabled()
         assertEquals(initialBounds, newButton.fetchSemanticsNode().boundsInRoot)
@@ -138,6 +180,7 @@ class TransactionsScreenTest {
         ui.onNodeWithContentDescription("Dismiss undo").assertIsNotEnabled()
         ui.runOnIdle { restoring.complete(Unit) }
         text("Weekly shopping").assertIsDisplayed()
+        text("Spent ₹1,250").assertIsDisplayed()
         text("Undo").assertDoesNotExist()
         newButton.assertIsEnabled()
         assertEquals(1, repository.deletes)

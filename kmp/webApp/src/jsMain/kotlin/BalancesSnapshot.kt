@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
 
+import dev.cwd.accountpal.api.common.formatMagnitude
 import dev.cwd.accountpal.api.reports.AccountBalance
 import dev.cwd.accountpal.feature.reports.balances.BalanceCounts
 import dev.cwd.accountpal.feature.reports.balances.BalancesContent
@@ -39,7 +40,7 @@ class WebBalanceCounts internal constructor(counts: BalanceCounts) {
 @JsExport
 class WebAccountBalance internal constructor(balance: AccountBalance) {
     val name = balance.name
-    val amount = balance.net.toRupeeDecimal().removePrefix("-")
+    val amount = formatMagnitude(balance.net)
 }
 
 @JsExport

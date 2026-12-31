@@ -1,12 +1,13 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
 
-import dev.cwd.accountpal.api.common.toRupeeDecimal
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.feature.transactions.listing.TransactionActionError
 import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionGroup
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
+import dev.cwd.accountpal.feature.transactions.listing.spendingLabel
 
 @JsExport
 enum class WebTransactionError {
@@ -24,17 +25,18 @@ private fun TransactionActionError.toWebError() = when (this) {
 class WebTransaction internal constructor(internal val transaction: Transaction) {
     val id = transaction.id
     val date = transaction.date.toString()
-    val amount = transaction.amountInPaisa.toRupeeDecimal()
+    val amount = formatMoney(transaction.amountInPaisa)
     val creditAccountName = transaction.creditAccountName
     val debitAccountName = transaction.debitAccountName
     val description = transaction.description
 }
 
 @JsExport
-class WebTransactionGroup internal constructor(group: TransactionGroup) {
+class WebTransactionGroup internal constructor(private val group: TransactionGroup) {
     val date = group.date.toString()
-    val count = group.count
     val transactions = group.transactions.map(::WebTransaction).asJsReadonlyArrayView()
+
+    fun spendingLabel(accounts: AccountsSnapshot): String = group.spendingLabel(accounts.accountTypes)
 }
 
 @JsExport

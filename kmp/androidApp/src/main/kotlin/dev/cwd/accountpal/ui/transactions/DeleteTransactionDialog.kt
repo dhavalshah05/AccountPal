@@ -11,8 +11,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.transactions.Transaction
-import dev.cwd.accountpal.ui.formatting.formatMoney
 import dev.cwd.accountpal.ui.formatting.label
 
 @Composable

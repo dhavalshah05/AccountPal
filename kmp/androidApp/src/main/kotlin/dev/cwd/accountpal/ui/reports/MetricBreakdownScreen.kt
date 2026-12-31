@@ -28,6 +28,7 @@ import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownContent
 import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownScreenState
 import dev.cwd.accountpal.feature.reports.breakdown.MetricBreakdownViewModel
+import dev.cwd.accountpal.feature.reports.breakdown.netWorthEquation
 import dev.cwd.accountpal.ui.components.DeferredContent
 import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.ScreenHeader

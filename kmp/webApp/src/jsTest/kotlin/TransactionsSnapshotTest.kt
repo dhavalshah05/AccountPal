@@ -36,7 +36,7 @@ class TransactionsSnapshotTest {
         assertTrue(snapshot.deleting)
         val pending = requireNotNull(snapshot.pendingDelete)
         assertSame(transaction, pending.transaction)
-        assertEquals("92233720368547758.07", pending.amount)
+        assertEquals("₹92,23,37,20,36,85,47,758.07", pending.amount)
         assertEquals("2026-12-12", pending.date)
     }
 

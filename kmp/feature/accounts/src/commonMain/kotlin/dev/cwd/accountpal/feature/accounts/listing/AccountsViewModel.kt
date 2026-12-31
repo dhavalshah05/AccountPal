@@ -80,7 +80,8 @@ class AccountsViewModel internal constructor(
         allAccounts = accounts.toList()
         val enabled = allAccounts.count { it.enabled }
         val counts = AccountCounts(enabled, allAccounts.size - enabled)
-        applyFilters(state.value.copy(content = AccountsContent.Loaded(allAccounts, counts)))
+        val accountTypes = allAccounts.associate { it.id to it.accountType }
+        applyFilters(state.value.copy(accountTypes = accountTypes, content = AccountsContent.Loaded(allAccounts, counts)))
     }
 
     private fun applyFilters(screen: AccountsScreenState) {

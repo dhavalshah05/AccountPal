@@ -9,7 +9,7 @@ import { ledgerLink } from "./ledgerNavigation"
 import { AccountTile } from "./AccountTile"
 import { CreateAccountDialog } from "./CreateAccountDialog"
 import { ReportPeriodSelector } from "./ReportPeriodSelector"
-import { formatAmount, formatDate } from "./transactionFormat"
+import { formatDate } from "./transactionFormat"
 import "./balances.css"
 
 const errors: Record<WebCommonError["name"], string> = {
@@ -125,7 +125,7 @@ export default function BalancesPage({ store }: { store: BalancesStore }) {
                 <a href={ledgerLink(balance.name, period)}>
                   <AccountTile name={balance.name} />
                   <span>{balance.name}</span>
-                  <strong>{formatAmount(balance.amount, true)}</strong>
+                  <strong>{balance.amount}</strong>
                 </a>
               </li>
             )}

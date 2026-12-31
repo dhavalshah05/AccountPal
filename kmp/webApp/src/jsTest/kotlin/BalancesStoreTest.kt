@@ -36,7 +36,7 @@ class BalancesStoreTest {
         assertEquals(BalancesEmptyReason.entries.map { it.name }, WebBalancesEmptyReason.entries.map { it.name })
         val amount = requireNotNull(ReportAmount.parse("-9223372036854775809"))
         val row = WebAccountBalance(AccountBalance("Loan", amount))
-        assertEquals("92233720368547758.09", row.amount)
+        assertEquals("₹92,23,37,20,36,85,47,758.09", row.amount)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

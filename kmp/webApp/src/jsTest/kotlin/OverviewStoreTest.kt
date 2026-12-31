@@ -19,6 +19,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -55,13 +57,15 @@ class OverviewStoreTest {
             }
         }
         val session = SampleTransactionsSession(startEmpty = true)
-        val periods = ReportPeriodState()
+        val periods = ReportPeriodState(object : Clock {
+            override fun now() = Instant.parse("2026-12-15T12:00:00Z")
+        })
         val store = createOverviewStore(reports, session.accountsRepository, session.transactionsRepository, periods)
         try {
             assertNull(store.actions.createMetricBreakdownStore(WebFinancialMetric.INCOME))
             advanceUntilIdle()
             assertSame(store.getSnapshot(), store.getSnapshot())
-            assertEquals("-92233720368547758.09", assertIs<WebOverviewContent.Loaded>(store.getSnapshot().content).income)
+            assertEquals("−₹92,23,37,20,36,85,47,758.09", assertIs<WebOverviewContent.Loaded>(store.getSnapshot().content).income)
             assertFalse(store.actions.applyCustomRange("", "2026-12-31"))
             assertTrue(store.actions.applyCustomRange("2026-12-01", "2026-12-31"))
             advanceUntilIdle()

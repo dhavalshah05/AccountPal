@@ -8,7 +8,7 @@ import { AccountTile } from "./AccountTile"
 import { ReportPeriodSelector } from "./ReportPeriodSelector"
 import { ledgerLink } from "./ledgerNavigation"
 import { metrics, reportLink } from "./overviewNavigation"
-import { formatDate, formatRange, signedAmount } from "./transactionFormat"
+import { formatDate, formatRange } from "./transactionFormat"
 import { ReportError, ReportLoading, reportErrors } from "./ReportStatus"
 import { MetricBreakdownPage } from "./MetricBreakdownPage"
 import "./overview.css"
@@ -18,7 +18,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
     return (
       <a className="metric-row" href={reportLink(period, metric)}>
         <span>{metrics[metric.name].label}</span>
-        <strong>{signedAmount(value)}</strong>
+        <strong>{value}</strong>
         <ChevronRight size={17} />
       </a>
     )
@@ -30,7 +30,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
         <section className="activity-card" aria-label="Activity">
           <p>{formatRange(period)}</p>
           <h2>Savings</h2>
-          <strong className="report-total">{signedAmount(report.savings)}</strong>
+          <strong className="report-total">{report.savings}</strong>
           {metricRow(WebFinancialMetric.INCOME, report.income)}
           {metricRow(WebFinancialMetric.EXPENSES, report.expenses)}
         </section>
@@ -51,7 +51,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
           <a className="report-row" key={row.id} href={ledgerLink(row.name, period, reportLink(period))}>
             <AccountTile name={row.name} />
             <span>{row.name}</span>
-            <strong>{signedAmount(row.amount)}</strong>
+            <strong>{row.amount}</strong>
             <ChevronRight size={17} />
           </a>
         )}

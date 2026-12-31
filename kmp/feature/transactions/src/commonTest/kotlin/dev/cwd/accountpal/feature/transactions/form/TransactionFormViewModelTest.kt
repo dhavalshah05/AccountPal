@@ -408,7 +408,7 @@ class TransactionFormViewModelTest {
     @Test
     fun editPrefillsAllFieldsAndSkipsAnUnchangedSave() = runViewModelTest(editMode) {
         assertTrue(state.isEditingExistingTransaction)
-        assertEquals(TransactionFormData("1250.00", yesterday, bank.id, food.id, "Lunch"), state.data)
+        assertEquals(TransactionFormData("1250", yesterday, bank.id, food.id, "Lunch"), state.data)
         assertEquals(state.initialData, state.data)
         runCurrent()
         assertEquals(bank, state.selectedCreditAccount)

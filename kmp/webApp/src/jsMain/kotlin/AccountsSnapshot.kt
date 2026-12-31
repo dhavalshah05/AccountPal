@@ -58,6 +58,7 @@ sealed class WebAccountsContent {
 
 @JsExport
 class AccountsSnapshot internal constructor(state: AccountsScreenState) {
+    internal val accountTypes = state.accountTypes
     val searchQuery = state.searchQuery
     val selectedFilter = WebAccountFilter.valueOf(state.selectedFilter.name)
     val showFilters = state.showFilters

@@ -114,6 +114,7 @@ class AccountsViewModelTest {
 
         viewModel.onFilterChanged(AccountFilter.ENABLED)
         assertEquals(AccountsContent.Loaded(listOf(bank), counts), loaded)
+        assertEquals(mapOf(bank.id to bank.accountType, cash.id to cash.accountType), state.accountTypes)
         viewModel.onFilterChanged(AccountFilter.DISABLED)
         assertEquals(AccountsContent.Loaded(listOf(cash), counts), loaded)
         viewModel.onFilterChanged(AccountFilter.ALL)

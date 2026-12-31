@@ -19,10 +19,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
+import dev.cwd.accountpal.api.common.formatMagnitude
 import dev.cwd.accountpal.api.reports.BalanceSide
 import dev.cwd.accountpal.api.reports.balanceSide
 import dev.cwd.accountpal.feature.reports.ledger.LedgerSummary
-import dev.cwd.accountpal.ui.formatting.formatMagnitude
 import dev.cwd.accountpal.ui.formatting.label
 
 @Composable

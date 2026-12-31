@@ -1,6 +1,6 @@
 package dev.cwd.accountpal.feature.transactions.form
 
-import dev.cwd.accountpal.api.common.toRupeeDecimal
+import dev.cwd.accountpal.api.common.toRupeeInput
 import dev.cwd.accountpal.api.inbox.ExpenseDraft
 import dev.cwd.accountpal.api.transactions.Transaction
 import kotlinx.datetime.LocalDate
@@ -18,7 +18,7 @@ sealed interface TransactionFormMode {
         }
 
         override val initialData = TransactionFormData(
-            amount = draft.amountInPaisa?.toRupeeDecimal().orEmpty(),
+            amount = draft.amountInPaisa?.toRupeeInput().orEmpty(),
             date = draft.date,
             creditAccountId = draft.creditAccountId,
             debitAccountId = draft.debitAccountId,

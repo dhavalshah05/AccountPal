@@ -3,14 +3,14 @@ import {
   ArrowRight, CalendarDays, ChevronDown, LoaderCircle, Pencil, Plus, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
 } from "lucide-react"
 import {
-  WebTransactionsContent, type TransactionsActions, type TransactionsStore,
+  WebTransactionsContent, type AccountsSnapshot, type AccountsStore, type TransactionsActions, type TransactionsStore,
   type WebTransaction, type WebTransactionError,
 } from "./kotlin"
 import TransactionFormDialog, { type TransactionFormResult } from "./TransactionFormDialog"
 import { AccountTile } from "./AccountTile"
 import { DateRangeDialog } from "./DateRangeDialog"
 import { DeleteTransactionDialog } from "./TransactionDialogs"
-import { countLabel, formatAmount, formatDate, formatRange } from "./transactionFormat"
+import { countLabel, formatDate, formatRange } from "./transactionFormat"
 import { useScreenState } from "./useScreenState"
 
 const errors: Record<WebTransactionError["name"], string> = {
@@ -34,8 +34,7 @@ function TransactionRow({ transaction, onEdit, onDelete, disabled }: {
   onDelete: () => void
   disabled: boolean
 }) {
-  const { creditAccountName, debitAccountName, description } = transaction
-  const amount = formatAmount(transaction.amount)
+  const { amount, creditAccountName, debitAccountName, description } = transaction
   const label = [amount, creditAccountName, "to", debitAccountName, description].join(" ").trim()
   return (
     <tr className="entry" onClick={disabled ? undefined : onEdit}>
@@ -63,7 +62,8 @@ function TransactionRow({ transaction, onEdit, onDelete, disabled }: {
   )
 }
 
-function TransactionTable({ loaded, actions, restoring, onEdit }: {
+function TransactionTable({ loaded, accounts, actions, restoring, onEdit }: {
+  accounts: AccountsSnapshot
   loaded: WebTransactionsContent.Loaded
   actions: TransactionsActions
   restoring: boolean
@@ -78,7 +78,7 @@ function TransactionTable({ loaded, actions, restoring, onEdit }: {
             <th scope="rowgroup" colSpan={4}>
               <div className="line">
                 <time dateTime={group.date}>{formatDate(group.date)}</time>
-                <span>{countLabel(group.count)}</span>
+                <span>{group.spendingLabel(accounts)}</span>
               </div>
             </th>
           </tr>
@@ -106,7 +106,8 @@ function Warning({ error, dismiss, retry }: {
   )
 }
 
-export default function TransactionsPage({ store }: { store: TransactionsStore }) {
+export default function TransactionsPage({ store, accounts }: { store: TransactionsStore, accounts: AccountsStore }) {
+  const accountState = useScreenState(accounts)
   const state = useScreenState(store)
   const { content, pendingDelete, deleting, restoring, actionError, hasUndo, hasDateFilter } = state
   const { actions } = store
@@ -133,7 +134,12 @@ export default function TransactionsPage({ store }: { store: TransactionsStore }
 
   const loaded = content instanceof WebTransactionsContent.Loaded ? content : null
   const busy = content === WebTransactionsContent.Loading || loaded?.isRefreshing
-  const retry = () => actions.retry()
+
+  function refresh() {
+    accounts.actions.refresh()
+    actions.refresh()
+  }
+
   const clearDates = () => actions.clearDateRange()
 
   return (
@@ -154,13 +160,13 @@ export default function TransactionsPage({ store }: { store: TransactionsStore }
           <span role="status">{loaded && countLabel(loaded.count)}</span>
           {hasDateFilter && loaded?.count !== 0 && <button onClick={clearDates}><X size={15} />Clear dates</button>}
           <button className="secondary refresh" aria-label="Refresh transactions" disabled={busy}
-            onClick={() => actions.refresh()}>
+            onClick={refresh}>
             <RefreshCw size={16} className={busy ? "spin" : ""} /><span>Refresh</span>
           </button>
         </div>
         {notice && <div className="saved-transaction" role="status">{notice}</div>}
         {actionError && <Warning error={actionError} dismiss={() => actions.dismissActionError()} />}
-        {loaded?.refreshError && <Warning error={loaded.refreshError} retry={retry}
+        {loaded?.refreshError && <Warning error={loaded.refreshError} retry={refresh}
           dismiss={() => actions.dismissRefreshError()} />}
         {content === WebTransactionsContent.Loading && (
           <div className="message" role="status"><LoaderCircle className="spin" />Loading transactions…</div>
@@ -168,7 +174,7 @@ export default function TransactionsPage({ store }: { store: TransactionsStore }
         {content instanceof WebTransactionsContent.Error && (
           <div role="alert" className="message">
             <WifiOff /><h2>Couldn’t load transactions</h2><p>{errors[content.error.name]}</p>
-            <button className="secondary" onClick={retry}>Try again</button>
+            <button className="secondary" onClick={refresh}>Try again</button>
           </div>
         )}
         {loaded?.count === 0 && (
@@ -179,7 +185,7 @@ export default function TransactionsPage({ store }: { store: TransactionsStore }
           </div>
         )}
         {loaded && loaded.count > 0 && (
-          <TransactionTable loaded={loaded} actions={actions} restoring={restoring} onEdit={openForm} />
+          <TransactionTable loaded={loaded} accounts={accountState} actions={actions} restoring={restoring} onEdit={openForm} />
         )}
       </section>
       {editor && <TransactionFormDialog store={store} original={editor.original} onClose={closeForm} />}

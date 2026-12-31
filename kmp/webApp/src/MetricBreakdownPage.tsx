@@ -6,7 +6,7 @@ import { useScreenState } from "./useScreenState"
 import { AccountTile } from "./AccountTile"
 import { ledgerLink } from "./ledgerNavigation"
 import { metrics, reportLink } from "./overviewNavigation"
-import { formatDate, formatRange, signedAmount } from "./transactionFormat"
+import { formatDate, formatRange } from "./transactionFormat"
 import { ReportError, ReportLoading } from "./ReportStatus"
 
 function sectionTitle(type: WebAccountType) {
@@ -27,7 +27,6 @@ export function MetricBreakdownPage({ store, period, refreshOverview }: Props) {
   const asOf = state.end ? "As of " + formatDate(state.end) : "All dates"
   const loaded = content instanceof WebBreakdownContent.Loaded ? content : null
   const netWorth = metric === WebFinancialMetric.NET_WORTH
-  const liabilities = netWorth && loaded ? loaded.sections[1].total : null
 
   return (
     <main className="wrap breakdown">
@@ -35,12 +34,9 @@ export function MetricBreakdownPage({ store, period, refreshOverview }: Props) {
       <section className="hero">
         <p>{isActivity ? formatRange(state) : asOf}</p>
         <h1>{info.label}</h1>
-        <strong className="report-total">{signedAmount(state.total)}</strong>
+        <strong className="report-total">{state.total}</strong>
         <p>{info.explanation}</p>
-        {liabilities && loaded && <strong className="equation">
-          {signedAmount(loaded.sections[0].total)} − {liabilities.startsWith("-")
-            ? "(" + signedAmount(liabilities) + ")" : signedAmount(liabilities)}
-        </strong>}
+        {loaded?.equation && <strong className="equation">{loaded.equation}</strong>}
       </section>
 
       {content === WebBreakdownContent.Loading && <ReportLoading />}
@@ -53,7 +49,7 @@ export function MetricBreakdownPage({ store, period, refreshOverview }: Props) {
         <section key={section.accountType.name} className="panel report-list" aria-label={sectionTitle(section.accountType)}>
           <div className="report-heading line">
             <h2>{sectionTitle(section.accountType)}</h2>
-            {netWorth && <strong>{signedAmount(section.total)}</strong>}
+            {netWorth && <strong>{section.total}</strong>}
           </div>
           {section.accounts.length === 0 && <p className="report-empty">
             {isActivity ? "No entries in this period." : "No accounts in this group."}
@@ -62,11 +58,9 @@ export function MetricBreakdownPage({ store, period, refreshOverview }: Props) {
             <a key={row.id} className="report-row" href={ledgerLink(row.name, state, reportLink(period, metric))}>
               <AccountTile name={row.name} />
               <div>{row.name}
-                {row.debit && row.credit && <p>{metric === WebFinancialMetric.INCOME
-                  ? signedAmount(row.credit) + " credited − " + signedAmount(row.debit) + " debited"
-                  : signedAmount(row.debit) + " debited − " + signedAmount(row.credit) + " credited"}</p>}
+                {row.calculation && <p>{row.calculation}</p>}
               </div>
-              <strong>{signedAmount(row.amount)}</strong>
+              <strong>{row.amount}</strong>
               <ChevronRight size={17} />
             </a>
           )}

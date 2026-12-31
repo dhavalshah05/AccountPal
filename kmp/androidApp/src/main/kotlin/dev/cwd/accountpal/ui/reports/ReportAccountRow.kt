@@ -21,9 +21,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.common.ReportAmount
+import dev.cwd.accountpal.api.common.formatMagnitude
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.ui.components.AccountAvatar
-import dev.cwd.accountpal.ui.formatting.formatMagnitude
-import dev.cwd.accountpal.ui.formatting.formatMoney
 
 @Composable
 internal fun ReportAccountRow(

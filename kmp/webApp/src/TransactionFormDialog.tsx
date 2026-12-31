@@ -58,7 +58,7 @@ function TransactionForm({ store, onClose }: { store: TransactionFormStore, onCl
         <div className="transaction-details">
           <div className="field">
             <label htmlFor="amount">Amount (₹)</label>
-            <input id="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" required
+            <input id="amount" inputMode="decimal" autoComplete="off" placeholder="0" required
               disabled={saving} value={state.amount} aria-invalid={!!amountError}
               aria-describedby={amountError ? "amount-error" : undefined}
               onChange={event => actions.onAmountChanged(event.target.value)} />

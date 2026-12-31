@@ -1,6 +1,6 @@
 import { Dialog } from "./Dialog"
 import type { TransactionsActions, WebTransaction } from "./kotlin"
-import { formatAmount, formatDate } from "./transactionFormat"
+import { formatDate } from "./transactionFormat"
 
 export function DeleteTransactionDialog({ transaction, deleting, actions }: {
   transaction: WebTransaction
@@ -12,7 +12,7 @@ export function DeleteTransactionDialog({ transaction, deleting, actions }: {
     <Dialog onClose={cancel}>
       <div className="confirmation" aria-busy={deleting}>
         <h2 id="editor-title">Delete transaction?</h2>
-        <p><strong>{formatAmount(transaction.amount)} · {formatDate(transaction.date)}</strong><br />
+        <p><strong>{transaction.amount} · {formatDate(transaction.date)}</strong><br />
           {transaction.creditAccountName} → {transaction.debitAccountName}
           {transaction.description && <><br />{transaction.description}</>}
         </p>

@@ -63,7 +63,7 @@ class AccountLedgerStoreTest {
             assertEquals(WebBalanceSide.SETTLED, assertIs<WebLedgerSummary.Totals>(fullData.summary).net.side)
             val reportData = assertIs<WebLedgerContent.Loaded>(report.getSnapshot().content)
             val summary = assertIs<WebLedgerSummary.Report>(reportData.summary)
-            assertEquals("92233720368547758.09", summary.closing.amount)
+            assertEquals("₹92,23,37,20,36,85,47,758.09", summary.closing.amount)
             assertEquals(WebBalanceSide.CREDIT, summary.closing.side)
             assertFalse(report.getSnapshot().canFilterTotals)
             assertFalse(report.actions.applyTotalsRange("", "2026-12-01"))

@@ -14,9 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.reports.BreakdownSection
 import dev.cwd.accountpal.api.reports.FinancialMetric
-import dev.cwd.accountpal.ui.formatting.formatMoney
+import dev.cwd.accountpal.feature.reports.breakdown.calculation
 
 internal fun LazyListScope.breakdownSection(
     section: BreakdownSection,

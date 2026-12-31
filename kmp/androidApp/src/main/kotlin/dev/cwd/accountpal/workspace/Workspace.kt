@@ -136,7 +136,7 @@ internal fun Workspace(
                     entry<Destination.Tabs> {
                         MainTabs(model, user, messages) { tab ->
                             when (tab) {
-                                MainTab.TRANSACTIONS -> TransactionsRoute(transactions) { mode, range ->
+                                MainTab.TRANSACTIONS -> TransactionsRoute(transactions, accounts) { mode, range ->
                                     messages.currentSnackbarData?.dismiss()
                                     model.openTransactionForm(mode, range)
                                 }

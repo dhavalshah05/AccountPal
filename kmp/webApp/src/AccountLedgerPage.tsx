@@ -7,7 +7,7 @@ import type { LedgerRoute } from "./ledgerNavigation"
 import { useScreenState } from "./useScreenState"
 import { DateRangeDialog } from "./DateRangeDialog"
 import { LedgerSummary } from "./LedgerSummary"
-import { formatAmount, formatDate, formatRange } from "./transactionFormat"
+import { formatDate, formatRange } from "./transactionFormat"
 import "./accountLedger.css"
 
 const errors: Record<WebLedgerError["name"], string> = {
@@ -36,8 +36,8 @@ function LedgerDay({ group }: { group: WebLedgerDateGroup }) {
               {entry.description && <p>{entry.description}</p>}
             </div>
             <div className="postings">
-              {entry.debit && <div>{formatAmount(entry.debit)} <span className="debit">Debit</span></div>}
-              {entry.credit && <div>{formatAmount(entry.credit)} <span className="credit">Credit</span></div>}
+              {entry.debit && <div>{entry.debit} <span className="debit">Debit</span></div>}
+              {entry.credit && <div>{entry.credit} <span className="credit">Credit</span></div>}
             </div>
           </li>
         ))}

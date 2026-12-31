@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./signedIn"
+import { accountsUrl } from "./accountsApi"
 import { transactionsUrl } from "./transactionsApi"
 
 async function applyDates(page: Page, start: string, end: string) {
@@ -25,10 +26,35 @@ test("groups newest first, preserves exact amounts and shows credit to debit", a
     "12 Dec 2026", "11 Dec 2026", "9 Dec 2026", "5 Dec 2026", "1 Dec 2026",
   ])
   const latest = table.locator("tbody").first()
-  await expect(latest.getByText("2 transactions")).toBeVisible()
+  await expect(table.locator(".day span")).toHaveText([
+    "Spent ₹1,425.50", "Spent ₹500", "Spent ₹2,180", "Spent ₹0", "Spent ₹0",
+  ])
   await expect(latest.locator("tr").nth(1)).toContainText(/HDFC Bank.*Groceries.*Weekly groceries.*₹1,245.50/)
-  await expect(latest.locator("tr").nth(2)).toContainText(/Cash.*Travel.*Taxi fare.*₹180.00/)
-  await expect(table.getByText("₹85,000.00")).toBeVisible()
+  await expect(latest.locator("tr").nth(2)).toContainText(/Cash.*Travel.*Taxi fare.*₹180$/)
+  await expect(table.getByText("₹85,000", { exact: true })).toBeVisible()
+})
+
+test("daily spending subtracts refunds and updates when account types change", async ({ page, transactions, accounts }) => {
+  const latest = page.locator("tbody").first().locator(".day span")
+  await expect(latest).toHaveText("Spent ₹1,425.50")
+  transactions.push({
+    id: "9", date: "2026-12-12", amountInPaisa: 20000,
+    creditAccountId: "7", debitAccountId: "1", description: "Taxi refund",
+  })
+  await page.getByRole("button", { name: "Refresh transactions" }).click()
+  await expect(latest).toHaveText("Spent ₹1,225.50")
+  accounts.find(account => account.name === "Groceries")!.accountType = "ASSET"
+  await page.getByRole("button", { name: "Refresh transactions" }).click()
+  await expect(latest).toHaveText("Spent −₹20")
+})
+
+test("unavailable accounts leave rows visible until refresh restores daily totals", async ({ page }) => {
+  await page.route(accountsUrl, route => route.fulfill({ status: 503 }), { times: 1 })
+  await page.reload()
+  await expect(page.getByText("Weekly groceries")).toBeVisible()
+  await expect(page.locator(".day span").first()).toHaveText("Spent —")
+  await page.getByRole("button", { name: "Refresh transactions" }).click()
+  await expect(page.locator(".day span").first()).toHaveText("Spent ₹1,425.50")
 })
 
 test("preserves account search, filter and transaction dates across Back and Forward", async ({ page }) => {
@@ -41,6 +67,7 @@ test("preserves account search, filter and transaction dates across Back and For
   await page.getByRole("textbox").fill("wallet")
   await page.getByRole("link", { name: "Transactions" }).click()
   await expect(page.getByText("3 transactions")).toBeVisible()
+  await expect(page.getByText("Spent ₹1,425.50")).toBeVisible()
   await expect(page.getByRole("link", { name: "Transactions" })).toHaveAttribute("aria-current", "page")
   await page.goBack()
   await expect(page.getByRole("textbox")).toHaveValue("wallet")
@@ -71,7 +98,7 @@ test("cancels, deletes the only match, and restores it after visiting Accounts",
   const remove = page.getByRole("button", { name: /Delete .*Metro card/ })
   await remove.click()
   const dialog = page.getByRole("dialog")
-  await expect(dialog).toContainText("₹500.00 · 11 Dec 2026")
+  await expect(dialog).toContainText("₹500 · 11 Dec 2026")
   await expect(dialog).toContainText("HDFC Bank → Travel")
   await expect(dialog).toContainText("both account ledgers")
   await dialog.getByRole("button", { name: "Cancel" }).click()
@@ -84,6 +111,7 @@ test("cancels, deletes the only match, and restores it after visiting Accounts",
   await page.getByRole("link", { name: "Transactions" }).click()
   await page.getByRole("button", { name: "Undo", exact: true }).click()
   await expect(remove).toBeVisible()
+  await expect(page.getByText("Spent ₹500")).toBeVisible()
   await expect(page.getByText("Transaction deleted")).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(1)
 })
@@ -96,6 +124,7 @@ test("dismissing undo leaves the transaction deleted on refresh", async ({ page 
   await expect(page.getByRole("table")).toHaveAttribute("aria-busy", "false")
   await expect(page.getByText("7 transactions")).toBeVisible()
   await expect(page.getByText("Taxi fare")).toHaveCount(0)
+  await expect(page.getByText("Spent ₹1,245.50")).toBeVisible()
   await expect(page.getByText("Transaction deleted")).toHaveCount(0)
 })
 
@@ -150,4 +179,5 @@ test("a rejected undo removes the expired receipt and keeps the row deleted", as
   await expect(undo).toHaveCount(0)
   await expect(page.getByText("7 transactions")).toBeVisible()
   await expect(page.getByText("Taxi fare")).toHaveCount(0)
+  await expect(page.getByText("Spent ₹1,245.50")).toBeVisible()
 })

@@ -1,7 +1,7 @@
 package dev.cwd.accountpal.feature.transactions.form
 
 import dev.cwd.accountpal.api.common.parsePaisa
-import dev.cwd.accountpal.api.common.toRupeeDecimal
+import dev.cwd.accountpal.api.common.toRupeeInput
 import dev.cwd.accountpal.api.transactions.Transaction
 import kotlinx.datetime.LocalDate
 
@@ -27,7 +27,7 @@ data class TransactionFormData(
 
     companion object {
         fun from(original: Transaction) = TransactionFormData(
-            amount = original.amountInPaisa.toRupeeDecimal(),
+            amount = original.amountInPaisa.toRupeeInput(),
             date = original.date,
             creditAccountId = original.creditAccountId,
             debitAccountId = original.debitAccountId,

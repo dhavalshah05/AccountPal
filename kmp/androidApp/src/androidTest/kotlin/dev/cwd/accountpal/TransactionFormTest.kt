@@ -72,7 +72,8 @@ class TransactionFormTest {
     }
 
     private fun editTransaction() {
-        text("Weekly shopping").performClick()
+        ui.onNodeWithContentDescription("Transaction actions").performClick()
+        text("Edit").performClick()
         text("Edit transaction").assertIsDisplayed()
     }
 
@@ -89,7 +90,7 @@ class TransactionFormTest {
             text("+ New").performClick()
             ui.mainClock.advanceTimeBy(112)
             text("Amount").assertIsDisplayed()
-            ui.runOnIdle { assertEquals(1, accounts.loads) }
+            ui.runOnIdle { assertEquals(2, accounts.loads) }
             text("Credit account").assertIsNotEnabled()
             text("Debit account").assertIsNotEnabled()
             text("Save transaction").assertIsNotEnabled()
@@ -101,7 +102,7 @@ class TransactionFormTest {
             text("Debit account").assertIsEnabled()
             text("Save transaction").assertIsEnabled()
             assertEquals(top, description.fetchSemanticsNode().positionInRoot.y, 1f)
-            assertEquals(1, accounts.loads)
+            assertEquals(2, accounts.loads)
         }
     }
 
@@ -109,10 +110,11 @@ class TransactionFormTest {
     fun editShowsOriginalNamesUntilTheLatestAccountsCanBeDisplayed() {
         accounts.rows = listOf(bank.copy(name = "Renamed bank"), food)
         show()
+        ui.onNodeWithContentDescription("Transaction actions").performClick()
         ui.withPausedClock {
-            text("Weekly shopping").performClick()
+            text("Edit").performClick()
             ui.mainClock.advanceTimeBy(112)
-            text("1250.00").assertIsDisplayed()
+            text("1250").assertIsDisplayed()
             text("HDFC Bank").assertIsDisplayed()
             text("Groceries").assertIsDisplayed()
             text("Renamed bank").assertDoesNotExist()
@@ -159,10 +161,10 @@ class TransactionFormTest {
         text("Dinner").assertIsDisplayed()
         assertEquals(listOf(TransactionInput(date, 12505, "bank", "food", "Dinner")), transactions.created)
         assertEquals(2, transactions.loads.size)
-        assertEquals(1, accounts.loads)
+        assertEquals(2, accounts.loads)
         newTransaction()
         text("Dinner").assertDoesNotExist()
-        assertEquals(2, accounts.loads)
+        assertEquals(3, accounts.loads)
     }
 
     @Test
@@ -170,12 +172,12 @@ class TransactionFormTest {
         accounts.rows = listOf(bank.copy(enabled = false), food)
         show()
         editTransaction()
-        text("1250.00").assertIsDisplayed()
+        text("1250").assertIsDisplayed()
         text("HDFC Bank").assertIsDisplayed()
         text("Groceries").assertIsDisplayed()
         text("Weekly shopping").performScrollTo().assertIsDisplayed()
         text("Save changes").assertIsNotEnabled()
-        type("Amount", "1250")
+        type("Amount", "1250.00")
         text("Save changes").assertIsNotEnabled()
         tap("Transaction date")
         text("Saturday, December 5, 2026").performClick()
@@ -197,7 +199,7 @@ class TransactionFormTest {
         ui.activityRule.scenario.recreate()
         show()
         text("1.05").assertIsDisplayed()
-        assertEquals(1, accounts.loads)
+        assertEquals(2, accounts.loads)
         back()
         text("Discard changes?").assertIsDisplayed()
         text("Keep editing").performClick()
@@ -207,7 +209,7 @@ class TransactionFormTest {
         text("Weekly shopping").assertIsDisplayed()
         assertEquals(1, transactions.loads.size)
         editTransaction()
-        text("1250.00").assertIsDisplayed()
+        text("1250").assertIsDisplayed()
         back()
         text("+ New").assertIsDisplayed()
     }
@@ -253,7 +255,7 @@ class TransactionFormTest {
         text("18.50").assertIsDisplayed()
         text("No eligible debit account is available.").assertIsDisplayed()
         text("Save transaction").assertIsNotEnabled()
-        assertEquals(2, accounts.loads)
+        assertEquals(3, accounts.loads)
     }
 
     @Test
@@ -288,7 +290,7 @@ class TransactionFormTest {
         text("Select a credit account.").assertIsDisplayed()
         text("10").assertIsDisplayed()
         text("Groceries").assertIsDisplayed()
-        assertEquals(2, accounts.loads)
+        assertEquals(3, accounts.loads)
     }
 
     @Test
@@ -334,7 +336,7 @@ class TransactionFormTest {
         ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
         newTransaction()
         text("500.55").assertDoesNotExist()
-        assertEquals(2, accounts.loads)
+        assertEquals(4, accounts.loads)
     }
 
     @Test
@@ -363,7 +365,7 @@ class TransactionFormTest {
         assertTrue(message.fetchSemanticsNode().boundsInRoot.bottom <= buttonBounds.top)
         assertEquals(buttonBounds, text("+ New").fetchSemanticsNode().boundsInRoot)
         text(range.label()).assertIsDisplayed()
-        text("₹22.00").assertDoesNotExist()
+        text("₹22").assertDoesNotExist()
         assertEquals(3, transactions.loads.size)
         assertEquals(range, transactions.loads.last())
     }

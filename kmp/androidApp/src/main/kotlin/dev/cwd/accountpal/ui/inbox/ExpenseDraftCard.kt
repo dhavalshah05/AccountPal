@@ -10,9 +10,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.inbox.ExpenseDraft
 import dev.cwd.accountpal.api.inbox.ExpenseDraftStatus
-import dev.cwd.accountpal.ui.formatting.formatMoney
 import dev.cwd.accountpal.ui.formatting.label
 
 @Composable

@@ -15,7 +15,7 @@ type Page =
   | { name: "ledger", ledger: LedgerRoute }
   | { name: "overview", store: OverviewStore, metric?: WebFinancialMetric, ledger?: LedgerRoute }
   | { name: "accounts", store: AccountsStore }
-  | { name: "transactions", store: TransactionsStore }
+  | { name: "transactions", store: TransactionsStore, accounts: AccountsStore }
   | { name: "balances", store: BalancesStore }
 
 const titles = { overview: "Overview", ledger: "Account ledger", accounts: "Accounts", transactions: "Transactions", balances: "Balances" }
@@ -29,7 +29,7 @@ function CurrentPage({ page }: { page: Page }) {
       </OverviewPage>
     )
     case "accounts": return <AccountsPage store={page.store} />
-    case "transactions": return <TransactionsPage store={page.store} />
+    case "transactions": return <TransactionsPage store={page.store} accounts={page.accounts} />
     case "balances": return <BalancesPage store={page.store} />
   }
 }
@@ -69,8 +69,9 @@ export function AuthenticatedApp({ user, app }: {
       }
       switch (location.hash) {
         case "#transactions":
+          accountsStore ??= workspace.createAccountsStore()
           transactionsStore ??= workspace.createTransactionsStore()
-          setPage({ name: "transactions", store: transactionsStore })
+          setPage({ name: "transactions", store: transactionsStore, accounts: accountsStore })
           break
         case "#balances":
           balancesStore ??= workspace.createBalancesStore()

@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
 
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.reports.ExpenseAccount
 import dev.cwd.accountpal.feature.reports.common.ReportLoadError
 import dev.cwd.accountpal.feature.reports.overview.OverviewContent
@@ -19,7 +20,7 @@ internal fun ReportLoadError.toWebError() = when (this) {
 class WebExpenseAccount internal constructor(row: ExpenseAccount) {
     val id = row.id
     val name = row.name
-    val amount = row.amount.toRupeeDecimal()
+    val amount = formatMoney(row.amount)
 }
 
 @JsExport
@@ -31,12 +32,12 @@ sealed class WebOverviewContent {
     }
 
     class Loaded internal constructor(content: OverviewContent.Loaded) : WebOverviewContent() {
-        val income = content.summary.income.toRupeeDecimal()
-        val expenses = content.summary.expenses.toRupeeDecimal()
-        val savings = content.summary.savings.toRupeeDecimal()
-        val assets = content.summary.assets.toRupeeDecimal()
-        val liabilities = content.summary.liabilities.toRupeeDecimal()
-        val netWorth = content.summary.netWorth.toRupeeDecimal()
+        val income = formatMoney(content.summary.income)
+        val expenses = formatMoney(content.summary.expenses)
+        val savings = formatMoney(content.summary.savings)
+        val assets = formatMoney(content.summary.assets)
+        val liabilities = formatMoney(content.summary.liabilities)
+        val netWorth = formatMoney(content.summary.netWorth)
         val expensesByAccount = content.summary.expensesByAccount.map(::WebExpenseAccount).asJsReadonlyArrayView()
         val isRefreshing = content.isRefreshing
         val refreshError = content.refreshError?.toWebError()

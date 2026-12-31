@@ -99,12 +99,12 @@ test("preserves the selected range and explains out-of-range saves", async ({ pa
   await expect(page.getByText("Transaction saved. It is outside the selected date range.")).toBeVisible()
   await expect(page.getByRole("table")).toHaveAttribute("aria-busy", "false")
   await expect(page.getByText("3 transactions")).toBeVisible()
-  await expect(page.getByText("₹0.05")).toHaveCount(0)
+  await expect(page.getByText("₹0.05", { exact: true })).toHaveCount(0)
   await createCashTransaction(page, "2026-12-11")
   await expect(page.getByText("4 transactions")).toBeVisible()
-  await expect(page.getByText("₹0.05")).toHaveCount(1)
+  await expect(page.getByText("₹0.05", { exact: true })).toHaveCount(1)
   await page.getByRole("button", { name: "Clear dates" }).click()
-  await expect(page.getByText("₹0.05")).toHaveCount(2)
+  await expect(page.getByText("₹0.05", { exact: true })).toHaveCount(2)
 })
 
 test("phone keyboard selection, Escape and discard preserve unsaved changes until confirmed", async ({ page }) => {
@@ -153,9 +153,17 @@ test("a newly created account becomes available when the transaction form reopen
   await expect(page.getByText("Account saved")).toBeVisible()
   await page.getByRole("link", { name: "Transactions" }).click()
   await createCashTransaction(page, "2026-12-01")
-  await expect(page.getByText("₹0.05")).toBeVisible()
+  await expect(page.getByText("₹0.05", { exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByText("₹0.05")).toBeVisible()
+  await expect(page.getByText("₹0.05", { exact: true })).toBeVisible()
+})
+
+test("whole rupees open without trailing zeros and remain editable", async ({ page }) => {
+  const form = await openForm(page, /^Edit .*Taxi fare/)
+  const amount = form.getByLabel("Amount (₹)")
+  await expect(amount).toHaveValue("180")
+  await amount.fill("180.00")
+  await expect(form.getByRole("button", { name: "Save transaction" })).toBeDisabled()
 })
 
 test("row opens a prefilled editor and equivalent edits leave Save disabled", async ({ page }) => {
@@ -275,6 +283,7 @@ test("the editor keeps exact paisa above JavaScript’s safe integer limit", asy
     "debitAccountName":"Groceries","description":"Large payment"}]`
   await page.route(transactionsUrl, route => route.fulfill({ contentType: "application/json", body }))
   await page.getByRole("button", { name: "Refresh transactions" }).click()
+  await expect(page.getByText("Spent ₹92,23,37,20,36,85,47,758.07")).toBeVisible()
   const form = await openForm(page, /^Edit .*Large payment/)
   await expect(form.getByLabel("Amount (₹)")).toHaveValue("92233720368547758.07")
   await form.getByLabel("Description").fill("Corrected payment")

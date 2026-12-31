@@ -138,7 +138,9 @@ private fun LazyListScope.ledgerHistory(content: AccountLedgerContent.Loaded, fu
 }
 
 private fun LazyListScope.ledgerDay(group: LedgerDateGroup, reveal: Modifier) {
-    stickyHeader(key = "date-${group.date}") { Box(reveal) { DateHeader(group.date, group.entries.size) } }
+    val count = group.entries.size
+    val summary = if (count == 1) "1 transaction" else "$count transactions"
+    stickyHeader(key = "date-${group.date}") { Box(reveal) { DateHeader(group.date, summary) } }
     itemsIndexed(group.entries, key = { _, entry -> "entry-${entry.id}" }) { index, entry ->
         Box(reveal) { LedgerRow(entry, last = index == group.entries.lastIndex) }
     }

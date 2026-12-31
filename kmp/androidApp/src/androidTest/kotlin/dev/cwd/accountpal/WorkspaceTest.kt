@@ -298,7 +298,7 @@ class WorkspaceTest {
     @Test
     fun tabViewModelAndUiStateSurviveProfileSwitchesAndRecreation() {
         show()
-        assertEquals(0, accounts.loads)
+        assertEquals(1, accounts.loads)
         tab("Accounts").performClick()
         ui.onNodeWithContentDescription("Search accounts").performTextReplacement("Bank")
         ui.onNodeWithText("No matching accounts.").assertIsDisplayed()
