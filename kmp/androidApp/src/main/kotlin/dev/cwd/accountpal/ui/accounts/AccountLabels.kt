@@ -37,5 +37,6 @@ internal fun AccountsEmptyReason.message() = when (this) {
     AccountsEmptyReason.NO_ACCOUNTS -> "Create your first account to start a ledger."
     AccountsEmptyReason.NO_ENABLED_ACCOUNTS -> "No enabled accounts."
     AccountsEmptyReason.NO_DISABLED_ACCOUNTS -> "No disabled accounts."
+    AccountsEmptyReason.NO_FILTER_MATCHES -> "No accounts match these filters."
     AccountsEmptyReason.NO_SEARCH_RESULTS -> "No matching accounts."
 }

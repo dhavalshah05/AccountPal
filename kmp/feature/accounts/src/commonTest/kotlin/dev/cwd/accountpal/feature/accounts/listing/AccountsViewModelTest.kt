@@ -124,6 +124,49 @@ class AccountsViewModelTest {
     }
 
     @Test
+    fun typesCombineWithStatusAndGlobalSearchRestoresBothFilters() = runViewModelTest {
+        val salary = bank.copy(id = "3", name = "Salary", accountType = AccountType.INCOME)
+        val rent = cash.copy(id = "4", name = "Rent", accountType = AccountType.EXPENSE)
+        val data = accounts + salary + rent
+        repository.load = { RepositoryResult.Success(data) }
+        runCurrent()
+
+        val types = setOf(AccountType.ASSET, AccountType.INCOME)
+        assertEquals(AccountCounts(2, 1), state.accountsOfTypes(types).statusCounts())
+        viewModel.onFilterChanged(AccountFilter.ENABLED, types)
+        assertEquals(listOf(bank, salary), loaded.accounts)
+        assertEquals(AccountCounts(2, 2), loaded.counts)
+
+        viewModel.onSearchQueryChanged("rent")
+        assertEquals(listOf(rent), loaded.accounts)
+        viewModel.onSearchQueryChanged("")
+        assertEquals(listOf(bank, salary), loaded.accounts)
+        assertEquals(types, state.selectedTypes)
+
+        viewModel.onFilterChanged(AccountFilter.ALL, emptySet())
+        assertEquals(data, loaded.accounts)
+        assertEquals(1, repository.loadCount)
+    }
+
+    @Test
+    fun refreshReappliesTypesAndDistinguishesAnEmptyListFromNoMatches() = runViewModelTest {
+        runCurrent()
+        viewModel.onFilterChanged(AccountFilter.ALL, setOf(AccountType.EQUITY))
+        assertEquals(AccountsEmptyReason.NO_FILTER_MATCHES, loaded.emptyReason)
+
+        val equity = bank.copy(accountType = AccountType.EQUITY)
+        repository.load = { RepositoryResult.Success(listOf(equity, cash)) }
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(listOf(equity), loaded.accounts)
+
+        repository.load = { RepositoryResult.Success(emptyList()) }
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(AccountsEmptyReason.NO_ACCOUNTS, loaded.emptyReason)
+    }
+
+    @Test
     fun searchSpansBothGroupsAndClearingRestoresTheSelectedFilter() = runViewModelTest {
         val wallet = bank.copy(name = "Wallet")
         val oldWallet = cash.copy(name = "Old Wallet")

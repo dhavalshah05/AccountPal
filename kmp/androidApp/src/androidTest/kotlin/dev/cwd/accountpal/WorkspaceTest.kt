@@ -320,8 +320,9 @@ class WorkspaceTest {
     fun expiryClearsTabModelsAndStartsANewWorkspace() {
         show()
         tab("Accounts").performClick()
-        ui.onNodeWithContentDescription("Account status").performClick()
-        ui.onFilterTab("All", 0).assertIsDisplayed().performClick()
+        ui.onNodeWithContentDescription("Account filters").performClick()
+        ui.onFilterTab("All", 0).assertIsDisplayed()
+        ui.onNodeWithText("Show 0 accounts").performClick()
         assertEquals(1, accounts.accountChanges.subscriptionCount.value)
         openProfile()
         ui.runOnIdle { session.authState.value = AuthState.SignedOut }
@@ -330,8 +331,9 @@ class WorkspaceTest {
         ui.runOnIdle { session.authState.value = AuthState.SignedIn(user) }
         tab("Transactions").assertIsSelected()
         tab("Accounts").performClick()
-        ui.onNodeWithContentDescription("Account status").performClick()
-        ui.onFilterTab("All", 0).assertIsDisplayed().performClick()
+        ui.onNodeWithContentDescription("Account filters").performClick()
+        ui.onFilterTab("All", 0).assertIsDisplayed()
+        ui.onNodeWithText("Show 0 accounts").performClick()
         assertEquals(2, accounts.loads)
     }
 

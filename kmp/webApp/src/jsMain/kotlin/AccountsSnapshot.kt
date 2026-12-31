@@ -21,7 +21,7 @@ enum class WebAccountError { EMPTY_NAME, DUPLICATE_NAME, ACCOUNT_NOT_FOUND, ACCO
 enum class WebCommonError { NETWORK_UNAVAILABLE, TIMEOUT, UNAUTHORIZED, SERVER_ERROR, UNKNOWN }
 
 @JsExport
-enum class WebEmptyReason { NO_ACCOUNTS, NO_ENABLED_ACCOUNTS, NO_DISABLED_ACCOUNTS, NO_SEARCH_RESULTS }
+enum class WebEmptyReason { NO_ACCOUNTS, NO_ENABLED_ACCOUNTS, NO_DISABLED_ACCOUNTS, NO_FILTER_MATCHES, NO_SEARCH_RESULTS }
 
 @JsExport
 class WebAccountCounts internal constructor(counts: AccountCounts) {

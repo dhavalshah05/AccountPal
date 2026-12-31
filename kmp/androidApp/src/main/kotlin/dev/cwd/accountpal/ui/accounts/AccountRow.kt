@@ -19,20 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.accounts.Account
-import dev.cwd.accountpal.feature.accounts.listing.AccountCounts
-import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
 import dev.cwd.accountpal.ui.components.AccountAvatar
-import dev.cwd.accountpal.ui.components.FilterTab
-import dev.cwd.accountpal.ui.components.FilterTabs
-
-@Composable
-internal fun AccountFilters(counts: AccountCounts, selected: AccountFilter, onFilter: (AccountFilter) -> Unit) {
-    FilterTabs {
-        FilterTab("All", counts.total, selected == AccountFilter.ALL) { onFilter(AccountFilter.ALL) }
-        FilterTab("Enabled", counts.enabled, selected == AccountFilter.ENABLED) { onFilter(AccountFilter.ENABLED) }
-        FilterTab("Disabled", counts.disabled, selected == AccountFilter.DISABLED) { onFilter(AccountFilter.DISABLED) }
-    }
-}
 
 @Composable
 internal fun AccountRow(account: Account, showStatus: Boolean, onOpenLedger: () -> Unit, onEdit: () -> Unit) {

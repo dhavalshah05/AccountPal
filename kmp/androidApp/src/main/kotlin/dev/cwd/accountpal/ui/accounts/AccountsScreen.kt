@@ -20,20 +20,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -48,8 +41,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountsRepository
-import dev.cwd.accountpal.feature.accounts.listing.AccountCounts
 import dev.cwd.accountpal.feature.accounts.listing.AccountFilter
 import dev.cwd.accountpal.feature.accounts.listing.AccountsContent
 import dev.cwd.accountpal.feature.accounts.listing.AccountsScreenState
@@ -86,12 +79,11 @@ internal fun AccountsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AccountsScreen(
     state: AccountsScreenState,
     onSearch: (String) -> Unit,
-    onFilter: (AccountFilter) -> Unit,
+    onFilter: (AccountFilter, Set<AccountType>) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     openForm: (Account?) -> Unit,
@@ -106,9 +98,9 @@ private fun AccountsScreen(
                 list.requestScrollToItem(0)
                 onSearch(it)
             },
-            onFilter = {
+            onFilter = { status, types ->
                 list.requestScrollToItem(0)
-                onFilter(it)
+                onFilter(status, types)
             },
             onCreate = { openForm(null) },
         )
@@ -186,13 +178,13 @@ private fun LazyListScope.loadedAccounts(
 private fun RowScope.AccountActions(
     state: AccountsScreenState,
     onSearch: (String) -> Unit,
-    onFilter: (AccountFilter) -> Unit,
+    onFilter: (AccountFilter, Set<AccountType>) -> Unit,
     onCreate: () -> Unit,
 ) {
     val loaded = state.content as? AccountsContent.Loaded
     AccountSearch(state.searchQuery, onSearch)
     if (loaded != null && state.showFilters) {
-        AccountStatusPicker(loaded.counts, state.selectedFilter, onFilter)
+        AccountFilterPicker(state, onFilter)
     }
     Button(
         onClick = onCreate,
@@ -201,40 +193,6 @@ private fun RowScope.AccountActions(
         shape = MaterialTheme.shapes.medium,
     ) {
         Text("+ Add")
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AccountStatusPicker(counts: AccountCounts, selected: AccountFilter, onFilter: (AccountFilter) -> Unit) {
-    val focus = LocalFocusManager.current
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    FilledTonalButton(
-        onClick = {
-            focus.clearFocus()
-            choosing = true
-        },
-        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Account status" },
-        shape = MaterialTheme.shapes.medium,
-        contentPadding = PaddingValues(horizontal = 10.dp),
-    ) {
-        Text(selected.label())
-        Icon(painterResource(R.drawable.ic_dropdown), null, Modifier.size(18.dp))
-    }
-    if (choosing) {
-        ModalBottomSheet(
-            onDismissRequest = { choosing = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Account status", style = MaterialTheme.typography.headlineSmall)
-                AccountFilters(counts, selected) {
-                    choosing = false
-                    onFilter(it)
-                }
-            }
-        }
     }
 }
 

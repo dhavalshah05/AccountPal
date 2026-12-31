@@ -1,5 +1,6 @@
 package dev.cwd.accountpal
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.cwd.accountpal.api.accounts.Account
 import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
@@ -71,12 +73,12 @@ class AccountsTest {
         icon("Search accounts").assertIsDisplayed()
     }
 
-    private fun status() = icon("Account status").performClick()
+    private fun openFilters() = icon("Account filters").performClick()
 
     private fun checkStatusCount(label: String, count: Int) {
-        status()
+        openFilters()
         ui.onFilterTab(label, count).assertIsDisplayed()
-        ui.onFilterTab("All", accounts.rows.size).performClick()
+        tap("Show ${accounts.rows.size} accounts")
     }
 
     private fun newAccount() {
@@ -108,18 +110,18 @@ class AccountsTest {
         val search = icon("Search accounts")
         ui.checkBottomControls(
             ui.onNode(hasText("Accounts") and hasClickAction()),
-            search, icon("Account status"), icon("Add account"),
+            search, icon("Account filters"), icon("Add account"),
         )
         text("Account 1").assertDoesNotExist()
         search.performClick()
         search.performTextReplacement("Account 72")
         search.assertIsDisplayed()
         icon("Edit Account 72").assertIsDisplayed()
-        icon("Account status").assertDoesNotExist()
+        icon("Account filters").assertDoesNotExist()
         search.performImeAction()
         icon("Clear search").performClick()
         text("Account 1").assertIsDisplayed()
-        icon("Account status").assertIsDisplayed()
+        icon("Account filters").assertIsDisplayed()
         newAccount()
     }
 
@@ -128,25 +130,82 @@ class AccountsTest {
         openAccounts()
         text("Expense · Debit only").assertIsDisplayed()
         text("Asset · Credit & debit").assertIsDisplayed()
-        status()
+        openFilters()
         ui.onFilterTab("All", 2).assertIsSelected()
         ui.onFilterTab("Enabled", 1).performClick()
+        tap("Show 1 account")
         text("Groceries").assertDoesNotExist()
         icon("Search accounts").performClick()
         search("  GrOC ")
         ui.waitUntil(timeoutMillis = 3000) { text("1 account").isDisplayed() }
         text("Disabled").assertIsDisplayed()
         text("Groceries").assertIsDisplayed()
-        icon("Account status").assertDoesNotExist()
+        icon("Account filters").assertDoesNotExist()
         search("missing")
         text("No matching accounts.").assertIsDisplayed()
         icon("Clear search").performClick()
-        status()
+        openFilters()
         ui.onFilterTab("Enabled", 1).assertIsSelected()
         ui.onFilterTab("Disabled", 1).performClick()
+        tap("Show 1 account")
         text("HDFC Bank").assertDoesNotExist()
         text("Groceries").assertIsDisplayed()
         assertEquals(1, accounts.loads)
+    }
+
+    @Test
+    fun multipleTypesCombineWithStatusAndSearchRemainsGlobal() {
+        val salary = bank.copy(id = "3", name = "Salary", accountType = AccountType.INCOME)
+        val rent = food.copy(id = "4", name = "Rent", enabled = true)
+        accounts.rows = listOf(food, bank, salary, rent)
+        openAccounts()
+        openFilters()
+        ui.onFilterTab("Enabled", 3).performClick()
+        tap("Asset")
+        text("Show 1 account").assertIsDisplayed()
+        tap("Income")
+        ui.onFilterTab("Enabled", 2).assertIsSelected()
+        tap("Show 2 accounts")
+        text("Filters (2)").assertIsDisplayed()
+        text("Salary").assertIsDisplayed()
+        text("HDFC Bank").assertIsDisplayed()
+        text("Rent").assertDoesNotExist()
+
+        search("groc")
+        text("Groceries").assertIsDisplayed()
+        icon("Account filters").assertDoesNotExist()
+        icon("Clear search").performClick()
+        text("Groceries").assertDoesNotExist()
+        text("Rent").assertDoesNotExist()
+        openFilters()
+        text("Asset").assertIsSelected()
+        text("Income").assertIsSelected()
+        ui.onFilterTab("Enabled", 2).assertIsSelected()
+        tap("Reset all")
+        tap("Show 4 accounts")
+        text("Filters").assertIsDisplayed()
+        text("Groceries").assertIsDisplayed()
+        text("Rent").assertIsDisplayed()
+        assertEquals(1, accounts.loads)
+    }
+
+    @Test
+    fun dismissingTheSheetDiscardsChangesAndEmptyMatchesCanBeReset() {
+        openAccounts()
+        openFilters()
+        tap("Equity")
+        tap("Show 0 accounts")
+        text("No accounts match these filters.").assertIsDisplayed()
+        openFilters()
+        tap("Reset all")
+        text("Show 2 accounts").assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        ui.waitForIdle()
+        text("Filters (1)").assertIsDisplayed()
+        openFilters()
+        text("Equity").assertIsSelected().performClick()
+        tap("Show 2 accounts")
+        text("HDFC Bank").assertIsDisplayed()
     }
 
     @Test
@@ -160,16 +219,17 @@ class AccountsTest {
         text(offline).assertIsDisplayed()
         accounts.offline = false
         text("Retry").performClick()
-        status()
+        openFilters()
         ui.onFilterTab("All", 2).assertIsSelected()
         ui.onFilterTab("Enabled", 1).performClick()
+        tap("Show 1 account")
         accounts.offline = true
         ui.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
         text(offline).assertIsDisplayed()
         text("HDFC Bank").assertIsDisplayed()
         text("Dismiss").performClick()
         text(offline).assertDoesNotExist()
-        status()
+        openFilters()
         ui.onFilterTab("Enabled", 1).assertIsSelected()
         assertEquals(3, accounts.loads)
     }
@@ -336,14 +396,16 @@ class AccountsTest {
     @Test
     fun listRetainsItsFilterAfterEditAndSearchAcrossTabs() {
         openAccounts()
-        status()
+        openFilters()
         ui.onFilterTab("All", 2).assertIsSelected()
         ui.onFilterTab("Enabled", 1).performClick()
+        tap("Show 1 account")
         editBank()
         tap("Enabled")
         tap("Save account")
-        status()
-        ui.onFilterTab("Enabled", 0).assertIsSelected().performClick()
+        openFilters()
+        ui.onFilterTab("Enabled", 0).assertIsSelected()
+        tap("Show 0 accounts")
         text("No enabled accounts.").assertIsDisplayed()
         search("HDFC")
         text("HDFC Bank").assertIsDisplayed()
@@ -351,8 +413,9 @@ class AccountsTest {
         tab("Accounts")
         text("HDFC Bank").assertIsDisplayed()
         icon("Clear search").performClick()
-        status()
-        ui.onFilterTab("Enabled", 0).assertIsSelected().performClick()
+        openFilters()
+        ui.onFilterTab("Enabled", 0).assertIsSelected()
+        tap("Show 0 accounts")
         assertEquals(2, accounts.loads)
     }
 
