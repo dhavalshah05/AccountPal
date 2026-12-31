@@ -10,7 +10,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -67,7 +66,7 @@ class AccountsTest {
     private fun name(value: String) = text("Account name").performScrollTo().performTextReplacement(value)
     private fun search(value: String) = icon("Search accounts").performTextReplacement(value)
     private fun icon(label: String) = ui.onNodeWithContentDescription(label)
-    private fun tab(label: String) = ui.onNode(hasText(label) and hasClickAction()).performClick()
+    private fun tab(label: String) = icon(label).performClick()
 
     private fun openAccounts() {
         show()
@@ -86,7 +85,7 @@ class AccountsTest {
     private fun newAccount() {
         icon("Add account").performClick()
         text("New account").assertIsDisplayed()
-        text("Overview").assertDoesNotExist()
+        icon("Overview").assertDoesNotExist()
     }
 
     private fun editBank() {
@@ -111,7 +110,7 @@ class AccountsTest {
         openAccounts()
         val search = icon("Search accounts")
         ui.checkBottomControls(
-            ui.onNode(hasText("Accounts") and hasClickAction()),
+            icon("Accounts"),
             search, icon("Account filters"), icon("Add account"),
         )
         text("Account 1").assertDoesNotExist()

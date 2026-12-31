@@ -7,17 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -34,7 +33,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.navigation.MainTab
 import dev.cwd.accountpal.ui.Brand
@@ -90,9 +88,9 @@ internal fun User.initial() = email?.trim()?.firstOrNull()?.uppercase() ?: "P"
 private fun TabBar(selected: MainTab, select: (MainTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalAppHaptics.current
-    Column {
+    Column(Modifier.background(colors.surface).navigationBarsPadding()) {
         HorizontalDivider()
-        NavigationBar(containerColor = colors.surface) {
+        NavigationBar(modifier = Modifier.height(56.dp), containerColor = colors.surface) {
             MainTab.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = selected == tab,
@@ -100,21 +98,11 @@ private fun TabBar(selected: MainTab, select: (MainTab) -> Unit) {
                         if (tab != selected) haptics.selection()
                         select(tab)
                     },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = {
-                        BasicText(
-                            tab.label,
-                            style = MaterialTheme.typography.labelSmall.copy(color = LocalContentColor.current),
-                            maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
-                        )
-                    },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = tab.label) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = colors.onPrimary,
-                        selectedTextColor = colors.primary,
                         indicatorColor = colors.primary,
                         unselectedIconColor = colors.onSurfaceVariant,
-                        unselectedTextColor = colors.onSurfaceVariant,
                     ),
                 )
             }

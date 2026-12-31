@@ -42,6 +42,7 @@ class InboxTest {
         ui.waitForIdle()
     }
 
+    private fun tab(label: String) = ui.onNodeWithContentDescription(label)
     private fun text(label: String) = ui.onNodeWithText(label)
 
     @Test
@@ -50,13 +51,13 @@ class InboxTest {
         val merchants = (1..50).map { AccountMapping("m$it", MappingType.MERCHANT, "Store $it", "food") }
         inbox.contents = InboxContents(drafts, merchants + AccountMapping("source", MappingType.SOURCE, "Card", "bank"))
         show()
-        text("Inbox").performClick()
-        ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"))
+        tab("Inbox").performClick()
+        ui.checkBottomControls(tab("Inbox"), text("Pending"), text("Mappings"))
         text("Cafe 1").assertDoesNotExist()
         text("Mappings").performClick()
-        ui.checkBottomControls(text("Inbox"), text("Pending"), text("Mappings"), text("Debit"), text("Credit")) {
-            text("Transactions").performClick()
-            text("Inbox").performClick()
+        ui.checkBottomControls(tab("Inbox"), text("Pending"), text("Mappings"), text("Debit"), text("Credit")) {
+            tab("Transactions").performClick()
+            tab("Inbox").performClick()
         }
         text("Credit").performClick()
         text("Card").assertIsDisplayed()
@@ -71,7 +72,7 @@ class InboxTest {
     fun reviewShowsDraftBeforeRevealingAccountMappings() {
         inbox.contents = InboxContents(listOf(draft.copy(possibleDuplicate = false)), emptyList())
         show()
-        text("Inbox").performClick()
+        tab("Inbox").performClick()
         ui.withPausedClock {
             text("Review").performClick()
             ui.mainClock.advanceTimeBy(112)
@@ -93,7 +94,7 @@ class InboxTest {
     fun wholeRupeesStayCompactInInboxAndReview() {
         inbox.contents = InboxContents(listOf(draft.copy(amountInPaisa = 1500000)), emptyList())
         show()
-        text("Inbox").performClick()
+        tab("Inbox").performClick()
         text("₹15,000").assertIsDisplayed()
         text("Review").performClick()
         text("15000").assertIsDisplayed()
@@ -104,7 +105,7 @@ class InboxTest {
     fun reviewRequiresConfirmationAndReturnsToPending() {
         inbox.contents = InboxContents(listOf(draft), emptyList())
         show()
-        text("Inbox").performClick()
+        tab("Inbox").performClick()
         text("Review").performClick()
         text("Review expense").assertIsDisplayed()
         text("Approve expense").performScrollTo().assertIsNotEnabled()
@@ -141,7 +142,7 @@ class InboxTest {
             AccountMapping("2", MappingType.SOURCE, "CARD", "bank"),
         ))
         show()
-        text("Inbox").performClick()
+        tab("Inbox").performClick()
         text("Mappings").performClick()
         text("Choose an account").performClick()
         text("Bank").assertDoesNotExist()

@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -104,7 +103,7 @@ class OverviewTest {
     }
 
     private fun text(label: String) = ui.onNodeWithText(label)
-    private fun tab(label: String) = ui.onNode(hasText(label) and hasClickAction())
+    private fun tab(label: String) = ui.onNodeWithContentDescription(label)
     private fun list() = ui.onNode(hasScrollToIndexAction())
     private fun scrollTo(label: String) = list().performScrollToNode(hasText(label))
     private fun tap(label: String) = text(label).performClick()

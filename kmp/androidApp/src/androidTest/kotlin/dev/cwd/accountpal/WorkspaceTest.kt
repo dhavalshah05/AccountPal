@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.cwd.accountpal.api.auth.AuthRepository
@@ -75,7 +77,7 @@ class WorkspaceTest {
         ui.waitForIdle()
     }
 
-    private fun tab(label: String) = ui.onNode(hasText(label) and hasClickAction())
+    private fun tab(label: String) = ui.onNodeWithContentDescription(label)
 
     private fun openProfile() {
         ui.onNodeWithContentDescription("Open profile").performClick()
@@ -131,6 +133,8 @@ class WorkspaceTest {
         tab("Transactions").assertIsSelected()
         tab("Inbox").assertIsDisplayed()
         for (destination in MainTab.entries) {
+            tab(destination.label).assertHeightIsEqualTo(56.dp)
+            ui.onNode(hasText(destination.label) and hasClickAction()).assertDoesNotExist()
             tab(destination.label).performClick()
             tab(destination.label).assertIsSelected()
             val expected = when (destination) {

@@ -74,7 +74,7 @@ class TransactionFormTest {
     private fun newTransaction() {
         text("+ New").performClick()
         text("New transaction").assertIsDisplayed()
-        text("Overview").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Overview").assertDoesNotExist()
     }
 
     private fun editTransaction() {

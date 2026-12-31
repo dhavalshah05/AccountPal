@@ -95,10 +95,10 @@ class HapticsTest {
     @Test
     fun preferenceDefaultsOnPersistsAndStopsFeedbackImmediately() {
         show()
-        tap("Transactions")
+        icon("Transactions")
         expect()
-        tap("Accounts")
-        tap("Accounts")
+        icon("Accounts")
+        icon("Accounts")
         icon("Account filters")
         ui.onFilterTab("Enabled", 2).performClick()
         tap("Show 2 accounts")
@@ -110,7 +110,7 @@ class HapticsTest {
         field("Haptic feedback").assertIsOn().performClick()
         field("Haptic feedback").assertIsOff()
         icon("Back")
-        tap("Overview")
+        icon("Overview")
         expect()
         ui.activityRule.scenario.recreate()
         show()
@@ -118,14 +118,14 @@ class HapticsTest {
         field("Haptic feedback").assertIsOff().performClick()
         expect(listOf(HapticFeedbackType.ToggleOn))
         icon("Back")
-        tap("Inbox")
+        icon("Inbox")
         expect(listOf(tick))
     }
 
     @Test
     fun overviewPeriodFeedbackOnlyFiresWhenTheRangeChanges() {
         show()
-        tap("Overview")
+        icon("Overview")
         expect(listOf(tick))
         tap("This month")
         tap("Custom")
@@ -170,7 +170,7 @@ class HapticsTest {
     @Test
     fun accountTypeConfirmationAndCancellationAreSilent() {
         show()
-        tap("Accounts")
+        icon("Accounts")
         icon("Edit HDFC Bank")
         field("Account type").performClick()
         tap("Liability")
@@ -236,7 +236,7 @@ class HapticsTest {
             ExpenseDraftStatus.READY_FOR_REVIEW, false)
         inbox.contents = InboxContents(listOf(draft), emptyList())
         show()
-        tap("Inbox")
+        icon("Inbox")
         tap("Ignore")
         tap("Cancel")
         expect(listOf(tick))
@@ -250,7 +250,7 @@ class HapticsTest {
     fun mappingWritesGiveOneConfirmationAndReselectionIsSilent() {
         inbox.contents = InboxContents(emptyList(), listOf(AccountMapping("1", MappingType.MERCHANT, "CAFE", "old")))
         show()
-        tap("Inbox")
+        icon("Inbox")
         tap("Mappings")
         tap("Choose an account")
         tap("Groceries")
