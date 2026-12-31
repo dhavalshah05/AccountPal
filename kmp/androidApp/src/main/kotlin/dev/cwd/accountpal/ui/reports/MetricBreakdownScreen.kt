@@ -34,7 +34,6 @@ import dev.cwd.accountpal.ui.components.ErrorBanner
 import dev.cwd.accountpal.ui.components.ScreenHeader
 import dev.cwd.accountpal.ui.components.rememberDeferredContent
 import dev.cwd.accountpal.ui.components.revealModifier
-import dev.cwd.accountpal.ui.formatting.label
 
 @Composable
 internal fun MetricBreakdownRoute(
@@ -101,8 +100,7 @@ private fun MetricBreakdownScreen(
 
 @Composable
 private fun BreakdownTotal(state: MetricBreakdownScreenState, equation: String?) {
-    val period = if (state.metric.isActivity) state.range.label() else state.range.closingDateLabel()
-    ReportTotalCard(period, state.total) {
+    ReportTotalCard(state.periodLabel, state.total) {
         Text(state.metric.explanation(), style = MaterialTheme.typography.bodyMedium)
         if (equation != null) {
             Text(equation, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)

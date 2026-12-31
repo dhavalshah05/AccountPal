@@ -32,12 +32,22 @@ class TransactionsSnapshotTest {
         assertTrue(snapshot.hasDateFilter)
         assertEquals("2026-12-12", snapshot.start)
         assertNull(snapshot.end)
+        assertEquals("From 12 Dec 2026", snapshot.rangeLabel)
         assertEquals(1, assertIs<WebTransactionsContent.Loaded>(snapshot.content).count)
         assertTrue(snapshot.deleting)
         val pending = requireNotNull(snapshot.pendingDelete)
         assertSame(transaction, pending.transaction)
         assertEquals("₹92,23,37,20,36,85,47,758.07", pending.amount)
         assertEquals("2026-12-12", pending.date)
+        assertEquals("12 Dec 2026", pending.dateLabel)
+    }
+
+    @Test
+    fun blankDescriptionsUseTheDebitAccountOnlyForDisplay() {
+        val row = WebTransaction(transaction.copy(description = "  "))
+        assertEquals("Food", row.title)
+        assertEquals("Bank → Food", row.accountNames)
+        assertEquals("  ", row.description)
     }
 
     @Test

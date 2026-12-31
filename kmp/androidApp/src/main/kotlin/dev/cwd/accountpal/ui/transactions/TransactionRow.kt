@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.transactions.Transaction
+import dev.cwd.accountpal.feature.transactions.listing.accountNames
+import dev.cwd.accountpal.feature.transactions.listing.displayTitle
 
 @Composable
 internal fun TransactionRow(
@@ -45,10 +47,7 @@ internal fun TransactionRow(
                 Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(formatMoney(transaction.amountInPaisa), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            transaction.description.ifBlank { transaction.debitAccountName },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                        Text(transaction.displayTitle(), style = MaterialTheme.typography.titleMedium)
                     }
                     Text(transaction.accountNames(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
@@ -58,8 +57,6 @@ internal fun TransactionRow(
         }
     }
 }
-
-internal fun Transaction.accountNames() = "$creditAccountName → $debitAccountName"
 
 @Composable
 private fun TransactionMenu(enabled: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {

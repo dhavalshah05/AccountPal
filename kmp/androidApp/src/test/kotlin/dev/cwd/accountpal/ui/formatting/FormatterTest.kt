@@ -1,6 +1,5 @@
 package dev.cwd.accountpal.ui.formatting
 
-import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.reports.AccountActivity
 import dev.cwd.accountpal.api.reports.FinancialMetric
@@ -35,16 +34,6 @@ class FormatterTest {
         val activity = AccountActivity(ReportAmount.fromPaisa(301), ReportAmount.fromPaisa(102))
         assertEquals("₹3.01 debited − ₹1.02 credited", activity.calculation(FinancialMetric.EXPENSES))
         assertEquals("₹1.02 credited − ₹3.01 debited", activity.calculation(FinancialMetric.INCOME))
-    }
-
-    @Test
-    fun labelsAllOpenAndClosedRanges() {
-        val first = LocalDate(2026, 1, 2)
-        val last = LocalDate(2026, 12, 28)
-        assertEquals("All dates", DateRange().label())
-        assertEquals("From 2 Jan 2026", DateRange(start = first).label())
-        assertEquals("Through 28 Dec 2026", DateRange(end = last).label())
-        assertEquals("2 Jan 2026 – 28 Dec 2026", DateRange(first, last).label())
     }
 
     @Test

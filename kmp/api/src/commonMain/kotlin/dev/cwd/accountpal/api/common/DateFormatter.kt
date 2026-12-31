@@ -1,6 +1,5 @@
-package dev.cwd.accountpal.ui.formatting
+package dev.cwd.accountpal.api.common
 
-import dev.cwd.accountpal.api.common.DateRange
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.Padding
@@ -14,12 +13,13 @@ private val displayDate = LocalDate.Format {
     year()
 }
 
-internal fun LocalDate.label(): String = displayDate.format(this)
+fun LocalDate.label(): String = displayDate.format(this)
 
-internal fun DateRange.label(): String {
+fun DateRange.label(): String {
     val first = start
     val last = end
     return when {
+        first != null && first == last -> first.label()
         first != null && last != null -> "${first.label()} – ${last.label()}"
         first != null -> "From ${first.label()}"
         last != null -> "Through ${last.label()}"
@@ -27,9 +27,4 @@ internal fun DateRange.label(): String {
     }
 }
 
-// Material date pickers represent calendar days at midnight UTC.
-private const val MILLIS_PER_DAY = 86_400_000L
-
-internal fun LocalDate.pickerMillis(): Long = toEpochDays() * MILLIS_PER_DAY
-
-internal fun dateFromPicker(millis: Long): LocalDate = LocalDate.fromEpochDays(millis / MILLIS_PER_DAY)
+fun DateRange.closingDateLabel(): String = end?.let { "As of ${it.label()}" } ?: "All dates"

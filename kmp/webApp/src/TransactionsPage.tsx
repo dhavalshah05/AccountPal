@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react"
 import {
-  ArrowRight, CalendarDays, ChevronDown, LoaderCircle, Pencil, Plus, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
+  CalendarDays, ChevronDown, LoaderCircle, Pencil, Plus, ReceiptText, RefreshCw, Trash2, Undo2, WifiOff, X,
 } from "lucide-react"
 import {
   WebTransactionsContent, type AccountsSnapshot, type AccountsStore, type TransactionsActions, type TransactionsStore,
   type WebTransaction, type WebTransactionError,
 } from "./kotlin"
 import TransactionFormDialog, { type TransactionFormResult } from "./TransactionFormDialog"
-import { AccountTile } from "./AccountTile"
 import { DateRangeDialog } from "./DateRangeDialog"
 import { DeleteTransactionDialog } from "./TransactionDialogs"
-import { countLabel, formatDate, formatRange } from "./transactionFormat"
+import { countLabel } from "./transactionFormat"
 import { useScreenState } from "./useScreenState"
 
 const errors: Record<WebTransactionError["name"], string> = {
@@ -35,17 +34,16 @@ function TransactionRow({ transaction, onEdit, onDelete, disabled }: {
   disabled: boolean
 }) {
   const { amount, creditAccountName, debitAccountName, description } = transaction
-  const label = [amount, creditAccountName, "to", debitAccountName, description].join(" ").trim()
+  const label = [amount, description, creditAccountName, "to", debitAccountName].filter(Boolean).join(" ")
   return (
     <tr className="entry" onClick={disabled ? undefined : onEdit}>
       <th scope="row">
-        <div className="transfer">
-          <AccountTile name={debitAccountName} />
-          <span>{creditAccountName}</span><ArrowRight size={16} /><span>{debitAccountName}</span>
+        <div className="entry-summary">
+          <strong className="amount">{amount}</strong>
+          <span>{transaction.title}</span>
         </div>
+        <div className="transfer">{transaction.accountNames}</div>
       </th>
-      <td className="description">{description}</td>
-      <td className="amount">{amount}</td>
       <td onClick={event => event.stopPropagation()}>
         <div className="entry-actions">
           <button className="icon" aria-label={"Edit " + label} aria-haspopup="dialog"
@@ -71,13 +69,13 @@ function TransactionTable({ loaded, accounts, actions, restoring, onEdit }: {
 }) {
   return (
     <table aria-label="Transactions" aria-busy={loaded.isRefreshing}>
-      <thead><tr><th>Credit → Debit</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Transaction</th><th>Actions</th></tr></thead>
       {loaded.groups.map(group =>
         <tbody key={group.date}>
           <tr className="day">
-            <th scope="rowgroup" colSpan={4}>
+            <th scope="rowgroup" colSpan={2}>
               <div className="line">
-                <time dateTime={group.date}>{formatDate(group.date)}</time>
+                <time dateTime={group.date}>{group.dateLabel}</time>
                 <span>{group.spendingLabel(accounts)}</span>
               </div>
             </th>
@@ -155,7 +153,7 @@ export default function TransactionsPage({ store, accounts }: { store: Transacti
       <section className="panel" aria-label="Transaction list">
         <div className="toolbar">
           <button className="secondary date-filter" aria-haspopup="dialog" onClick={() => setChoosingDates(true)}>
-            <CalendarDays size={17} />{formatRange(state)}<ChevronDown size={16} />
+            <CalendarDays size={17} />{state.rangeLabel}<ChevronDown size={16} />
           </button>
           <span role="status">{loaded && countLabel(loaded.count)}</span>
           {hasDateFilter && loaded?.count !== 0 && <button onClick={clearDates}><X size={15} />Clear dates</button>}

@@ -1,12 +1,10 @@
 @file:OptIn(ExperimentalJsExport::class)
 
 import dev.cwd.accountpal.api.accounts.AccountsRepository
+import dev.cwd.accountpal.api.common.todayInIndia
 import dev.cwd.accountpal.api.transactions.TransactionsRepository
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsViewModel
-import kotlin.js.Date
-import kotlin.time.Duration.Companion.minutes
-import kotlinx.datetime.LocalDate
 
 @JsExport
 typealias TransactionsStore = ScreenStore<TransactionsSnapshot, TransactionsActions>
@@ -53,10 +51,4 @@ class TransactionsActions internal constructor(
     fun undoDelete() = viewModel.undoDelete()
     fun dismissUndo() = viewModel.dismissUndo()
     fun dismissActionError() = viewModel.dismissActionError()
-}
-
-private fun todayInIndia(): LocalDate {
-    val indiaOffset = 330.minutes
-    val localTime = Date(Date.now() + indiaOffset.inWholeMilliseconds.toDouble())
-    return LocalDate.parse(localTime.toISOString().substringBefore('T'))
 }

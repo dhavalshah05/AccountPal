@@ -7,7 +7,6 @@ import type { LedgerRoute } from "./ledgerNavigation"
 import { useScreenState } from "./useScreenState"
 import { DateRangeDialog } from "./DateRangeDialog"
 import { LedgerSummary } from "./LedgerSummary"
-import { formatDate, formatRange } from "./transactionFormat"
 import "./accountLedger.css"
 
 const errors: Record<WebLedgerError["name"], string> = {
@@ -24,7 +23,7 @@ function LedgerDay({ group }: { group: WebLedgerDateGroup }) {
   return (
     <section className="ledger-day">
       <h3>
-        <time dateTime={group.date}>{formatDate(group.date)}</time>
+        <time dateTime={group.date}>{group.dateLabel}</time>
       </h3>
       <ul>
         {group.entries.map(entry => (
@@ -63,7 +62,7 @@ export default function AccountLedgerPage({ store, back, label }: LedgerRoute) {
         </div>
         <div className="ledger-period">
           <div>
-            <strong>{formatRange(state)}</strong>
+            <strong>{state.rangeLabel}</strong>
             {canFilterTotals && <p>Dates apply to totals only.</p>}
           </div>
           {canFilterTotals && <button className="secondary" aria-haspopup="dialog" onClick={() => setChoosingDates(true)}>

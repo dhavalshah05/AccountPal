@@ -28,11 +28,11 @@ import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.accounts.AccountUsage
 import dev.cwd.accountpal.api.auth.AuthState
 import dev.cwd.accountpal.api.auth.User
+import dev.cwd.accountpal.api.common.label
+import dev.cwd.accountpal.api.common.todayInIndia
 import dev.cwd.accountpal.api.transactions.TransactionError
 import dev.cwd.accountpal.api.transactions.TransactionInput
 import dev.cwd.accountpal.feature.auth.AuthViewModel
-import dev.cwd.accountpal.ui.formatting.label
-import dev.cwd.accountpal.ui.transactions.form.todayInIndia
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals

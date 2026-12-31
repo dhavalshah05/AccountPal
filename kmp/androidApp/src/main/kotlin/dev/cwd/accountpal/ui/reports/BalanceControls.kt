@@ -23,18 +23,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.feature.reports.balances.BalanceSortOrder
 import dev.cwd.accountpal.feature.reports.common.ReportPeriod
-import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import kotlinx.datetime.LocalDate
 
 @Composable
 internal fun BalancePeriodCaption(period: ReportPeriod) {
-    val caption = when (period) {
-        is ReportPeriod.ThisMonth -> "As of ${period.today.label()}"
-        is ReportPeriod.Custom -> "As of ${period.end.label()} · Ledger from ${period.start.label()}"
-        ReportPeriod.Lifetime -> "All dates"
-    }
-    Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(period.balanceCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

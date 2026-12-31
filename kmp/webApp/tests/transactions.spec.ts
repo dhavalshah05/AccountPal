@@ -19,18 +19,21 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText("8 transactions")).toBeVisible()
 })
 
-test("groups newest first, preserves exact amounts and shows credit to debit", async ({ page }) => {
+test("groups newest first, leads with amount and description, and shows credit to debit below", async ({ page }) => {
   await expect(page).toHaveTitle("Transactions · AccountPal")
   const table = page.getByRole("table", { name: "Transactions" })
   await expect(table.locator("time")).toHaveText([
     "12 Dec 2026", "11 Dec 2026", "9 Dec 2026", "5 Dec 2026", "1 Dec 2026",
   ])
+  await expect(table.locator("time").first()).toHaveAttribute("datetime", "2026-12-12")
   const latest = table.locator("tbody").first()
   await expect(table.locator(".day span")).toHaveText([
     "Spent ₹1,425.50", "Spent ₹500", "Spent ₹2,180", "Spent ₹0", "Spent ₹0",
   ])
-  await expect(latest.locator("tr").nth(1)).toContainText(/HDFC Bank.*Groceries.*Weekly groceries.*₹1,245.50/)
-  await expect(latest.locator("tr").nth(2)).toContainText(/Cash.*Travel.*Taxi fare.*₹180$/)
+  await expect(latest.locator("tr").nth(1)).toContainText(/₹1,245\.50.*Weekly groceries.*HDFC Bank → Groceries/)
+  await expect(latest.locator("tr").nth(2)).toContainText(/₹180.*Taxi fare.*Cash → Travel/)
+  const untitled = table.getByRole("row").filter({ hasText: "₹320" })
+  await expect(untitled).toContainText(/₹320.*Groceries.*Cash → Groceries/)
   await expect(table.getByText("₹85,000", { exact: true })).toBeVisible()
 })
 
@@ -95,6 +98,7 @@ test("applies open bounds, rejects reversed dates and clears an empty range", as
 
 test("cancels, deletes the only match, and restores it after visiting Accounts", async ({ page }) => {
   await applyDates(page, "2026-12-11", "2026-12-11")
+  await expect(page.getByRole("button", { name: "11 Dec 2026", exact: true })).toBeVisible()
   const remove = page.getByRole("button", { name: /Delete .*Metro card/ })
   await remove.click()
   const dialog = page.getByRole("dialog")

@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.cwd.accountpal.ui.formatting.label
+import dev.cwd.accountpal.api.common.label
 import kotlinx.datetime.LocalDate
 
 @Composable

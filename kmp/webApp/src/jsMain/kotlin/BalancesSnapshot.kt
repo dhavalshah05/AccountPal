@@ -1,6 +1,8 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
 
+import dev.cwd.accountpal.api.common.closingDateLabel
 import dev.cwd.accountpal.api.common.formatMagnitude
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.reports.AccountBalance
 import dev.cwd.accountpal.feature.reports.balances.BalanceCounts
 import dev.cwd.accountpal.feature.reports.balances.BalancesContent
@@ -28,6 +30,9 @@ class WebReportPeriod internal constructor(period: ReportPeriod) {
     }
     val start = period.range.start?.toString()
     val end = period.range.end?.toString()
+    val rangeLabel = period.range.label()
+    val closingDateLabel = period.range.closingDateLabel()
+    val balanceCaption = period.balanceCaption
 }
 
 @JsExport

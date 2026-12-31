@@ -2,6 +2,7 @@
 
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.formatMagnitude
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.reports.balanceSide
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerContent
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerMode
@@ -65,6 +66,7 @@ class WebLedgerEntry internal constructor(entry: LedgerEntryRow) {
 @JsExport
 class WebLedgerDateGroup internal constructor(group: LedgerDateGroup) {
     val date = group.date.toString()
+    val dateLabel = group.date.label()
     val entries = group.entries.map(::WebLedgerEntry).asJsReadonlyArrayView()
 }
 
@@ -93,6 +95,7 @@ class AccountLedgerSnapshot internal constructor(state: AccountLedgerScreenState
     val accountName = state.accountName
     val filter = WebLedgerFilter.valueOf(state.filter.name)
     val canFilterTotals = state.mode == AccountLedgerMode.FullHistory
+    val rangeLabel = state.range.label()
     val start = state.range.start?.toString()
     val end = state.range.end?.toString()
     val content = when (val value = state.content) {

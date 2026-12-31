@@ -1,13 +1,9 @@
 package dev.cwd.accountpal.ui.reports
 
 import dev.cwd.accountpal.api.accounts.AccountType
-import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.feature.reports.common.ReportLoadError
-import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.message
-
-internal fun DateRange.closingDateLabel(): String = end?.let { "As of ${it.label()}" } ?: "All dates"
 
 internal fun FinancialMetric.label(): String = when (this) {
     FinancialMetric.INCOME -> "Income"

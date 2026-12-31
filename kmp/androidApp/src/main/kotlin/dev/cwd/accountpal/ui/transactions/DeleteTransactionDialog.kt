@@ -12,8 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.common.formatMoney
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.transactions.Transaction
-import dev.cwd.accountpal.ui.formatting.label
+import dev.cwd.accountpal.feature.transactions.listing.accountNames
 
 @Composable
 internal fun DeleteTransactionDialog(transaction: Transaction, onCancel: () -> Unit, onConfirm: () -> Unit) {

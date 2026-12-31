@@ -5,13 +5,10 @@ import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.navigation.Destination
 import dev.cwd.accountpal.navigation.MainTab
-import dev.cwd.accountpal.ui.transactions.form.todayInIndia
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
-import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
 class TransactionNavigationTest {
@@ -19,17 +16,6 @@ class TransactionNavigationTest {
     private val date = LocalDate(2026, 12, 28)
     private val range = DateRange(start = date)
     private val create = TransactionFormMode.Create(date)
-
-    @Test
-    fun newTransactionUsesIndiaMidnightRegardlessOfDeviceTimeZone() {
-        val clock = object : Clock {
-            var instant = Instant.parse("2026-12-27T18:29:59Z")
-            override fun now() = instant
-        }
-        assertEquals(LocalDate(2026, 12, 27), todayInIndia(clock))
-        clock.instant = Instant.parse("2026-12-27T18:30:00Z")
-        assertEquals(date, todayInIndia(clock))
-    }
 
     @Test
     fun onlyTheActiveFormMayCloseItself() {

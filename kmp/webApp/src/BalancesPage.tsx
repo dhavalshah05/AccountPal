@@ -9,7 +9,6 @@ import { ledgerLink } from "./ledgerNavigation"
 import { AccountTile } from "./AccountTile"
 import { CreateAccountDialog } from "./CreateAccountDialog"
 import { ReportPeriodSelector } from "./ReportPeriodSelector"
-import { formatDate } from "./transactionFormat"
 import "./balances.css"
 
 const errors: Record<WebCommonError["name"], string> = {
@@ -74,7 +73,7 @@ export default function BalancesPage({ store }: { store: BalancesStore }) {
       <section className="hero">
         <div>
           <h1>Account balances</h1>
-          <p>{period.end ? "As of " + formatDate(period.end) : "All dates"}</p>
+          <p>{period.balanceCaption}</p>
         </div>
         <ReportPeriodSelector period={period} actions={actions} />
       </section>

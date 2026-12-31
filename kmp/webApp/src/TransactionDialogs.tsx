@@ -1,6 +1,5 @@
 import { Dialog } from "./Dialog"
 import type { TransactionsActions, WebTransaction } from "./kotlin"
-import { formatDate } from "./transactionFormat"
 
 export function DeleteTransactionDialog({ transaction, deleting, actions }: {
   transaction: WebTransaction
@@ -12,8 +11,8 @@ export function DeleteTransactionDialog({ transaction, deleting, actions }: {
     <Dialog onClose={cancel}>
       <div className="confirmation" aria-busy={deleting}>
         <h2 id="editor-title">Delete transaction?</h2>
-        <p><strong>{transaction.amount} · {formatDate(transaction.date)}</strong><br />
-          {transaction.creditAccountName} → {transaction.debitAccountName}
+        <p><strong>{transaction.amount} · {transaction.dateLabel}</strong><br />
+          {transaction.accountNames}
           {transaction.description && <><br />{transaction.description}</>}
         </p>
         <p>This removes the transaction from both account ledgers.</p>

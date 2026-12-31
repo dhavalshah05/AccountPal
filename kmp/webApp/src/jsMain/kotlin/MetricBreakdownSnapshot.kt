@@ -51,6 +51,7 @@ class MetricBreakdownSnapshot internal constructor(state: MetricBreakdownScreenS
     val total = formatMoney(state.total)
     val start = state.ledgerRange.start?.toString()
     val end = state.ledgerRange.end?.toString()
+    val periodLabel = state.periodLabel
     val isActivity = state.metric.isActivity
     val content = when (val content = state.content) {
         MetricBreakdownContent.Loading -> WebBreakdownContent.Loading

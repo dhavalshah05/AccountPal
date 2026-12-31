@@ -8,7 +8,6 @@ import { AccountTile } from "./AccountTile"
 import { ReportPeriodSelector } from "./ReportPeriodSelector"
 import { ledgerLink } from "./ledgerNavigation"
 import { metrics, reportLink } from "./overviewNavigation"
-import { formatDate, formatRange } from "./transactionFormat"
 import { ReportError, ReportLoading, reportErrors } from "./ReportStatus"
 import { MetricBreakdownPage } from "./MetricBreakdownPage"
 import "./overview.css"
@@ -28,7 +27,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
     <>
       <div className="report-cards">
         <section className="activity-card" aria-label="Activity">
-          <p>{formatRange(period)}</p>
+          <p>{period.rangeLabel}</p>
           <h2>Savings</h2>
           <strong className="report-total">{report.savings}</strong>
           {metricRow(WebFinancialMetric.INCOME, report.income)}
@@ -36,7 +35,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
         </section>
         <section className="position-card" aria-label="Financial position">
           <h2>Financial position</h2>
-          <p>{period.end ? "As of " + formatDate(period.end) : "All dates"}</p>
+          <p>{period.closingDateLabel}</p>
           {metricRow(WebFinancialMetric.ASSETS, report.assets)}
           {metricRow(WebFinancialMetric.LIABILITIES, report.liabilities)}
           {metricRow(WebFinancialMetric.NET_WORTH, report.netWorth)}
@@ -44,7 +43,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
       </div>
       <section className="panel report-list" aria-label="Expenses by account">
         <div className="report-heading">
-          <h2>Expenses by account</h2><p>{formatRange(period)}</p>
+          <h2>Expenses by account</h2><p>{period.rangeLabel}</p>
         </div>
         {report.expensesByAccount.length === 0 && <p className="report-empty">No expense accounts yet.</p>}
         {report.expensesByAccount.map(row =>

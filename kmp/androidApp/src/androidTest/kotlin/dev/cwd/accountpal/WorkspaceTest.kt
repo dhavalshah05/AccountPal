@@ -31,9 +31,9 @@ import dev.cwd.accountpal.api.auth.User
 import dev.cwd.accountpal.api.common.CommonError
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.feature.auth.AuthViewModel
 import dev.cwd.accountpal.navigation.MainTab
-import dev.cwd.accountpal.ui.formatting.label
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 import org.junit.After

@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.cwd.accountpal.api.accounts.AccountsRepository
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.reports.FinancialMetric
 import dev.cwd.accountpal.api.reports.FinancialSummary
 import dev.cwd.accountpal.api.reports.ReportsRepository
@@ -28,7 +29,6 @@ import dev.cwd.accountpal.feature.reports.overview.OverviewContent
 import dev.cwd.accountpal.feature.reports.overview.OverviewScreenState
 import dev.cwd.accountpal.feature.reports.overview.OverviewViewModel
 import dev.cwd.accountpal.ui.components.ErrorBanner
-import dev.cwd.accountpal.ui.formatting.label
 import kotlinx.datetime.LocalDate
 
 @Composable

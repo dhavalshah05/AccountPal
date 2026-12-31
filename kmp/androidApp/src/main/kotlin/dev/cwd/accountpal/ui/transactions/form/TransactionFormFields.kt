@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.accounts.Account
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.feature.transactions.form.TransactionAccountsState
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormMode
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormScreenState
@@ -36,7 +37,6 @@ import dev.cwd.accountpal.ui.components.SelectionField
 import dev.cwd.accountpal.ui.components.formFieldColors
 import dev.cwd.accountpal.ui.components.revealModifier
 import dev.cwd.accountpal.ui.formatting.dateFromPicker
-import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.formatting.pickerMillis
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 import dev.cwd.accountpal.ui.message

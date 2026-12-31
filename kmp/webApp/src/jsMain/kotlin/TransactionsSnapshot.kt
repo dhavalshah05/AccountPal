@@ -1,12 +1,15 @@
 @file:OptIn(ExperimentalJsExport::class, ExperimentalJsCollectionsApi::class)
 
 import dev.cwd.accountpal.api.common.formatMoney
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.transactions.Transaction
 import dev.cwd.accountpal.feature.transactions.listing.TransactionActionError
 import dev.cwd.accountpal.feature.transactions.listing.TransactionDeletionState
 import dev.cwd.accountpal.feature.transactions.listing.TransactionGroup
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsContent
 import dev.cwd.accountpal.feature.transactions.listing.TransactionsScreenState
+import dev.cwd.accountpal.feature.transactions.listing.accountNames
+import dev.cwd.accountpal.feature.transactions.listing.displayTitle
 import dev.cwd.accountpal.feature.transactions.listing.spendingLabel
 
 @JsExport
@@ -25,7 +28,10 @@ private fun TransactionActionError.toWebError() = when (this) {
 class WebTransaction internal constructor(internal val transaction: Transaction) {
     val id = transaction.id
     val date = transaction.date.toString()
+    val dateLabel get() = transaction.date.label()
     val amount = formatMoney(transaction.amountInPaisa)
+    val title = transaction.displayTitle()
+    val accountNames = transaction.accountNames()
     val creditAccountName = transaction.creditAccountName
     val debitAccountName = transaction.debitAccountName
     val description = transaction.description
@@ -34,6 +40,7 @@ class WebTransaction internal constructor(internal val transaction: Transaction)
 @JsExport
 class WebTransactionGroup internal constructor(private val group: TransactionGroup) {
     val date = group.date.toString()
+    val dateLabel = group.date.label()
     val transactions = group.transactions.map(::WebTransaction).asJsReadonlyArrayView()
 
     fun spendingLabel(accounts: AccountsSnapshot): String = group.spendingLabel(accounts.accountTypes)
@@ -57,6 +64,7 @@ sealed class WebTransactionsContent {
 
 @JsExport
 class TransactionsSnapshot internal constructor(state: TransactionsScreenState) {
+    val rangeLabel = state.dateRange.label()
     val start = state.dateRange.start?.toString()
     val end = state.dateRange.end?.toString()
     val hasDateFilter = state.hasDateFilter

@@ -14,14 +14,7 @@ import dev.cwd.accountpal.feature.transactions.form.TransactionFormStatus
 import dev.cwd.accountpal.feature.transactions.form.TransactionFormViewModel
 import dev.cwd.accountpal.ui.components.DiscardChangesDialog
 import dev.cwd.accountpal.ui.haptics.actionFeedback
-import kotlin.time.Clock
-import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.UtcOffset
-import kotlinx.datetime.todayIn
-
-internal fun todayInIndia(clock: Clock = Clock.System): LocalDate =
-    clock.todayIn(FixedOffsetTimeZone(UtcOffset(hours = 5, minutes = 30)))
 
 @Composable
 internal fun TransactionFormRoute(

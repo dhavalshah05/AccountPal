@@ -67,7 +67,7 @@ test("uses only the closing date and keeps the complete report selection across 
   await expect(page.getByRole("alert")).toContainText("on or before")
   await start.fill("2026-11-01")
   await apply.click()
-  await expect(page.getByText("As of 30 Nov 2026")).toBeVisible()
+  await expect(page.getByText("As of 30 Nov 2026 · Ledger from 1 Nov 2026")).toBeVisible()
   await expect(page.getByText("Groceries")).toBeVisible()
   await custom.click()
   await start.fill("2026-11-07")

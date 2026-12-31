@@ -1,15 +1,21 @@
 package dev.cwd.accountpal.feature.reports.common
 
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.common.closingDateLabel
+import dev.cwd.accountpal.api.common.label
+import dev.cwd.accountpal.api.common.todayInIndia
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.UtcOffset
-import kotlinx.datetime.todayIn
 
 sealed class ReportPeriod(val range: DateRange) {
+    val balanceCaption: String
+        get() = when (this) {
+            is Custom -> "${range.closingDateLabel()} · Ledger from ${start.label()}"
+            else -> range.closingDateLabel()
+        }
+
     data class ThisMonth(val today: LocalDate) : ReportPeriod(
         DateRange(LocalDate(today.year, today.month, 1), today),
     )
@@ -25,11 +31,10 @@ sealed class ReportPeriod(val range: DateRange) {
 
 /** One selection per signed-in workspace, independent of the Transactions filter. */
 class ReportPeriodState(private val clock: Clock = Clock.System) {
-    private val india = FixedOffsetTimeZone(UtcOffset(hours = 5, minutes = 30))
     private val selection = MutableStateFlow<ReportPeriod>(thisMonth())
     val period = selection.asStateFlow()
 
-    private fun thisMonth() = ReportPeriod.ThisMonth(clock.todayIn(india))
+    private fun thisMonth() = ReportPeriod.ThisMonth(todayInIndia(clock))
 
     fun selectThisMonth() {
         selection.value = thisMonth()

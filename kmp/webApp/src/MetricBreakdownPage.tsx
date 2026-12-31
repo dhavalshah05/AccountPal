@@ -6,7 +6,6 @@ import { useScreenState } from "./useScreenState"
 import { AccountTile } from "./AccountTile"
 import { ledgerLink } from "./ledgerNavigation"
 import { metrics, reportLink } from "./overviewNavigation"
-import { formatDate, formatRange } from "./transactionFormat"
 import { ReportError, ReportLoading } from "./ReportStatus"
 
 function sectionTitle(type: WebAccountType) {
@@ -24,7 +23,6 @@ export function MetricBreakdownPage({ store, period, refreshOverview }: Props) {
   const state = useScreenState(store)
   const { content, metric, isActivity } = state
   const info = metrics[metric.name]
-  const asOf = state.end ? "As of " + formatDate(state.end) : "All dates"
   const loaded = content instanceof WebBreakdownContent.Loaded ? content : null
   const netWorth = metric === WebFinancialMetric.NET_WORTH
 
@@ -32,7 +30,7 @@ export function MetricBreakdownPage({ store, period, refreshOverview }: Props) {
     <main className="wrap breakdown">
       <a className="report-back" href="#overview"><ArrowLeft size={16} />Back to Overview</a>
       <section className="hero">
-        <p>{isActivity ? formatRange(state) : asOf}</p>
+        <p>{state.periodLabel}</p>
         <h1>{info.label}</h1>
         <strong className="report-total">{state.total}</strong>
         <p>{info.explanation}</p>

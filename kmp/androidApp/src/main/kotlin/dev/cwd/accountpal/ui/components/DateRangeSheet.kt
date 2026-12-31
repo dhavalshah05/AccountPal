@@ -29,8 +29,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.R
 import dev.cwd.accountpal.api.common.DateRange
+import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.ui.formatting.dateFromPicker
-import dev.cwd.accountpal.ui.formatting.label
 import dev.cwd.accountpal.ui.formatting.pickerMillis
 import dev.cwd.accountpal.ui.haptics.LocalAppHaptics
 
