@@ -72,6 +72,53 @@ test("loads on demand, shares dates with Balances and reloads on a start-only ch
   expect(calls).toEqual(["?start=2026-12-01&end=2026-12-15", "?start=2026-12-10&end=2026-12-15", ""])
 })
 
+test("monthly reports exclude prior income and spending even when the ledger has an opening balance", async ({ page, accounts }) => {
+  await page.route(summaryUrl, route => route.fulfill({ json: {
+    ...summary, breakdown: [{ id: "2", name: "Groceries", amount: "37550" }],
+  } }))
+  await page.route(/\/api\/mobile\/balances/, route => route.fulfill({ json: [
+    { name: "Salary", net: "-100000" },
+    { name: "Groceries", net: "37550" },
+    { name: "Travel", net: "0" },
+  ] }))
+  const ledgers = {
+    Salary: { opening: "-500000", debit: "10000", credit: "110000", net: "-100000", closing: "-600000" },
+    Groceries: { opening: "80000", debit: "42550", credit: "5000", net: "37550", closing: "117550" },
+    Travel: { opening: "240000", debit: "0", credit: "0", net: "0", closing: "240000" },
+  }
+  await page.route(ledgerUrl, route => {
+    const query = new URL(route.request().url()).searchParams
+    const name = query.get("account") as keyof typeof ledgers
+    const account = accounts.find(row => row.name === name)
+    return route.fulfill({ json: { account, ...ledgers[name], entries: [] } })
+  })
+
+  await page.goto("/#overview")
+  const expenses = page.getByRole("region", { name: "Expenses by account" })
+  await expect(expenses.getByRole("link")).toHaveText(["Groceries₹375.50"])
+  await expenses.getByRole("link").click()
+  await expect(page.locator("dt")).toHaveText(["Total debit", "Total credit", "Net expense"])
+  await expect(page.locator("dd")).toHaveText(["₹425.50", "₹50", "₹375.50"])
+  await page.getByRole("link", { name: "Back to Overview" }).click()
+  await page.getByRole("link", { name: "Balances" }).click()
+  await page.getByRole("link", { name: /Salary/ }).click()
+  await expect(page.locator("dt")).toHaveText(["Total debit", "Total credit", "Net income"])
+  await expect(page.locator("dd")).toHaveText(["₹100", "₹1,100", "₹1,000"])
+  await page.getByRole("link", { name: "Back to Balances" }).click()
+  await page.getByRole("button", { name: "Debit 1" }).click()
+  await expect(page.getByRole("listitem")).toHaveText(["Groceries₹375.50"])
+  const zeros = page.getByRole("checkbox", { name: "Show zero balances (1)" })
+  await zeros.check()
+  await page.getByRole("link", { name: /Travel/ }).click()
+  await expect(page.locator("dt")).toHaveText(["Total debit", "Total credit", "Net expense"])
+  await expect(page.locator("dd")).toHaveText(["₹0", "₹0", "₹0"])
+  await expect(page.getByText("No transactions in this period")).toBeVisible()
+  await page.getByRole("link", { name: "Back to Balances" }).click()
+  await expect(zeros).toBeChecked()
+  await zeros.uncheck()
+  await expect(page.getByRole("link", { name: /Travel/ })).toHaveCount(0)
+})
+
 test("activity shows both directions, keeps the selected breakdown and returns from the dated ledger", async ({ page }) => {
   const calls = requests(page, transactionsUrl)
   const ledgers = requests(page, ledgerUrl)
@@ -85,7 +132,7 @@ test("activity shows both directions, keeps the selected breakdown and returns f
   await expect(page.getByText("₹425.50 debited − ₹50 credited")).toBeVisible()
   await expect(page.getByText("Travel")).toHaveCount(0)
   await page.getByRole("link", { name: /^Groceries/ }).click()
-  await expect(page.getByText("Closing balance")).toBeVisible()
+  await expect(page.getByText("Net expense")).toBeVisible()
   expect(ledgers).toEqual(["?account=Groceries&start=2026-12-10&end=2026-12-15&filterHistory=true"])
   await page.getByRole("link", { name: "Back to Expenses" }).click()
   await expect(page.getByText("Groceries")).toBeVisible()
@@ -123,12 +170,13 @@ test("positions reuse closing balances and open ledgers through the closing date
   expect(calls).toEqual([])
 })
 
-test("expense rows go straight to the ledger, including zero activity and Lifetime", async ({ page }) => {
+test("expense rows go straight to the ledger, including net-zero activity and Lifetime", async ({ page }) => {
   const ledgers = requests(page, ledgerUrl)
   await page.goto("/#overview")
   await chooseDates(page)
   await page.getByRole("link", { name: /^Groceries/ }).click()
-  await expect(page.getByText("Opening balance")).toBeVisible()
+  await expect(page.getByText("Opening balance")).toHaveCount(0)
+  await expect(page.getByText("Net expense")).toBeVisible()
   await page.getByRole("link", { name: "Back to Overview" }).click()
   await expect(page.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("button", { name: "Lifetime" }).click()
@@ -136,7 +184,8 @@ test("expense rows go straight to the ledger, including zero activity and Lifeti
   await page.reload()
   await expect(page.getByRole("button", { name: "Lifetime" })).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("link", { name: /^Travel/ }).click()
-  await expect(page.getByText("Opening balance")).toBeVisible()
+  await expect(page.getByText("Opening balance")).toHaveCount(0)
+  await expect(page.getByText("Net expense")).toBeVisible()
   expect(ledgers).toEqual([
     "?account=Groceries&start=2026-12-10&end=2026-12-15&filterHistory=true",
     "?account=Travel&filterHistory=true",
@@ -196,7 +245,7 @@ test("a zero report and empty breakdown keep their totals", async ({ page, accou
     income: "0", expenses: "0", savings: "0", assets: "0", liabilities: "0", netWorth: "0", breakdown: [], balances: [],
   } }))
   await page.goto("/#overview")
-  await expect(page.getByText("No expense accounts yet.")).toBeVisible()
+  await expect(page.getByText("No expense activity in this period.")).toBeVisible()
   await page.getByRole("link", { name: /^Income/ }).click()
   await expect(page.getByText("No entries in this period.")).toBeVisible()
   await page.goBack()

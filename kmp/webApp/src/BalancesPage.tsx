@@ -41,7 +41,6 @@ function BalanceFilters({ counts, selected, onSelect }: {
   const sides = [
     { side: WebBalanceSide.CREDIT, label: "Credit", count: counts.credit },
     { side: WebBalanceSide.DEBIT, label: "Debit", count: counts.debit },
-    { side: WebBalanceSide.SETTLED, label: "Settled", count: counts.settled },
   ]
   return (
     <div className="filters" role="group" aria-label="Filter balances">
@@ -55,7 +54,7 @@ function BalanceFilters({ counts, selected, onSelect }: {
 }
 
 export default function BalancesPage({ store }: { store: BalancesStore }) {
-  const { content, selectedSide, sortOrder, period } = useScreenState(store)
+  const { content, selectedSide, showZeroBalances, sortOrder, period } = useScreenState(store)
   const { actions } = store
   const [adding, setAdding] = useState(false)
   const loaded = content instanceof WebBalancesContent.Loaded ? content : null
@@ -81,6 +80,13 @@ export default function BalancesPage({ store }: { store: BalancesStore }) {
         <div className="toolbar">
           {loaded && <BalanceFilters counts={loaded.counts} selected={selectedSide}
             onSelect={side => actions.onSideSelected(side)} />}
+          {loaded && loaded.emptyReason !== WebBalancesEmptyReason.NO_ACCOUNTS && (
+            <label className="balance-zeros">
+              <input type="checkbox" checked={showZeroBalances}
+                onChange={event => actions.setShowZeroBalances(event.target.checked)} />
+              Show zero balances ({loaded.counts.settled})
+            </label>
+          )}
           <label className="balance-sort">Sort by
             <select value={sortOrder.name} disabled={!loaded}
               onChange={event => actions.onSortOrderChanged(WebBalanceSortOrder.valueOf(event.target.value))}>

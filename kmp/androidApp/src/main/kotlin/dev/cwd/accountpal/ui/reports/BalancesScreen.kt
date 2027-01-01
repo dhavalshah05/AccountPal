@@ -2,16 +2,20 @@ package dev.cwd.accountpal.ui.reports
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,7 +23,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +69,7 @@ internal fun BalancesRoute(
         onLifetime = model::selectLifetime,
         onCustom = model::applyCustomRange,
         onSelectSide = model::onSideSelected,
+        onShowZeroBalances = model::setShowZeroBalances,
         onSort = model::onSortOrderChanged,
         onRefresh = model::refresh,
         onDismiss = model::dismissRefreshError,
@@ -78,6 +85,7 @@ private fun BalancesScreen(
     onLifetime: () -> Unit,
     onCustom: (LocalDate, LocalDate) -> Unit,
     onSelectSide: (BalanceSide) -> Unit,
+    onShowZeroBalances: (Boolean) -> Unit,
     onSort: (BalanceSortOrder) -> Unit,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
@@ -95,6 +103,9 @@ private fun BalancesScreen(
                 Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Account balances", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
                     BalancePeriodCaption(state.period)
+                    if (loaded != null && loaded.emptyReason != BalancesEmptyReason.NO_ACCOUNTS) {
+                        ZeroBalanceSwitch(state.showZeroBalances, loaded.counts.settled, onShowZeroBalances)
+                    }
                     Text(
                         "Sort: ${state.sortOrder.label()}",
                         Modifier.padding(bottom = 10.dp),
@@ -112,6 +123,17 @@ private fun BalancesScreen(
     }
     if (optionsOpen) {
         BalanceOptions(state.period, state.sortOrder, onMonth, onLifetime, onCustom, onSort) { optionsOpen = false }
+    }
+}
+
+@Composable
+private fun ZeroBalanceSwitch(checked: Boolean, count: Int, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Show zero balances ($count)", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -142,7 +164,6 @@ private fun RowScope.BalanceActions(
         FilterTabs(Modifier.weight(1f)) {
             FilterTab("Credit", counts.credit, side == BalanceSide.CREDIT) { onSelectSide(BalanceSide.CREDIT) }
             FilterTab("Debit", counts.debit, side == BalanceSide.DEBIT) { onSelectSide(BalanceSide.DEBIT) }
-            FilterTab("Settled", counts.settled, side == BalanceSide.SETTLED) { onSelectSide(BalanceSide.SETTLED) }
         }
     }
     FilledTonalIconButton(onClick = onOptions, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {

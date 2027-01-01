@@ -47,7 +47,7 @@ class OverviewStoreTest {
         val big = requireNotNull(ReportAmount.parse("-9223372036854775809"))
         val summary = FinancialSummary(big, zero, big, zero, zero, zero, emptyList(), emptyList())
         val reports = object : ReportsRepository {
-            override suspend fun getBalances(end: LocalDate?) = error("Unexpected balances request")
+            override suspend fun getBalances(range: DateRange) = error("Unexpected balances request")
             override suspend fun getAccountLedger(accountName: String, range: DateRange, history: LedgerHistory) =
                 error("Unexpected ledger request")
 

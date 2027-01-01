@@ -36,6 +36,12 @@ sealed interface AccountLedgerContent {
 
 sealed interface LedgerSummary {
     data class Totals(val debit: ReportAmount, val credit: ReportAmount, val net: ReportAmount) : LedgerSummary
+    data class Activity(
+        val debit: ReportAmount,
+        val credit: ReportAmount,
+        val label: String,
+        val net: ReportAmount,
+    ) : LedgerSummary
     data class Report(
         val opening: ReportAmount,
         val debit: ReportAmount,

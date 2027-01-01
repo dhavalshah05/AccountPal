@@ -18,7 +18,6 @@ import dev.cwd.accountpal.implementation.reports.dto.AccountBalanceDto
 import dev.cwd.accountpal.implementation.reports.dto.AccountLedgerDto
 import dev.cwd.accountpal.implementation.reports.dto.FinancialSummaryDto
 import dev.cwd.accountpal.implementation.reports.dto.toDomain
-import kotlinx.datetime.LocalDate
 
 internal class RemoteReportsRepository(private val apiClient: ApiClient) : ReportsRepository {
     override suspend fun getFinancialSummary(range: DateRange): RepositoryResult<FinancialSummary, ReportError> {
@@ -33,8 +32,8 @@ internal class RemoteReportsRepository(private val apiClient: ApiClient) : Repor
         }
     }
 
-    override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
-        val query = mapOf("end" to end?.toString())
+    override suspend fun getBalances(range: DateRange): RepositoryResult<List<AccountBalance>, Nothing> {
+        val query = mapOf("start" to range.start?.toString(), "end" to range.end?.toString())
         return when (val result = apiClient.get<List<AccountBalanceDto>>("balances", query)) {
             is ApiResult.Success -> mapBalances(result.data)
             is ApiResult.Failure -> RepositoryResult.CommonFailure(result.error.toCommonError())

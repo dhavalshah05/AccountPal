@@ -53,7 +53,7 @@ class AccountLedgerViewModelTest {
     private val reports = object : ReportsRepository {
         override suspend fun getFinancialSummary(range: DateRange) = error("Unexpected summary request")
 
-        override suspend fun getBalances(end: LocalDate?) = error("Unexpected balances request")
+        override suspend fun getBalances(range: DateRange) = error("Unexpected balances request")
 
         override suspend fun getAccountLedger(accountName: String, range: DateRange, history: LedgerHistory):
             RepositoryResult<AccountLedger, LedgerError> {
@@ -78,6 +78,23 @@ class AccountLedgerViewModelTest {
         } finally {
             store.clear()
         }
+    }
+
+    @Test
+    fun incomeUsesCreditsMinusDebitsAndIgnoresOpeningBalance() = withModel(AccountLedgerMode.Report(range)) {
+        val salary = ledger.copy(account = account.copy(accountType = AccountType.INCOME), opening = amount("-9000"))
+        load = { RepositoryResult.Success(salary) }
+        advanceUntilIdle()
+        assertEquals(LedgerSummary.Activity(ledger.debit, ledger.credit, "Net income", amount("200")), loaded.summary)
+        assertEquals(Request("Cash", range, LedgerHistory.WITHIN_RANGE), requests.single())
+    }
+
+    @Test
+    fun expenseRefundKeepsItsNegativeSignAndIgnoresOpeningBalance() = withModel(AccountLedgerMode.Report(range)) {
+        val food = ledger.copy(account = account.copy(accountType = AccountType.EXPENSE), opening = amount("9000"))
+        load = { RepositoryResult.Success(food) }
+        advanceUntilIdle()
+        assertEquals(LedgerSummary.Activity(ledger.debit, ledger.credit, "Net expense", amount("-200")), loaded.summary)
     }
 
     @Test

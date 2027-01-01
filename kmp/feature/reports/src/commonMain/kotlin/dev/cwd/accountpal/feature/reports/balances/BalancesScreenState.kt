@@ -8,6 +8,7 @@ import dev.cwd.accountpal.feature.reports.common.ReportPeriod
 data class BalancesScreenState(
     val period: ReportPeriod,
     val selectedSide: BalanceSide = BalanceSide.CREDIT,
+    val showZeroBalances: Boolean = false,
     val sortOrder: BalanceSortOrder = BalanceSortOrder.NAME_ASC,
     val content: BalancesContent = BalancesContent.Loading,
 )

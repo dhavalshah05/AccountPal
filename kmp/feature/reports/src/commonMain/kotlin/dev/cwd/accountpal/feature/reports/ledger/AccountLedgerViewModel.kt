@@ -2,6 +2,7 @@ package dev.cwd.accountpal.feature.reports.ledger
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.cwd.accountpal.api.accounts.AccountType
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.common.formatMoney
@@ -100,7 +101,7 @@ class AccountLedgerViewModel(
         val groups = visibleGroups(state.value.filter)
         val summary = when (mode) {
             AccountLedgerMode.FullHistory -> LedgerSummary.Totals(ledger.debit, ledger.credit, ledger.net)
-            is AccountLedgerMode.Report -> LedgerSummary.Report(ledger.opening, ledger.debit, ledger.credit, ledger.closing)
+            is AccountLedgerMode.Report -> ledger.reportSummary()
         }
         setContent(AccountLedgerContent.Loaded(ledger.account, summary, groups))
     }
@@ -121,6 +122,12 @@ class AccountLedgerViewModel(
     private fun setContent(content: AccountLedgerContent) {
         mutableState.value = state.value.copy(content = content)
     }
+}
+
+private fun AccountLedger.reportSummary(): LedgerSummary = when (account.accountType) {
+    AccountType.INCOME -> LedgerSummary.Activity(debit, credit, "Net income", -net)
+    AccountType.EXPENSE -> LedgerSummary.Activity(debit, credit, "Net expense", net)
+    AccountType.ASSET, AccountType.LIABILITY, AccountType.EQUITY -> LedgerSummary.Report(opening, debit, credit, closing)
 }
 
 private fun AccountLedgerEntry.toRow(filter: LedgerFilter) = LedgerEntryRow(

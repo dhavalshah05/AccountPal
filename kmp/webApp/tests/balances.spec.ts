@@ -28,7 +28,7 @@ test("loads on first visit, sorts exact magnitudes and switches sides locally", 
   expect(queries).toEqual([])
   await page.getByRole("link", { name: "Balances" }).click()
   await expect(page).toHaveTitle("Balances · AccountPal")
-  await expect(page.getByText("As of 15 Dec 2026")).toBeVisible()
+  await expect(page.getByText("Balances as of 15 Dec 2026")).toBeVisible()
   await expect(page.getByRole("button", { name: "Credit 2" })).toHaveAttribute("aria-pressed", "true")
   const list = page.getByRole("listitem")
   await expect(list).toHaveText(["Cash₹0.01", "Salary₹92,23,37,20,36,85,47,758.09"])
@@ -39,15 +39,16 @@ test("loads on first visit, sorts exact magnitudes and switches sides locally", 
   await expect(list.first()).toContainText("Cash")
   await sort.selectOption("NAME_DESC")
   await expect(list.first()).toContainText("Salary")
-  await page.getByRole("button", { name: "Settled 1" }).click()
-  await expect(list).toHaveText(["Old Wallet₹0"])
+  await page.getByRole("checkbox", { name: /Show zero balances/ }).check()
+  await expect(list).toHaveText(["Salary₹92,23,37,20,36,85,47,758.09", "Old Wallet₹0", "Cash₹0.01"])
+  await page.getByRole("checkbox", { name: /Show zero balances/ }).uncheck()
   await page.getByRole("button", { name: "Debit 1" }).click()
   await expect(list).toHaveText(["Groceries₹1,245.50"])
   await expect(list.getByRole("link")).toHaveAttribute("href", /#balances\/ledger\?account=Groceries/)
-  expect(queries).toEqual(["?end=2026-12-15"])
+  expect(queries).toEqual(["?start=2026-12-01&end=2026-12-15"])
 })
 
-test("uses only the closing date and keeps the complete report selection across navigation", async ({ page }) => {
+test("uses both dates and keeps the complete report selection across navigation", async ({ page }) => {
   const queries = await mockBalances(page)
   await page.goto("/#balances")
   await page.getByRole("button", { name: "Debit 1" }).click()
@@ -67,7 +68,7 @@ test("uses only the closing date and keeps the complete report selection across 
   await expect(page.getByRole("alert")).toContainText("on or before")
   await start.fill("2026-11-01")
   await apply.click()
-  await expect(page.getByText("As of 30 Nov 2026 · Ledger from 1 Nov 2026")).toBeVisible()
+  await expect(page.getByText("Income and expenses · 1 Nov 2026 – 30 Nov 2026")).toBeVisible()
   await expect(page.getByText("Groceries")).toBeVisible()
   await custom.click()
   await start.fill("2026-11-07")
@@ -85,7 +86,7 @@ test("uses only the closing date and keeps the complete report selection across 
   await expect(page.getByText("Groceries")).toBeVisible()
   await page.getByRole("button", { name: "This month" }).click()
   await expect(page.getByText("Groceries")).toBeVisible()
-  expect(queries).toEqual(["?end=2026-12-15", "?end=2026-11-30", "", "?end=2026-12-15"])
+  expect(queries).toEqual(["?start=2026-12-01&end=2026-12-15", "?start=2026-11-01&end=2026-11-30", "?start=2026-11-07&end=2026-11-30", "", "?start=2026-12-01&end=2026-12-15"])
 })
 
 test("creates the first account and refreshes the settled count", async ({ page, accounts }) => {
@@ -100,7 +101,7 @@ test("creates the first account and refreshes the settled count", async ({ page,
   await page.getByRole("button", { name: "Save account" }).click()
   await expect(page.getByText("No credit accounts")).toBeVisible()
   await expect(page.getByRole("button", { name: "Add an account" })).toHaveCount(0)
-  await page.getByRole("button", { name: "Settled 1" }).click()
+  await page.getByRole("checkbox", { name: /Show zero balances/ }).check()
   await expect(page.getByRole("listitem")).toHaveText("Bank₹0")
 })
 
@@ -132,6 +133,17 @@ test("a session expiry during refresh returns to sign-in", async ({ page }) => {
   await page.getByRole("button", { name: "Refresh balances" }).click()
   await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
   await expect(page.getByText("Cash")).toHaveCount(0)
+})
+
+test("all balance controls fit the panel on phones and tablets", async ({ page }) => {
+  await mockBalances(page)
+  await page.goto("/#balances")
+  await expect(page.getByRole("checkbox", { name: /Show zero balances/ })).toBeVisible()
+  const toolbar = page.getByRole("region", { name: "Balances" }).locator(".toolbar")
+  for (const width of [360, 660, 801, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await toolbar.evaluate(element => element.scrollWidth <= element.clientWidth), `width ${width}`).toBe(true)
+  }
 })
 
 test("long names and large balances fit a narrow screen", async ({ page }) => {

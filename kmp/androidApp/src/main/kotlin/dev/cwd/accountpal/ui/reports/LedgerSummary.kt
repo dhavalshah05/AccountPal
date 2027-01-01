@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.formatMagnitude
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.reports.BalanceSide
 import dev.cwd.accountpal.api.reports.balanceSide
@@ -75,6 +76,10 @@ internal fun LedgerTotals(summary: LedgerSummary) {
                     Total("Opening balance", summary.opening.balanceLabel())
                     DebitAndCredit(summary.debit, summary.credit)
                     Total("Closing balance", summary.closing.balanceLabel(), highlight = true)
+                }
+                is LedgerSummary.Activity -> {
+                    DebitAndCredit(summary.debit, summary.credit)
+                    Total(summary.label, formatMoney(summary.net), highlight = true)
                 }
                 is LedgerSummary.Totals -> {
                     DebitAndCredit(summary.debit, summary.credit)

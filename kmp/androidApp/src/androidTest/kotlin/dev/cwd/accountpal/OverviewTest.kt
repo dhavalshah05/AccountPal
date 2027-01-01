@@ -69,6 +69,7 @@ class OverviewTest {
         Transaction(id, today, paisa, credit.id, credit.name, debit.id, debit.name, "")
 
     init {
+        reports.ledgerAccounts = accounts.rows
         transactions.rows = listOf(
             entry("a", 110000, salary, bank),
             entry("b", 10000, bank, salary),
@@ -210,6 +211,9 @@ class OverviewTest {
         assertTrue(rentTop < text("Food").fetchSemanticsNode().boundsInRoot.top)
         tap("Food")
         assertLedger("Food", month)
+        ui.onNode(hasText("Net expense") and hasText("−₹3")).assertIsDisplayed()
+        text("Opening balance").assertDoesNotExist()
+        text("Closing balance").assertDoesNotExist()
         back()
         tab("Overview").assertIsSelected()
         text("Food").assertIsDisplayed()
@@ -228,7 +232,7 @@ class OverviewTest {
         text("Lifetime").assertIsSelected()
         assertEquals(listOf<LocalDate?>(null), reports.dates)
         tap("This month")
-        text("As of ${today.label()}").assertIsDisplayed()
+        ui.onNodeWithText("Balances as of ${today.label()}", substring = true).assertIsDisplayed()
         tab("Overview").performClick()
         text("This month").assertIsSelected()
         tap("Custom")
@@ -271,6 +275,9 @@ class OverviewTest {
         text("₹1,100 credited − ₹100 debited").assertIsDisplayed()
         tap("Salary")
         assertLedger("Salary", month)
+        ui.onNode(hasText("Net income") and hasText("₹3")).assertIsDisplayed()
+        text("Opening balance").assertDoesNotExist()
+        text("Closing balance").assertDoesNotExist()
         back()
         text("Salary").assertIsDisplayed()
         back()
@@ -278,6 +285,9 @@ class OverviewTest {
         text("₹425.50 debited − ₹50 credited").assertIsDisplayed()
         tap("Food")
         assertLedger("Food", month)
+        ui.onNode(hasText("Net expense") and hasText("−₹3")).assertIsDisplayed()
+        text("Opening balance").assertDoesNotExist()
+        text("Closing balance").assertDoesNotExist()
         ui.onNodeWithContentDescription("Back").performClick()
         text("Food").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
@@ -358,7 +368,7 @@ class OverviewTest {
         tab("Transactions").performClick()
         tab("Overview").performClick()
         list().performTouchInput { swipeUp() }
-        val emptyMessage = text("No expense accounts yet.").assertIsDisplayed().fetchSemanticsNode()
+        val emptyMessage = text("No expense activity in this period.").assertIsDisplayed().fetchSemanticsNode()
         assertEquals(emptyMessage.size.height.toFloat(), emptyMessage.boundsInRoot.height, 1f)
         assertEquals(listOf(month, month), reports.summaryRequests)
     }

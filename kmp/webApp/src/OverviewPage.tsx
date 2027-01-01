@@ -45,7 +45,7 @@ function Summary({ report, period }: { report: WebOverviewContent.Loaded, period
         <div className="report-heading">
           <h2>Expenses by account</h2><p>{period.rangeLabel}</p>
         </div>
-        {report.expensesByAccount.length === 0 && <p className="report-empty">No expense accounts yet.</p>}
+        {report.expensesByAccount.length === 0 && <p className="report-empty">No expense activity in this period.</p>}
         {report.expensesByAccount.map(row =>
           <a className="report-row" key={row.id} href={ledgerLink(row.name, period, reportLink(period))}>
             <AccountTile name={row.name} />

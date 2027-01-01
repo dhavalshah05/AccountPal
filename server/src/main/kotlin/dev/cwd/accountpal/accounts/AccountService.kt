@@ -3,7 +3,6 @@ package dev.cwd.accountpal.accounts
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDate
 import java.util.UUID
 
 data class AccountChoice(val id: UUID, val accountType: AccountType)
@@ -14,8 +13,6 @@ class AccountConflict(message: String) : IllegalArgumentException(message)
 @Service
 class AccountService(private val accountRepository: AccountRepository) {
 	fun listAccounts(): List<Account> = accountRepository.findAll()
-
-	fun closingBalances(end: LocalDate?): List<AccountBalance> = accountRepository.closingBalances(end)
 
 	fun findAccount(name: String): Account? = accountRepository.findByName(name)
 

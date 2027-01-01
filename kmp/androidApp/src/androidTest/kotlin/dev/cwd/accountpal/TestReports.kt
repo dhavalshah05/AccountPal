@@ -20,6 +20,7 @@ import kotlinx.datetime.LocalDate
 internal class TestReports : ReportsRepository {
     val bank = Account("1", "Bank", AccountType.ASSET, true, AccountUsage.CREDIT_AND_DEBIT)
     val card = bank.copy(id = "2", name = "Card", enabled = false)
+    var ledgerAccounts = listOf(bank, card)
     var balances = listOf(
         AccountBalance("Card", ReportAmount.fromPaisa(-125000)),
         AccountBalance("Bank", ReportAmount.fromPaisa(-300)),
@@ -56,8 +57,8 @@ internal class TestReports : ReportsRepository {
         return RepositoryResult.Success(summary)
     }
 
-    override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
-        dates.add(end)
+    override suspend fun getBalances(range: DateRange): RepositoryResult<List<AccountBalance>, Nothing> {
+        dates.add(range.end)
         gate?.await()
         if (offline) return RepositoryResult.CommonFailure(CommonError.NETWORK_UNAVAILABLE)
         return RepositoryResult.Success(balances)
@@ -73,7 +74,7 @@ internal class TestReports : ReportsRepository {
         if (offline) return RepositoryResult.CommonFailure(CommonError.NETWORK_UNAVAILABLE)
         ledgerError?.let { return RepositoryResult.Failure(it) }
         val ledger = AccountLedger(
-            account = if (accountName == card.name) card else bank.copy(name = accountName),
+            account = ledgerAccounts.find { it.name == accountName } ?: bank.copy(name = accountName),
             opening = ReportAmount.fromPaisa(100),
             debit = ReportAmount.fromPaisa(350),
             credit = ReportAmount.fromPaisa(650),

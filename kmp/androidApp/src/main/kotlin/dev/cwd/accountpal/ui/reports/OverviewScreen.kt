@@ -108,7 +108,7 @@ private fun LazyListScope.overviewReport(
             Text(range.label(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (summary.expensesByAccount.isEmpty()) item { ReportEmpty("No expense accounts yet.") }
+    if (summary.expensesByAccount.isEmpty()) item { ReportEmpty("No expense activity in this period.") }
     items(summary.expensesByAccount, key = { "expense-${it.id}" }) { expense ->
         ReportAccountRow(expense.name, expense.amount) { onOpenLedger(expense.name) }
     }

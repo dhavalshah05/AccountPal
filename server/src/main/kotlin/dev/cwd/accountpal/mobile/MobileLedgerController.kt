@@ -60,9 +60,10 @@ class MobileLedgerController(private val accounts: AccountService, private val t
 	}
 
 	@GetMapping("/balances")
-	fun balances(@RequestParam end: LocalDate?) = accounts.closingBalances(end).map {
-		mapOf("name" to it.name, "net" to it.netInPaisa.toString())
-	}
+	fun balances(@RequestParam start: LocalDate?, @RequestParam end: LocalDate?) =
+		accounts.summary(LedgerDateRange(start, end)).balances.map {
+			mapOf("name" to it.name, "net" to it.netInPaisa.toString())
+		}
 
 	@PostMapping("/accounts")
 	@ResponseStatus(HttpStatus.CREATED)

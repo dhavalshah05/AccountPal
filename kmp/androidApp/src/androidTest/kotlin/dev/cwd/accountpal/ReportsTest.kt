@@ -90,7 +90,7 @@ class ReportsTest {
         balances()
         ui.checkBottomControls(
             tab("Balances"), ui.onFilterTab("Credit", 80), ui.onFilterTab("Debit", 0),
-            ui.onFilterTab("Settled", 0), ui.onNodeWithContentDescription("Period and sort"),
+            ui.onNodeWithContentDescription("Period and sort"),
         ) {
             tab("Transactions").performClick()
             tab("Balances").performClick()
@@ -126,7 +126,7 @@ class ReportsTest {
         balances()
         options()
         text("This month").assertIsSelected().performClick()
-        text("As of ${checkNotNull(reports.dates.single()).label()}").assertIsDisplayed()
+        ui.onNodeWithText("Balances as of ${checkNotNull(reports.dates.single()).label()}", substring = true).assertIsDisplayed()
         ui.onFilterTab("Credit", 2).assertIsSelected()
         text("₹1,250").assertIsDisplayed()
         assertBefore("Bank", "Card")
@@ -145,12 +145,12 @@ class ReportsTest {
         ui.onFilterTab("Debit", 1).performClick()
         text("Rent").assertIsDisplayed()
         text("₹41").assertIsDisplayed()
-        ui.onFilterTab("Settled", 1).performClick()
+        tap("Show zero balances (1)")
         text("Cash").assertIsDisplayed()
         text("₹0").assertIsDisplayed()
         tab("Overview").performClick()
         tab("Balances").performClick()
-        ui.onFilterTab("Settled", 1).assertIsSelected()
+        text("Cash").assertIsDisplayed()
         text("Sort: Name Z–A").assertIsDisplayed()
         assertEquals(1, reports.dates.size)
     }
@@ -407,14 +407,14 @@ class ReportsTest {
         text("Add an account").assertDoesNotExist()
         ui.onFilterTab("Debit", 0).performClick()
         text("No debit accounts.").assertIsDisplayed()
-        ui.onFilterTab("Settled", 1).performClick()
+        tap("Show zero balances (1)")
         text("Cash").assertIsDisplayed()
         assertEquals(2, reports.dates.size)
         ui.runOnIdle {
             reports.balances = listOf(AccountBalance("Cash", ReportAmount.fromPaisa(100)))
             check(transactions.transactionChanges.tryEmit(Unit))
         }
-        text("No settled accounts.").assertIsDisplayed()
+        text("Show zero balances (0)").assertIsDisplayed()
         ui.onFilterTab("Debit", 1).performClick()
         text("₹1").assertIsDisplayed()
         assertEquals(3, reports.dates.size)

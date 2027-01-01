@@ -41,7 +41,8 @@ class BalancesViewModelTest {
         override fun now() = Instant.parse("2026-12-15T12:00:00Z")
     })
     private val changes = MutableSharedFlow<Unit>()
-    private val calls = mutableListOf<LocalDate?>()
+    private val month = DateRange(LocalDate(2026, 12, 1), today)
+    private val calls = mutableListOf<DateRange>()
     private val rows = listOf(
         balance("Loan", "-9223372036854775809"),
         balance("Card", "-999"),
@@ -62,8 +63,8 @@ class BalancesViewModelTest {
             history: LedgerHistory,
         ): RepositoryResult<AccountLedger, LedgerError> = error("Unexpected ledger request")
 
-        override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
-            calls.add(end)
+        override suspend fun getBalances(range: DateRange): RepositoryResult<List<AccountBalance>, Nothing> {
+            calls.add(range)
             return load()
         }
     }
@@ -100,14 +101,19 @@ class BalancesViewModelTest {
         assertEquals(listOf("bike", "Card", "Loan"), names)
         model.onSideSelected(BalanceSide.DEBIT)
         assertEquals(listOf("Cash"), names)
-        model.onSideSelected(BalanceSide.SETTLED)
-        assertEquals(listOf("Old wallet"), names)
+        assertFalse(state.showZeroBalances)
+        model.setShowZeroBalances(true)
+        assertEquals(listOf("Old wallet", "Cash"), names)
+        model.onSideSelected(BalanceSide.CREDIT)
+        assertEquals(listOf("Old wallet", "bike", "Card", "Loan"), names)
+        model.setShowZeroBalances(false)
+        assertEquals(listOf("bike", "Card", "Loan"), names)
         assertEquals(BalanceCounts(3, 1, 1), loaded.counts)
-        assertEquals(listOf<LocalDate?>(today), calls)
+        assertEquals(listOf(month), calls)
     }
 
     @Test
-    fun onlyEndDateChangesLoadAgainAndSelectionSurvives() = withModel {
+    fun changingOnlyTheStartDateReloadsActivityAndKeepsSelection() = withModel {
         advanceUntilIdle()
         model.onSideSelected(BalanceSide.DEBIT)
         model.onSortOrderChanged(BalanceSortOrder.HIGHEST_BALANCE)
@@ -115,13 +121,13 @@ class BalancesViewModelTest {
         assertTrue(model.applyCustomRange(start, today))
         advanceUntilIdle()
         assertEquals(ReportPeriod.Custom(start, today), state.period)
-        assertEquals(1, calls.size)
+        assertEquals(listOf(month, DateRange(start, today)), calls)
         periods.selectLifetime()
         advanceUntilIdle()
         assertEquals(ReportPeriod.Lifetime, state.period)
         model.selectThisMonth()
         advanceUntilIdle()
-        assertEquals(listOf(today, null, today), calls)
+        assertEquals(listOf(month, DateRange(start, today), DateRange(), month), calls)
         assertEquals(listOf("Cash"), names)
         assertEquals(BalanceSortOrder.HIGHEST_BALANCE, state.sortOrder)
     }
@@ -185,7 +191,7 @@ class BalancesViewModelTest {
         slow.complete(Unit)
         advanceUntilIdle()
         assertEquals(listOf("New"), names)
-        assertEquals(listOf(today, null, start), calls)
+        assertEquals(listOf(month, DateRange(), DateRange(start, start)), calls)
     }
 
     @Test

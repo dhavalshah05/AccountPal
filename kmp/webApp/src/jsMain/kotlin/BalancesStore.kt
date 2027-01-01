@@ -31,6 +31,7 @@ class BalancesActions internal constructor(
     private val accounts: AccountsRepository,
 ) {
     fun onSideSelected(side: WebBalanceSide) = viewModel.onSideSelected(BalanceSide.valueOf(side.name))
+    fun setShowZeroBalances(show: Boolean) = viewModel.setShowZeroBalances(show)
     fun onSortOrderChanged(order: WebBalanceSortOrder) = viewModel.onSortOrderChanged(BalanceSortOrder.valueOf(order.name))
     fun selectThisMonth() = viewModel.selectThisMonth()
     fun selectLifetime() = viewModel.selectLifetime()

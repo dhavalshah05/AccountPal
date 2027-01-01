@@ -1,6 +1,7 @@
 package dev.cwd.accountpal.implementation.reports
 
 import dev.cwd.accountpal.api.common.CommonError
+import dev.cwd.accountpal.api.common.DateRange
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.RepositoryResult
 import dev.cwd.accountpal.api.reports.AccountBalance
@@ -47,14 +48,14 @@ class RemoteReportsRepositoryTest {
     }
 
     @Test
-    fun loadsExactClosingBalancesWithOnlyAnEndDate() = runTest {
+    fun loadsBalancesWithBothDates() = runTest {
         json("[$row]")
-        val result = repository.getBalances(LocalDate(2026, 12, 15))
+        val result = repository.getBalances(DateRange(LocalDate(2026, 12, 1), LocalDate(2026, 12, 15)))
         assertEquals(RepositoryResult.Success(listOf(balance)), result)
         val request = engine.requestHistory.single()
         assertEquals(HttpMethod.Get, request.method)
         assertEquals("/api/mobile/balances", request.url.encodedPath)
-        assertEquals("end=2026-12-15", request.url.encodedQuery)
+        assertEquals("start=2026-12-01&end=2026-12-15", request.url.encodedQuery)
     }
 
     @Test

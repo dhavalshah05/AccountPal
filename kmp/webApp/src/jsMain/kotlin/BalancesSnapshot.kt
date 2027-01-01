@@ -69,6 +69,7 @@ sealed class WebBalancesContent {
 class BalancesSnapshot internal constructor(state: BalancesScreenState) {
     val period = WebReportPeriod(state.period)
     val selectedSide = WebBalanceSide.valueOf(state.selectedSide.name)
+    val showZeroBalances = state.showZeroBalances
     val sortOrder = WebBalanceSortOrder.valueOf(state.sortOrder.name)
     val content = when (val content = state.content) {
         BalancesContent.Loading -> WebBalancesContent.Loading

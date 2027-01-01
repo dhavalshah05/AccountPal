@@ -60,7 +60,10 @@ class AccountRepository(private val jdbcClient: JdbcClient, private val currentU
 				       COALESCE(SUM(amount), 0) AS net,
 				       COALESCE(SUM(amount) FILTER (
 				           WHERE CAST(:startDate AS date) IS NULL OR transaction_date >= :startDate
-				       ), 0) AS activity
+				       ), 0) AS activity,
+				       COUNT(amount) FILTER (
+				           WHERE CAST(:startDate AS date) IS NULL OR transaction_date >= :startDate
+				       ) > 0 AS has_activity
 				FROM accountpal.accounts accounts
 				LEFT JOIN postings ON postings.account_id = accounts.id
 				WHERE accounts.user_id = :userId
@@ -76,6 +79,7 @@ class AccountRepository(private val jdbcClient: JdbcClient, private val currentU
 					row.getString("account_type")?.let(AccountType::valueOf),
 					AccountBalance(row.getString("name"), row.getBigDecimal("net").toBigIntegerExact()),
 					row.getBigDecimal("activity").toBigIntegerExact(),
+					row.getBoolean("has_activity"),
 				)
 			}
 			.list()

@@ -53,8 +53,8 @@ class BalancesStoreTest {
                 history: LedgerHistory,
             ): RepositoryResult<AccountLedger, LedgerError> = error("Unexpected ledger request")
 
-            override suspend fun getBalances(end: LocalDate?): RepositoryResult<List<AccountBalance>, Nothing> {
-                calls.add(end)
+            override suspend fun getBalances(range: DateRange): RepositoryResult<List<AccountBalance>, Nothing> {
+                calls.add(range.end)
                 return RepositoryResult.Success(emptyList())
             }
         }

@@ -2,6 +2,7 @@
 
 import dev.cwd.accountpal.api.common.ReportAmount
 import dev.cwd.accountpal.api.common.formatMagnitude
+import dev.cwd.accountpal.api.common.formatMoney
 import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.reports.balanceSide
 import dev.cwd.accountpal.feature.reports.ledger.AccountLedgerContent
@@ -45,6 +46,13 @@ sealed class WebLedgerSummary {
         val net = WebLedgerBalance(summary.net)
     }
 
+    class Activity internal constructor(summary: LedgerSummary.Activity) : WebLedgerSummary() {
+        val debit = formatMagnitude(summary.debit)
+        val credit = formatMagnitude(summary.credit)
+        val label = summary.label
+        val net = formatMoney(summary.net)
+    }
+
     class Report internal constructor(summary: LedgerSummary.Report) : WebLedgerSummary() {
         val debit = formatMagnitude(summary.debit)
         val credit = formatMagnitude(summary.credit)
@@ -82,6 +90,7 @@ sealed class WebLedgerContent {
         val account = WebAccount(content.account)
         val summary = when (val value = content.summary) {
             is LedgerSummary.Totals -> WebLedgerSummary.Totals(value)
+            is LedgerSummary.Activity -> WebLedgerSummary.Activity(value)
             is LedgerSummary.Report -> WebLedgerSummary.Report(value)
         }
         val groups = content.groups.map(::WebLedgerDateGroup).asJsReadonlyArrayView()

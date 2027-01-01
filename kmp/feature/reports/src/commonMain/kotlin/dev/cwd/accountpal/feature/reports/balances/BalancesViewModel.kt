@@ -67,8 +67,7 @@ class BalancesViewModel internal constructor(
     private fun showPeriod(period: ReportPeriod) {
         val current = state.value
         if (current.period == period) return
-        // Opening dates affect ledger history, but only the closing date affects balances.
-        if (current.period.range.end == period.range.end) {
+        if (current.period.range == period.range) {
             mutableState.value = current.copy(period = period)
             return
         }
@@ -79,6 +78,10 @@ class BalancesViewModel internal constructor(
 
     fun onSideSelected(side: BalanceSide) {
         if (viewModelScope.isActive) showSelection(state.value.copy(selectedSide = side))
+    }
+
+    fun setShowZeroBalances(show: Boolean) {
+        if (viewModelScope.isActive) showSelection(state.value.copy(showZeroBalances = show))
     }
 
     fun onSortOrderChanged(order: BalanceSortOrder) {
@@ -103,7 +106,9 @@ class BalancesViewModel internal constructor(
             debit = allBalances.count { it.side == BalanceSide.DEBIT },
             settled = allBalances.count { it.side == BalanceSide.SETTLED },
         )
-        val rows = allBalances.filter { it.side == selection.selectedSide }.sortedByOrder(selection.sortOrder)
+        val rows = allBalances.filter { balance ->
+            balance.side == selection.selectedSide || (selection.showZeroBalances && balance.side == BalanceSide.SETTLED)
+        }.sortedByOrder(selection.sortOrder)
         val reason = if (rows.isEmpty()) emptyReason(selection.selectedSide) else null
         return BalancesContent.Loaded(rows, counts, reason)
     }
@@ -120,17 +125,17 @@ class BalancesViewModel internal constructor(
     fun refresh() {
         if (!viewModelScope.isActive) return
         periods.updateToday()
-        if (periods.period.value.range.end != state.value.period.range.end) return
+        if (periods.period.value.range != state.value.period.range) return
         loadBalances()
     }
 
     private fun loadBalances() {
         loadJob?.cancel()
-        val end = state.value.period.range.end
+        val range = state.value.period.range
         val loaded = state.value.content as? BalancesContent.Loaded
         setContent(loaded?.copy(isRefreshing = true, refreshError = null) ?: BalancesContent.Loading)
         loadJob = viewModelScope.launch {
-            val result = repository.getBalances(end)
+            val result = repository.getBalances(range)
             ensureActive()
             when (result) {
                 is RepositoryResult.Success -> showBalances(result.data)

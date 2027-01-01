@@ -46,7 +46,7 @@ class AccountLedgerStoreTest {
         val reports = object : ReportsRepository {
             override suspend fun getFinancialSummary(range: DateRange) = error("Unexpected summary request")
 
-            override suspend fun getBalances(end: LocalDate?) = error("Unexpected balances request")
+            override suspend fun getBalances(range: DateRange) = error("Unexpected balances request")
             override suspend fun getAccountLedger(accountName: String, range: DateRange, history: LedgerHistory):
                 RepositoryResult<AccountLedger, LedgerError> {
                 calls.add(range)

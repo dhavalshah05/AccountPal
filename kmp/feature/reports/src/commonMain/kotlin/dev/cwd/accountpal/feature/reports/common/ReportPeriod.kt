@@ -1,7 +1,6 @@
 package dev.cwd.accountpal.feature.reports.common
 
 import dev.cwd.accountpal.api.common.DateRange
-import dev.cwd.accountpal.api.common.closingDateLabel
 import dev.cwd.accountpal.api.common.label
 import dev.cwd.accountpal.api.common.todayInIndia
 import kotlin.time.Clock
@@ -11,10 +10,8 @@ import kotlinx.datetime.LocalDate
 
 sealed class ReportPeriod(val range: DateRange) {
     val balanceCaption: String
-        get() = when (this) {
-            is Custom -> "${range.closingDateLabel()} · Ledger from ${start.label()}"
-            else -> range.closingDateLabel()
-        }
+        get() = if (this == Lifetime) "All dates"
+        else "Balances as of ${range.end?.label()}\nIncome and expenses · ${range.label()}"
 
     data class ThisMonth(val today: LocalDate) : ReportPeriod(
         DateRange(LocalDate(today.year, today.month, 1), today),
